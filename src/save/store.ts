@@ -112,7 +112,8 @@ export class DbStore implements SaveStore {
   private last: (string | null | undefined)[] = [undefined, undefined, undefined];
   private queue: Promise<unknown>[] = [Promise.resolve(), Promise.resolve(), Promise.resolve()];
 
-  constructor(private db: DbNamespace, private userId: string, private mirror: LocalStore) {}
+  /** timeoutMs: so lange darf das Lesen eines Platzes dauern, danach gilt der Stand im Browser. */
+  constructor(private db: DbNamespace, private userId: string, private mirror: LocalStore, private timeoutMs = 10000) {}
 
   private path(i: number): string {
     return `data/users/${this.userId}/slot${i}`;
@@ -120,20 +121,17 @@ export class DbStore implements SaveStore {
 
   async load(): Promise<(FighterProfile | null)[]> {
     const local = await this.mirror.load();
-    const out: (FighterProfile | null)[] = [];
-    for (let i = 0; i < SLOT_COUNT; i++) {
-      try {
-        const snap = await this.db.doc(this.path(i)).get();
-        const json = snap.exists ? snap.data()?.json : undefined;
-        if (typeof json === 'string') {
-          this.last[i] = json;
-          out.push(parse(json));
-        } else out.push(snap.metadata?.fromCache ? local[i] : null);
-      } catch {
-        out.push(local[i]);
+    // Alle Plätze zugleich lesen; was nicht rechtzeitig (oder mit Fehler) antwortet, kommt aus dem Browser.
+    return Promise.all(Array.from({ length: SLOT_COUNT }, async (_, i) => {
+      const snap = await withTimeout(Promise.resolve().then(() => this.db.doc(this.path(i)).get()), this.timeoutMs);
+      if (!snap) return local[i];
+      const json = snap.exists ? snap.data()?.json : undefined;
+      if (typeof json === 'string') {
+        this.last[i] = json;
+        return parse(json);
       }
-    }
-    return out;
+      return snap.metadata?.fromCache ? local[i] : null;
+    }));
   }
 
   saveSlot(i: SlotIndex, p: FighterProfile | null): Promise<void> {

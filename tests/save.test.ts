@@ -44,6 +44,18 @@ describe('spielstand', () => {
     expect(db.docs.size).toBe(0);
   });
 
+  test('db-store: hängt das lesen, gilt nach der zeitgrenze der stand im browser', async () => {
+    const mirror = new LocalStore(new FakeStorage());
+    await mirror.saveSlot(0, profile());
+    const hanging: DbNamespace = {
+      doc: () => ({ get: () => new Promise<DocSnap>(() => {}), set: async () => {}, delete: async () => {} }),
+    };
+    const store = new DbStore(hanging, 'u1', mirror, 50);
+    const t0 = Date.now();
+    expect(await store.load()).toEqual([profile(), null, null]);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  }, 3000);
+
   test('openStore fällt nach zeitüberschreitung auf lokal zurück', async () => {
     const win = { claude: { use: () => new Promise<null>(() => {}) }, localStorage: new FakeStorage() };
     expect((await openStore(win as never, 50)).kind).toBe('local');
