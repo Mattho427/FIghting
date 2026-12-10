@@ -1,0 +1,49 @@
+import type { BottomGarment, MoveDef, StyleId, StyleStats, SubFamily, TakedownDef, TopGarment } from '../sim/types';
+
+/** Tasten-Platz einer Technik (wie im Kampf). */
+export type SlotId = 'j' | 'k' | 'l' | 'downK' | 'downL' | 'clinchJ' | 'clinchK' | 'clinchL' | 'shoot' | 'clinchTakedown' | 'pullGuard';
+
+export interface TechniqueDef {
+  /** `${style}.${slot}` bzw. `${style}.sub.${family}` */
+  id: string;
+  style: StyleId;
+  rank: number;
+  slot: SlotId | 'sub';
+  name: string;
+  move?: MoveDef;
+  takedown?: TakedownDef;
+  sub?: SubFamily;
+}
+
+export interface Appearance {
+  skin: string;
+  hair: string;
+  top: TopGarment;
+  bottom: BottomGarment;
+  topColor: string;
+  bottomColor: string;
+  accent: string;
+  belt?: boolean;
+  armbands?: boolean;
+}
+
+export interface GymProgress {
+  rank: number;
+  xp: number;
+}
+
+export interface FighterProfile {
+  version: 1;
+  id: string;
+  name: string;
+  baseStyle: StyleId;
+  appearance: Appearance;
+  stats: StyleStats;
+  ranks: Partial<Record<StyleId, GymProgress>>;
+  /** Gelernte Technik-IDs. */
+  known: string[];
+  /** Belegung der Tasten-Plätze mit Technik-IDs. */
+  loadout: Partial<Record<SlotId, string | null>>;
+  /** Eingeschaltete Submissions (nur gelernte wirken). */
+  subs: SubFamily[];
+}
