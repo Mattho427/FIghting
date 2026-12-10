@@ -1,4 +1,5 @@
 import type { Colors, Outfit } from '../sim/types';
+import { drawAccessories, hairColor, hasAccessory, type Accessory } from './accessories';
 import { mix, shade } from './color';
 import { BONES, type Joints, type Vec } from './skeleton';
 
@@ -7,6 +8,8 @@ export interface FigureLook {
   colors: Colors;
   /** 0..1: kurzes Aufblitzen bei Treffern. */
   flash?: number;
+  /** Nur Trainer und Statisten (Kämpfer tragen nie Pratzen). */
+  accessories?: Accessory[];
 }
 
 const W = { thigh: 19, shin: 14, uArm: 13, fArm: 11.5, neck: 11, foot: 9, fist: 7.5 };
@@ -73,7 +76,7 @@ function palette(look: FigureLook, far: boolean): Palette {
     bottom: tint(bottomColor),
     bottomLine: shade(bottomColor, 0.4 * f),
     accent: tint(look.colors.accent),
-    hair: shade(o.hair, f),
+    hair: shade(hairColor(look), f),
   };
 }
 
@@ -207,14 +210,16 @@ function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): v
   const a = (j.headAngle * Math.PI) / 180;
   // Blickrichtung: senkrecht zur Halsachse, nach vorn
   const face = j.mirror === 1 ? a + Math.PI / 2 : a - Math.PI / 2;
-  // Haare auf der Rückseite / oben
-  ctx.fillStyle = p.hair;
-  ctx.beginPath();
-  const back = face + Math.PI;
-  if (j.mirror === 1) ctx.arc(j.head.x, j.head.y, r + 1, back - 0.9, back + 1.9);
-  else ctx.arc(j.head.x, j.head.y, r + 1, back - 1.9, back + 0.9);
-  ctx.closePath();
-  ctx.fill();
+  // Haare auf der Rückseite / oben (Glatze: nur Haarkranz, kommt mit dem Zubehör)
+  if (!hasAccessory(look, 'bald')) {
+    ctx.fillStyle = p.hair;
+    ctx.beginPath();
+    const back = face + Math.PI;
+    if (j.mirror === 1) ctx.arc(j.head.x, j.head.y, r + 1, back - 0.9, back + 1.9);
+    else ctx.arc(j.head.x, j.head.y, r + 1, back - 1.9, back + 0.9);
+    ctx.closePath();
+    ctx.fill();
+  }
   // Auge
   const ex = j.head.x + Math.cos(face) * 8 + Math.cos(a) * 3;
   const ey = j.head.y + Math.sin(face) * 8 + Math.sin(a) * 3;
@@ -238,12 +243,15 @@ export type FigurePart = 'all' | 'back' | 'front';
 export function drawFigure(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook, part: FigurePart = 'all'): void {
   if (part !== 'front') {
     drawArm(ctx, j, false, look);
+    drawAccessories(ctx, j, look, 'back');
     drawLeg(ctx, j, false, look);
     drawTorso(ctx, j, look);
     drawHead(ctx, j, look);
+    drawAccessories(ctx, j, look, 'body');
   }
   if (part !== 'back') {
     drawLeg(ctx, j, true, look);
     drawArm(ctx, j, true, look);
+    drawAccessories(ctx, j, look, 'front');
   }
 }

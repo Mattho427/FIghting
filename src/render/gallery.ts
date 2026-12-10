@@ -4,6 +4,7 @@ import { drawArena } from './arena';
 import { drawFigure } from './figure';
 import { PAIRS, POSES, STANCES, STRIKES } from './poses';
 import { solvePose, type Pose } from './skeleton';
+import { TRAINER_LOOKS } from './trainers';
 
 function look(s: StyleDef, alt = false) {
   const colors: Colors = alt ? s.altColors : { topColor: s.outfit.topColor, bottomColor: s.outfit.bottomColor, accent: s.outfit.accent };
@@ -13,9 +14,9 @@ function look(s: StyleDef, alt = false) {
 /** Zeigt alle Posen auf einer großen Fläche (Entwicklungsansicht: ?gallery). */
 export function runGallery(canvas: HTMLCanvasElement): void {
   canvas.width = 2000;
-  canvas.height = 1900;
+  canvas.height = 2300;
   canvas.style.width = '2000px';
-  canvas.style.height = '1900px';
+  canvas.style.height = '2300px';
   document.body.style.overflow = 'auto';
   document.body.style.display = 'block';
   const ctx = canvas.getContext('2d')!;
@@ -82,4 +83,14 @@ export function runGallery(canvas: HTMLCanvasElement): void {
     ctx.stroke();
     label(name, px, py + 10);
   });
+  // Letzte Reihe: die sieben Trainer (Pratzen-Halter in Deckung, sonst Stand)
+  x = 140;
+  for (const id of STYLE_ORDER) {
+    const tl = TRAINER_LOOKS[id];
+    const holds = tl.accessories?.some((a) => a === 'pads' || a === 'thaiPads');
+    drawFigure(ctx, solvePose(holds ? POSES.block : STANCES[STYLES[id].stance], x, 2200, 1), tl);
+    drawFigure(ctx, solvePose(STANCES[STYLES[id].stance], x + 120, 2200, -1), tl);
+    label(id, x + 60, 2200);
+    x += 265;
+  }
 }
