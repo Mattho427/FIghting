@@ -6,6 +6,8 @@ export const CLINCH_DISTANCE = 46;
 export const GRAB_RANGE = 80;
 
 export const BLOCK_DAMAGE = 0.4;
+/** Globaler Faktor auf Gesundheitsschaden (Balance). */
+export const HEALTH_DAMAGE_SCALE = 0.35;
 export const BLOCK_DAZE = 0.3;
 export const COUNTER_MULT = 1.3;
 export const DAZE_DECAY = 0.06;

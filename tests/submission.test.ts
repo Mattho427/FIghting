@@ -54,9 +54,9 @@ describe('submissions', () => {
     expect(rhythm.submission!.progress).toBeGreaterThan(mash.submission!.progress);
   });
 
-  test('nach 480 ticks entkommt der verteidiger', () => {
+  test('nach 420 ticks entkommt der verteidiger', () => {
     const m = subMatch('bjj', 'boxing', 0, 'mount', 0);
-    const ev = run(m, 485);
+    const ev = run(m, 425);
     expect(ev.some((e) => e.type === 'subEscape')).toBe(true);
     expect(m.phase).toBe('ground');
   });

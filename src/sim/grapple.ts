@@ -146,6 +146,7 @@ function resolveTakedown(m: Match, att: Fighter, def: Fighter, td: TakedownDef):
     m.events.push({ type: td.kind === 'throw' ? 'throw' : 'takedown', side: att.side, x: m.ground!.anchorX, text: td.name.toUpperCase() + '!' });
   } else {
     addPoints(m, def.side, 1);
+    spendStamina(att, 8);
     m.events.push({ type: 'sprawl', side: def.side, x: def.x, text: defended ? 'SPRAWL!' : 'ABGEWEHRT' });
     if (m.phase === 'clinch') setAction(att, { kind: 'stumble', frames: 20 });
     else setAction(att, { kind: 'stumble', frames: 36 });

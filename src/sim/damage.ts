@@ -1,4 +1,4 @@
-import { BLOCK_DAMAGE, BLOCK_DAZE, COUNTER_MULT } from './constants';
+import { BLOCK_DAMAGE, BLOCK_DAZE, COUNTER_MULT, HEALTH_DAMAGE_SCALE } from './constants';
 import { addPoints } from './scoring';
 import type { Match, MoveDef, Side } from './types';
 
@@ -12,7 +12,7 @@ export interface HitOptions {
 /** Wendet Schaden, Benommenheit und Punkte an. Betäubung setzt der Aufrufer. */
 export function applyHit(m: Match, attacker: Side, move: MoveDef, mult: number, o: HitOptions): number {
   const def = m.fighters[1 - attacker];
-  let dmg = move.damage * mult;
+  let dmg = move.damage * mult * HEALTH_DAMAGE_SCALE;
   let daze = move.daze * mult;
   if (o.counter) {
     dmg *= COUNTER_MULT;

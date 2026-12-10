@@ -1,0 +1,270 @@
+import { emptyButtons, makeIntent, type Buttons, type Intent } from '../core/input';
+import { random, type Rng } from '../core/rng';
+import { GRAB_RANGE } from '../sim/constants';
+import { POSITIONS } from '../sim/ground';
+import type { Fighter, Match, MoveDef, Side } from '../sim/types';
+
+type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block';
+
+/**
+ * Computergegner. Liest den Match-Zustand und erzeugt dieselben Eingaben wie die Tastatur.
+ * Reagiert mit Verzögerung und spielt nach dem KI-Profil seines Stils.
+ */
+export class AiController {
+  private rng: Rng;
+  private prev: Buttons = emptyButtons();
+  private moveDir: -1 | 0 | 1 = 0;
+  private planTicks = 0;
+  private handledThreat = -1;
+  private guardUntil = 0;
+  private duckUntil = 0;
+  private sprawlDone = -1;
+  private defendDone = -1;
+  private nextSubPress = 0;
+  private breakClinch = false;
+  private clinchStart = -1;
+
+  constructor(seed: number, private reaction = 14) {
+    this.rng = { seed: seed >>> 0 || 1 };
+  }
+
+  decide(m: Match, side: Side): Intent {
+    const want = this.think(m, side);
+    const now = { ...want.hold };
+    for (const k of want.press) {
+      // Flanke nur möglich, wenn die Taste im letzten Tick nicht gehalten war
+      if (!this.prev[k]) now[k] = true;
+    }
+    const intent = makeIntent(this.prev, now);
+    this.prev = now;
+    return intent;
+  }
+
+  private r(): number {
+    return random(this.rng);
+  }
+
+  private think(m: Match, side: Side): { hold: Buttons; press: PressKey[] } {
+    const hold = emptyButtons();
+    const press: PressKey[] = [];
+    const me = m.fighters[side];
+    const opp = m.fighters[1 - side];
+    const toward = opp.x >= me.x ? 'right' : 'left';
+    const away = toward === 'right' ? 'left' : 'right';
+    switch (m.phase) {
+      case 'distance':
+        this.distance(m, me, opp, hold, press, toward, away);
+        break;
+      case 'clinch':
+        this.clinch(m, me, opp, hold, press, away);
+        break;
+      case 'ground':
+        this.ground(m, me, hold, press);
+        break;
+      case 'submission':
+        if (m.tick >= this.nextSubPress) {
+          press.push('light');
+          this.nextSubPress = m.tick + 9 + Math.floor(this.r() * 7);
+        }
+        break;
+      case 'knockdown': {
+        const k = m.knockdown!;
+        if (k.downed !== side) {
+          const p = me.style.ai;
+          const wantsFollow = p.grappleBias > 0.3 || p.groundStrikeBias > 0.6;
+          if (wantsFollow && k.ticks > this.reaction) {
+            if (Math.abs(opp.x - me.x) > 100) hold[toward] = true;
+            else if (this.r() < 0.15) press.push('grab');
+          }
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    return { hold, press };
+  }
+
+  private distance(m: Match, me: Fighter, opp: Fighter, hold: Buttons, press: PressKey[],
+    toward: 'left' | 'right', away: 'left' | 'right'): void {
+    const p = me.style.ai;
+    const st = me.style.stats;
+    const dist = Math.abs(opp.x - me.x);
+    const oa = opp.action;
+
+    // Verteidigung gegen Schläge
+    if (oa.kind === 'strike' && oa.frame < oa.startup) {
+      const start = m.tick - opp.actionTicks;
+      if (opp.actionTicks >= this.reaction && this.handledThreat !== start) {
+        this.handledThreat = start;
+        if (dist <= oa.move.reach + 20 && this.r() < 0.35 + st.headMovement / 300) {
+          if (oa.move.height === 'high' && st.headMovement > 60 && this.r() < 0.6) this.duckUntil = m.tick + 20;
+          else this.guardUntil = m.tick + oa.startup + oa.move.active + 4;
+        }
+      }
+    }
+    // Sprawl gegen Shoots
+    if (oa.kind === 'grapple' && oa.grapple === 'shoot') {
+      const start = m.tick - opp.actionTicks;
+      const when = Math.max(this.reaction, oa.startup - 10);
+      if (oa.frame >= when && this.sprawlDone !== start) {
+        this.sprawlDone = start;
+        if (this.r() < 0.3 + (st.tdDefense / 100) * 0.6) press.push('block');
+      }
+    }
+    if (me.action.kind !== 'idle' && me.action.kind !== 'walk' && me.action.kind !== 'block' && me.action.kind !== 'duck') return;
+    if (m.tick < this.duckUntil) {
+      hold.down = true;
+      return;
+    }
+    if (m.tick < this.guardUntil) {
+      hold.block = true;
+      return;
+    }
+
+    const tired = me.stamina < 30;
+    // Offene Gegner bestrafen (nach Sprawl, getroffen, ins Leere gegriffen)
+    const open = oa.kind === 'stumble' || oa.kind === 'hitstun';
+    const punish = this.movesInRange(me, dist);
+    if (open && punish.length > 0 && this.r() < 0.25) {
+      const pick = punish[Math.floor(this.r() * punish.length)];
+      if (pick.down) hold.down = true;
+      press.push(pick.key);
+      return;
+    }
+    // Grappler: Clinch oder Shoot
+    if (dist < 130 && this.r() < p.grappleBias * 0.02 && !tired) {
+      if (dist <= me.style.grappling.shoot.range + 10 && this.r() < 0.5) {
+        hold.down = true;
+        press.push('grab');
+        return;
+      }
+      if (dist <= GRAB_RANGE + 10) {
+        press.push('grab');
+        return;
+      }
+    }
+    // Angreifen
+    const moves = this.movesInRange(me, dist);
+    if (moves.length > 0 && this.r() < p.aggression * (tired ? 0.015 : 0.035)) {
+      const pick = moves[Math.floor(this.r() * moves.length)];
+      if (pick.down) hold.down = true;
+      press.push(pick.key);
+      return;
+    }
+    // Bewegen
+    if (this.planTicks <= 0) {
+      const pref = tired ? p.preferredRange + 60 : p.preferredRange;
+      const roll = this.r();
+      if (dist > pref + 15) this.moveDir = roll < 0.85 ? 1 : 0;
+      else if (dist < pref - 15) this.moveDir = roll < 0.6 ? -1 : 0;
+      else this.moveDir = roll < 0.3 ? 1 : roll < 0.55 ? -1 : 0;
+      this.planTicks = 8 + Math.floor(this.r() * 18);
+    }
+    this.planTicks--;
+    if (this.moveDir === 1) hold[toward] = true;
+    if (this.moveDir === -1) hold[away] = true;
+  }
+
+  private movesInRange(me: Fighter, dist: number): { key: PressKey; down: boolean }[] {
+    const mv = me.style.moves;
+    const out: { key: PressKey; down: boolean }[] = [];
+    const add = (move: MoveDef | null, key: PressKey, down: boolean) => {
+      if (move && dist <= move.reach - 4 && dist >= move.reach * 0.4) out.push({ key, down });
+    };
+    add(mv.j, 'light', false);
+    add(mv.j, 'light', false);
+    add(mv.k, 'heavy', false);
+    add(mv.l, 'kick', false);
+    add(mv.downK, 'heavy', true);
+    add(mv.downL, 'kick', true);
+    return out;
+  }
+
+  private clinch(m: Match, me: Fighter, opp: Fighter, hold: Buttons, press: PressKey[], away: 'left' | 'right'): void {
+    const p = me.style.ai;
+    const st = me.style.stats;
+    const oa = opp.action;
+    const start = m.tick - m.clinch!.ticks;
+    if (this.clinchStart !== start) {
+      // Neuer Clinch: entscheiden, ob gelöst wird
+      this.clinchStart = start;
+      this.breakClinch = p.grappleBias < 0.2 && st.clinch < 60 && this.r() < 0.7;
+    }
+    if (oa.kind === 'grapple' && oa.grapple === 'clinchTakedown') {
+      const start = m.tick - opp.actionTicks;
+      const when = Math.max(this.reaction, oa.startup - 10);
+      if (oa.frame >= when && this.sprawlDone !== start) {
+        this.sprawlDone = start;
+        if (this.r() < 0.3 + (st.tdDefense / 100) * 0.6) press.push('block');
+      }
+    }
+    if (me.action.kind !== 'idle' && me.action.kind !== 'block') return;
+    if (this.breakClinch) {
+      hold[away] = true;
+      if (this.r() < 0.03) press.push('light');
+      return;
+    }
+    const roll = this.r();
+    if (roll < p.grappleBias * 0.04) {
+      if (me.style.grappling.canPullGuard && this.r() < 0.35) hold.down = true;
+      press.push('grab');
+    } else if (roll < p.grappleBias * 0.04 + 0.05 * (0.4 + st.clinch / 100)) {
+      const r2 = this.r();
+      press.push(st.clinch > 70 && r2 < 0.6 ? 'kick' : r2 < 0.5 ? 'light' : 'heavy');
+    }
+  }
+
+  private ground(m: Match, me: Fighter, hold: Buttons, press: PressKey[]): void {
+    const g = m.ground!;
+    const p = me.style.ai;
+    const st = me.style.stats;
+    const top = g.top === me.side;
+    const pos = POSITIONS[g.position];
+    // Abwehr
+    if (g.pending && g.pending.by !== me.side) {
+      const id = m.tick - g.pending.frame;
+      if (g.pending.frame >= this.reaction && this.defendDone !== id) {
+        this.defendDone = id;
+        const correct = this.r() < 0.4 + (st.groundDefense / 100) * 0.3;
+        const key = correct ? g.pending.dirKey : g.pending.dirKey === 'left' ? 'right' : 'left';
+        hold[key] = true;
+        press.push('block');
+      }
+      return;
+    }
+    if (g.strike && g.strike.by !== me.side && g.strike.frame >= this.reaction / 2) {
+      hold.block = this.r() < 0.9;
+      return;
+    }
+    if (g.pending || g.strike || g.cooldown[me.side] > 0) return;
+    if (this.r() > 0.06) return;
+    const options: { w: number; act: () => void }[] = [];
+    const dirKey = this.r() < 0.5 ? 'left' : 'right';
+    const strikeMult = top ? pos.strikeTop : pos.strikeBottom;
+    if (strikeMult > 0) {
+      options.push({ w: p.groundStrikeBias * strikeMult, act: () => press.push(this.r() < 0.6 ? 'light' : 'heavy') });
+    }
+    const sub = top ? pos.topSub : pos.bottomSub;
+    if (sub) options.push({ w: p.subBias * (st.submissions / 100) * 1.5, act: () => press.push('kick') });
+    if (top) {
+      if (pos.advance) options.push({ w: 0.25 + (st.groundOffense / 100) * 0.5, act: () => { hold[dirKey] = true; press.push('grab'); } });
+      // Striker stehen aus der Guard des Gegners lieber auf
+      const inGuard = g.position === 'closedGuard' || g.position === 'halfGuard';
+      if (pos.topCanStand) options.push({ w: p.standUpBias * (inGuard ? 1 : 0.2), act: () => { hold.up = true; press.push('grab'); } });
+    } else {
+      if (pos.bottomCanStand) options.push({ w: p.standUpBias, act: () => { hold.up = true; press.push('grab'); } });
+      if (pos.sweep || pos.escape) options.push({ w: 0.35 + (st.groundOffense / 100) * 0.3, act: () => { hold[dirKey] = true; press.push('grab'); } });
+    }
+    const total = options.reduce((s, o) => s + o.w, 0);
+    if (total <= 0) return;
+    let roll = this.r() * total;
+    for (const o of options) {
+      roll -= o.w;
+      if (roll <= 0) {
+        o.act();
+        return;
+      }
+    }
+  }
+}

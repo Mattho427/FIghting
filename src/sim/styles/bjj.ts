@@ -6,7 +6,7 @@ export const bjj: StyleDef = {
   name: 'BJJ',
   description: 'Will auf den Boden. Guard ziehen, Positionen und Submissions. Im Stand schwach.',
   stats: {
-    power: 35, speed: 50, footwork: 50, headMovement: 30, clinch: 60, takedown: 55, tdDefense: 50,
+    power: 35, speed: 50, footwork: 50, headMovement: 30, clinch: 60, takedown: 45, tdDefense: 50,
     throws: 40, groundOffense: 90, groundDefense: 92, submissions: 95, cardio: 78,
   },
   moves: {

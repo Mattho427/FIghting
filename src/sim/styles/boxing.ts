@@ -6,8 +6,8 @@ export const boxing: StyleDef = {
   name: 'Boxen',
   description: 'Schnelle, harte Fäuste und Kopfbewegung. Keine Kicks, am Boden verloren.',
   stats: {
-    power: 85, speed: 90, footwork: 90, headMovement: 92, clinch: 35, takedown: 10, tdDefense: 35,
-    throws: 10, groundOffense: 12, groundDefense: 15, submissions: 5, cardio: 78,
+    power: 85, speed: 90, footwork: 90, headMovement: 92, clinch: 35, takedown: 10, tdDefense: 50,
+    throws: 10, groundOffense: 15, groundDefense: 28, submissions: 5, cardio: 78,
   },
   moves: {
     j: mv(JAB, { startup: 5, damage: 5 }),

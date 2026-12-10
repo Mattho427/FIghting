@@ -19,8 +19,8 @@ export const SUBMISSIONS: Record<SubmissionId, SubmissionDef> = {
   rnc: { name: 'Rear Naked Choke', onEscape: { position: 'closedGuard', top: 'defender' } },
 };
 
-export const SUB_START = 35;
-export const SUB_MAX_TICKS = 480;
+export const SUB_START = 30;
+export const SUB_MAX_TICKS = 420;
 const PRESS_VALUE = 4.5;
 /** Abstand (Ticks) für volle Wirkung: schneller = Mashing, langsamer = zu zögerlich. */
 const RHYTHM_MIN = 8;
@@ -53,12 +53,14 @@ export function stepSubmission(m: Match, intents: [Intent, Intent]): void {
     if (!pressed(intents[f.side])) continue;
     const interval = m.tick - s.lastPress[f.side];
     s.lastPress[f.side] = m.tick;
-    const skill = f === att ? f.style.stats.submissions : f.style.stats.groundDefense;
-    const value = PRESS_VALUE * rhythmFactor(interval) * (0.6 + (skill / 100) * 0.8) * staminaFactor(f);
+    const skillMult = f === att
+      ? 0.5 + (f.style.stats.submissions / 100) * 0.7
+      : 0.8 + (f.style.stats.groundDefense / 100) * 0.6;
+    const value = PRESS_VALUE * rhythmFactor(interval) * skillMult * staminaFactor(f);
     s.progress += f === att ? value : -value;
     spendStamina(f, 1.2);
   }
-  s.progress += ((att.style.stats.submissions - def.style.stats.groundDefense) / 100) * 0.08;
+  s.progress += ((att.style.stats.submissions - def.style.stats.groundDefense) / 100) * 0.12;
 
   const name = SUBMISSIONS[s.id].name;
   if (s.progress >= 100) {

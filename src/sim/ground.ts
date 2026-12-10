@@ -143,7 +143,7 @@ export function groundActionFor(g: GroundState, side: Side, i: Intent): { kind: 
   return null;
 }
 
-function skills(kind: GroundActionKind, att: Fighter, def: Fighter): [number, number] {
+function skills(kind: GroundActionKind, att: Fighter, def: Fighter, attIsTop: boolean): [number, number] {
   const a = att.style.stats;
   const d = def.style.stats;
   switch (kind) {
@@ -153,19 +153,20 @@ function skills(kind: GroundActionKind, att: Fighter, def: Fighter): [number, nu
     case 'escape':
       return [a.groundDefense, d.groundOffense];
     case 'standup':
-      return [(a.groundDefense + a.tdDefense) / 2, d.groundOffense];
+      // Von oben aufzustehen ist leicht, von unten schwer
+      return [attIsTop ? 60 + a.tdDefense * 0.4 : (a.groundDefense + a.tdDefense) / 2 + 15, d.groundOffense];
     case 'submission':
       return [a.submissions, d.groundDefense];
   }
 }
 
-export function actionWindow(kind: GroundActionKind, att: Fighter, def: Fighter): number {
-  const [as, ds] = skills(kind, att, def);
+export function actionWindow(kind: GroundActionKind, att: Fighter, def: Fighter, attIsTop: boolean): number {
+  const [as, ds] = skills(kind, att, def, attIsTop);
   return Math.round(clamp(26 + ((ds - as) / 100) * 14, 14, 40));
 }
 
-export function groundSuccessChance(kind: GroundActionKind, att: Fighter, def: Fighter, defended: boolean): number {
-  const [as, ds] = skills(kind, att, def);
+export function groundSuccessChance(kind: GroundActionKind, att: Fighter, def: Fighter, defended: boolean, attIsTop: boolean): number {
+  const [as, ds] = skills(kind, att, def, attIsTop);
   const tired = staminaFactor(att) < 1 ? 0.15 : 0;
   if (defended) return clamp(0.05 + (as - ds) / 250 - tired, 0.02, 0.3);
   return clamp(0.88 + (as - ds) / 300 - tired, 0.55, 0.98);
@@ -191,7 +192,7 @@ function resolvePending(m: Match, p: PendingAction): void {
   const att = m.fighters[p.by];
   const def = m.fighters[1 - p.by];
   const defended = p.defense === p.dirKey;
-  const ok = random(m.rng) < groundSuccessChance(p.kind, att, def, defended);
+  const ok = random(m.rng) < groundSuccessChance(p.kind, att, def, defended, g.top === p.by);
   g.pending = null;
   g.cooldown = [GROUND_COOLDOWN, GROUND_COOLDOWN];
   g.idleTicks = 0;
@@ -283,7 +284,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
       spendStamina(att, 6);
       g.pending = {
         by: s.side, kind: s.kind, sub: s.sub, dirKey, frame: 0,
-        window: actionWindow(s.kind, att, def), defense: null,
+        window: actionWindow(s.kind, att, def, g.top === s.side), defense: null,
       };
       activity = true;
       m.events.push({ type: 'groundAction', side: s.side, x: g.anchorX, text: ACTION_NAMES[s.kind] });
