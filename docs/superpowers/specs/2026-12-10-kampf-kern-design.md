@@ -7,10 +7,12 @@ Stand: 2026-12-10
 Ein großes Kampfsport-Spiel, in dem man **selbst kämpft**. Es gibt viele Stile
 (Boxen, Kickboxen, Ringen, BJJ, Karate, …), und **jeder Stil
 kämpft anders**. Der Kampf läuft auf drei Ebenen: Distanz, Clinch und Boden.
-**Am Boden geht der Kampf weiter**, mit Positionen und Submissions. **Es gibt keinen Gi.** Alle tragen eng anliegende Kleidung, also Rashguard
-oder Kompressionsshirt und enge Shorts oder Spats. Die Stile unterscheiden sich
-über Farben, Details und Ausrüstung: Ein BJJ-Kämpfer trägt zum Beispiel keine
-Handschuhe, ein Boxer schon.
+**Am Boden geht der Kampf weiter**, mit Positionen und Submissions.
+
+**Underground-Stil:** Gekämpft wird **mit bloßen Fäusten, ohne Handschuhe**.
+**Es gibt keinen Gi.** Alle tragen eng anliegende Kleidung, also Rashguard oder
+Kompressionsshirt und enge Shorts oder Spats. Die Stile unterscheiden sich über
+Farben, Schnitt und Details.
 
 Das Spiel ist ein Langzeitprojekt und wird in Etappen gebaut:
 
@@ -25,21 +27,24 @@ wirklich unterscheiden. Alles Spätere baut darauf auf.
 
 - Im Browser spielbar: 1 Spieler gegen einen Computergegner.
 - **Sieben Stile**, alle auswählbar für Spieler und Gegner (Nutzerwunsch: viele Stile, nicht nur zwei).
+- **Underground-Stil** (Nutzerwunsch): **niemand trägt Handschuhe**, alle kämpfen mit bloßen Fäusten.
 - **Kein Gi, alle in enger Kleidung** (Nutzerwunsch). Es gibt also keine Gi-Griffe und keine Kragenwürger, und Judo kämpft mit No-Gi-Griffen und Würfen.
 
-| Stil | Outfit (immer eng anliegend) | Stark | Schwach |
+| Stil | Outfit (eng anliegend, ohne Handschuhe) | Stark | Schwach |
 |---|---|---|---|
-| **Boxen** | Kompressionsshirt, enge Shorts, Boxhandschuhe, Boxschuhe | Schläge, Tempo, Kopfbewegung (Slip) | Keine Kicks, Clinch, Boden |
-| **Kickboxen** | Rashguard, lange enge Hose, Boxhandschuhe, barfuß | Schlag-Kick-Kombos, Low Kicks | Clinch, Boden |
-| **Muay Thai** | Enges Shirt, enge Shorts, kleine Handschuhe, Armbänder, barfuß | Clinch mit Knien und Ellbogen, harte Kicks | Boden |
-| **Ringen** | Ringertrikot, Ringerschuhe | Takedowns, Takedown-Abwehr, Kontrolle oben | Schläge, Submissions |
-| **Judo** | Rashguard, Spats, barfuß, ohne Handschuhe | Würfe aus dem Clinch (Hüftwurf, Körperwurf, Fußfeger) | Schläge, Kicks |
-| **BJJ** | Rashguard, enge Shorts, barfuß, ohne Handschuhe | Bodenspiel, Submissions, Guard ziehen | Schläge, Kicks |
-| **Karate** | Kompressionsshirt, enge Hose, Gürtel in der Stilfarbe, barfuß | Distanz, schnelle Ein- und Ausstiege, Konter-Kicks | Clinch, Boden |
+| **Boxen** | Kompressionsshirt, enge Shorts | Schläge, Tempo, Kopfbewegung (Slip) | Keine Kicks, Clinch, Boden |
+| **Kickboxen** | Rashguard, lange enge Hose | Schlag-Kick-Kombos, Low Kicks | Clinch, Boden |
+| **Muay Thai** | Enges Shirt, enge Shorts, Armbänder | Clinch mit Knien und Ellbogen, harte Kicks | Boden |
+| **Ringen** | Ringertrikot | Takedowns, Takedown-Abwehr, Kontrolle oben | Schläge, Submissions |
+| **Judo** | Rashguard, Spats | Würfe aus dem Clinch (Hüftwurf, Körperwurf, Fußfeger) | Schläge, Kicks |
+| **BJJ** | Rashguard, enge Shorts | Bodenspiel, Submissions, Guard ziehen | Schläge, Kicks |
+| **Karate** | Kompressionsshirt, enge Hose, Gürtel in der Stilfarbe | Distanz, schnelle Ein- und Ausstiege, Konter-Kicks | Clinch, Boden |
 
-*Meine Entscheidung:* Handschuhe und Schuhe gehören zur Ausrüstung, nicht zur
-Kleidung. Schlagstile tragen deshalb weiter Handschuhe, Grappler nicht. Jeder
-Stil hat eigene Farben, damit man die Kämpfer auseinanderhält.
+*Meine Entscheidungen:*
+- **Alle sind barfuß**, passend zum Underground-Stil.
+- **Bloße Fäuste kämpfen sich anders:** Schläge treffen härter und machen schneller benommen. Ein Block hält weniger ab als mit Handschuhen.
+- **Jeder Stil hat eigene Farben**, damit man die Kämpfer auseinanderhält.
+- **Schauplatz Untergrund:** zum Beispiel eine Lagerhalle oder ein Keller, mit Zuschauern im Kreis um die Kämpfer, schwachem Licht und Betonboden mit Matte.
 - Drei Ebenen mit fließenden Übergängen: Distanz → Clinch → Boden und zurück, zum Beispiel durch Aufstehen oder Lösen.
 - Bodenkampf mit echten Positionen, Positionswechseln, Schlägen am Boden und Submissions.
 - Siegarten: KO, Aufgabe (Submission) oder Punktentscheidung nach den Runden.
@@ -47,7 +52,7 @@ Stil hat eigene Farben, damit man die Kämpfer auseinanderhält.
 
 ## Nicht in Etappe 1
 
-- Gi und Gi-Griffe (vom Nutzer ausgeschlossen)
+- Gi, Gi-Griffe und Handschuhe (vom Nutzer ausgeschlossen)
 - Weitere Stile (Taekwondo, Sambo, Kung Fu und andere). Sie lassen sich später als neue Datendateien ergänzen.
 - Training, Fortschritt, Karriere
 - Mehrspieler (die Architektur hält ihn aber offen, siehe unten)
@@ -82,7 +87,8 @@ etwas Spielbarem kommen, an dem sich der Kampf ausprobieren lässt.
 - Man kämpft selbst, in Echtzeit.
 - Die Stile verhalten sich unterschiedlich, auch am Boden.
 - Am Boden geht der Kampf weiter.
-- Jeder kämpft in seinem Stil-Outfit.
+- Jeder kämpft in seinem Stil-Outfit, immer eng anliegend und ohne Gi.
+- Underground-Stil: niemand trägt Handschuhe.
 - 2D im Browser.
 - Es soll ein großes Spiel werden, gebaut in Etappen.
 
@@ -93,10 +99,11 @@ Keine Feuerbälle und keine Spezialattacken-Kombos. Ein sauberer Treffer kann
 einen Niederschlag bringen. Die Ausdauer entscheidet viel. *Grund:* Nur so
 spielen echte Stilunterschiede eine Rolle.
 
-### Regeln: MMA-ähnlich
-Boxer gegen BJJ geht nur mit gemischten Regeln. Es gibt **3 Runden à 2 Minuten**.
-Am Boden sind Schläge erlaubt. Liegen beide etwa 10 Sekunden am Boden, ohne dass
-etwas passiert, stellt der Ringrichter sie wieder hin.
+### Regeln: Underground mit wenigen Regeln
+Stile treffen gemischt aufeinander, also gilt alles von Schlägen über Kicks bis
+zu Würfen und Submissions. Es gibt **3 Runden à 2 Minuten**. Am Boden sind
+Schläge erlaubt. Ein Ringrichter trennt die Kämpfer nur, wenn am Boden etwa 10
+Sekunden lang nichts passiert. Dann stellt er beide wieder hin.
 
 - **Niederschlag**: Wer niedergeschlagen wird, liegt kurz. Der Gegner kann nachsetzen, also auf den Boden folgen, oder ihn aufstehen lassen. Wer dreimal niedergeschlagen wird, verliert durch TKO.
 - **Punkte** für die Entscheidung gibt es für saubere Treffer, Takedowns, Niederschläge, dominante Positionen und Submission-Versuche. Pro Runde zählt, wer vorne liegt.
@@ -154,7 +161,7 @@ sieben Stile gleichzeitig an einer Logik gebaut, die noch nicht stimmt.
 - **TypeScript + Vite**, Zeichnen mit dem Canvas 2D des Browsers.
 - **Feste Spiellogik mit 60 Schritten pro Sekunde**, getrennt vom Zeichnen. So ist die Logik vorhersehbar und testbar, und späterer Online-Mehrspieler bleibt möglich.
 - **Figuren aus Knochen**: ein Skelett mit etwa 15 Teilen. Bewegungen sind Schlüsselposen, zwischen denen weich übergeblendet wird. Bodenpositionen werden als **Posen für beide Körper zusammen** angelegt.
-- **Outfits in Schichten** über dem Körper, immer eng anliegend: Rashguard oder Kompressionsshirt (Oberkörper und Arme), enge Shorts, Spats oder Trikot, dazu Handschuhe, Schuhe oder Armbänder je nach Stil. Farben sind wählbar.
+- **Outfits in Schichten** über dem Körper, immer eng anliegend: Rashguard oder Kompressionsshirt (Oberkörper und Arme), enge Shorts, Spats oder Trikot, dazu Armbänder oder Gürtel je nach Stil. Bloße Hände und Füße. Farben sind wählbar.
 - **Stile als Daten**: Werte, Techniken, Outfit und Verhalten des Computergegners. Ein neuer Stil soll eine neue Datendatei sein, kein neuer Code.
 - **Tests**: Vitest für die Kampflogik, also Positionswechsel, Schaden, Rundenende und Siegbedingungen. Dazu ein Browser-Test mit Playwright: Spiel startet, Kampf läuft, Screenshot.
 - **Bildschirme**: Stilauswahl für dich und den Gegner → Kampf → Ergebnis.
