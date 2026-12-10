@@ -3,6 +3,7 @@ import { BREAK_TICKS, DAZE_DECAY, ROUNDS, ROUND_TICKS, START_X } from './constan
 import { createFighter } from './fighter';
 import { stepClinch } from './grapple';
 import { stepGround } from './ground';
+import { stepSubmission } from './submission';
 import { stepDistance } from './standup';
 import { getStyle } from './styles';
 import type { Match, MatchConfig, StyleId } from './types';
@@ -49,6 +50,9 @@ export function stepMatch(m: Match, intents: [Intent, Intent]): void {
       break;
     case 'ground':
       stepGround(m, intents);
+      break;
+    case 'submission':
+      stepSubmission(m, intents);
       break;
     default:
       break;
