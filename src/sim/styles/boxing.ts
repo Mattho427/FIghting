@@ -26,6 +26,7 @@ export const boxing: StyleDef = {
       result: { position: 'closedGuard', attackerTop: true }, anim: 'bodyLock' }),
     canPullGuard: false,
   },
+  submissions: [],
   stance: 'boxing',
   outfit: {
     top: 'compression', topColor: '#b71c1c', accent: '#f5d142', bottom: 'shorts', bottomColor: '#1b1b1b',

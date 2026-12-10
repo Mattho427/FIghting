@@ -1,5 +1,5 @@
 import { createMatch } from '../src/sim/match';
-import { enterGround } from '../src/sim/ground';
+import { availableSub, enterGround } from '../src/sim/ground';
 import { ARENA_LEFT, ARENA_RIGHT } from '../src/sim/constants';
 import type { GroundPosition, Match, Side, StyleId } from '../src/sim/types';
 import { IDLE, intent, run, seedWhere, tap } from './helpers';
@@ -114,5 +114,21 @@ describe('boden', () => {
     const covered = groundMatch('boxing', 'bjj', 0, 'mount');
     run(covered, 40, tap({ heavy: true }), intent({ block: true }));
     expect(100 - covered.fighters[1].health).toBeLessThan(100 - open.fighters[1].health);
+  });
+
+  test('ohne gelernte submission passiert bei L am boden nichts', () => {
+    const m = groundMatch('boxing', 'bjj', 0, 'mount');
+    run(m, 45, tap({ kick: true }));
+    expect(m.ground?.pending ?? null).toBeNull();
+    expect(m.phase).toBe('ground');
+  });
+
+  test('bjj kann aus der guard triangle und armbar, judo keine triangle', () => {
+    const bjj = groundMatch('bjj', 'boxing', 1, 'closedGuard');
+    expect(availableSub(bjj.fighters[0], 'closedGuard', false, false)).toBe('triangle');
+    expect(availableSub(bjj.fighters[0], 'closedGuard', false, true)).toBe('armbarGuard');
+    const judo = groundMatch('judo', 'boxing', 1, 'closedGuard');
+    expect(availableSub(judo.fighters[0], 'closedGuard', false, false)).toBeNull();
+    expect(availableSub(judo.fighters[0], 'closedGuard', false, true)).toBe('armbarGuard');
   });
 });

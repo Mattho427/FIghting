@@ -1,4 +1,6 @@
-import { createMatch } from '../src/sim/match';
+import { createMatch, createMatchFromDefs } from '../src/sim/match';
+import { scaleStyle } from '../src/sim/scale';
+import { STYLES } from '../src/sim/styles';
 import { enterGround } from '../src/sim/ground';
 import { START_X } from '../src/sim/constants';
 import { IDLE, intent, place, run, seedWhere, tap } from './helpers';
@@ -114,5 +116,26 @@ describe('kampfablauf', () => {
     const tick = m.tick;
     run(m, 10, IDLE);
     expect(m.tick).toBe(tick);
+  });
+
+  test('damageScale 0.5 halbiert den schaden', () => {
+    const loss = (scale: number) => {
+      const m = createMatch('boxing', 'bjj', 1, { damageScale: scale });
+      place(m, 500, 580);
+      run(m, 30, tap({ light: true }));
+      return 100 - m.fighters[1].health;
+    };
+    expect(loss(1)).toBeGreaterThan(0);
+    expect(loss(0.5)).toBeCloseTo(loss(1) / 2, 2);
+  });
+
+  test('createMatchFromDefs nimmt fertige stildaten, scaleStyle senkt werte', () => {
+    const weak = scaleStyle(STYLES.boxing, 0.55);
+    expect(weak.stats.power).toBe(47);
+    expect(STYLES.boxing.stats.power).toBe(85);
+    const m = createMatchFromDefs(weak, STYLES.bjj, 3);
+    run(m, 600, intent({ right: true }), IDLE);
+    expect(m.fighters[0].style.stats.power).toBe(47);
+    expect(m.tick).toBe(600);
   });
 });

@@ -30,7 +30,7 @@ describe('submissions', () => {
   });
 
   test('verteidiger entkommt und position laut onEscape', () => {
-    const m = subMatch('boxing', 'bjj', 0, 'sideControl', 0);
+    const m = subMatch('wrestling', 'bjj', 0, 'sideControl', 0);
     expect(m.submission?.id).toBe('kimura');
     const ev = run(m, 400, IDLE, every(10));
     expect(ev.some((e) => e.type === 'subEscape')).toBe(true);
@@ -40,7 +40,7 @@ describe('submissions', () => {
   });
 
   test('armbar aus dem mount verloren: angreifer liegt unten in der guard', () => {
-    const m = subMatch('boxing', 'bjj', 0, 'mount', 0);
+    const m = subMatch('judo', 'bjj', 0, 'mount', 0);
     run(m, 400, IDLE, every(10));
     expect(m.ground?.position).toBe('closedGuard');
     expect(m.ground?.top).toBe(1);

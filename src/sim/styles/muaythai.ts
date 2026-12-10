@@ -26,6 +26,7 @@ export const muaythai: StyleDef = {
       result: { position: 'halfGuard', attackerTop: true }, anim: 'trip' }),
     canPullGuard: false,
   },
+  submissions: [],
   stance: 'muaythai',
   outfit: {
     top: 'tee', topColor: '#d81b60', accent: '#ffd600', bottom: 'shorts', bottomColor: '#0d47a1', armbands: true,

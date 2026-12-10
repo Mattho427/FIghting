@@ -26,6 +26,7 @@ export const bjj: StyleDef = {
       result: { position: 'halfGuard', attackerTop: true }, anim: 'trip' }),
     canPullGuard: true,
   },
+  submissions: ['armbar', 'triangle', 'kimura', 'rnc'],
   stance: 'bjj',
   outfit: {
     top: 'rashguard', topColor: '#e8eef0', accent: '#00a5b8', bottom: 'shorts', bottomColor: '#1f2a30',

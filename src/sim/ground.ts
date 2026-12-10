@@ -7,7 +7,7 @@ import { applyHit } from './damage';
 import { powerMult, regenStamina, setAction, spendStamina, staminaFactor } from './fighter';
 import { addPoints } from './scoring';
 import type {
-  Dir, Fighter, GroundActionKind, GroundPosition, GroundState, Match, MoveDef, PendingAction, Side, SideKey, SubmissionId,
+  Dir, Fighter, GroundActionKind, GroundPosition, GroundState, Match, MoveDef, PendingAction, Side, SideKey, SubFamily, SubmissionId,
 } from './types';
 
 export const GROUND_MARGIN = 60;
@@ -123,9 +123,22 @@ export function roleOf(g: GroundState, side: Side): 'top' | 'bottom' {
 }
 
 /** Welche Duell-Aktion löst die Eingabe aus? */
-export function groundActionFor(g: GroundState, side: Side, i: Intent): { kind: GroundActionKind; sub?: SubmissionId } | null {
+/** Welche Submission gehört zu welcher lernbaren Technik. */
+export const SUB_FAMILY: Record<SubmissionId, SubFamily> = {
+  armbar: 'armbar', armbarGuard: 'armbar', triangle: 'triangle', kimura: 'kimura', kimuraHalf: 'kimura', rnc: 'rnc',
+};
+
+/** Submission, die f in dieser Lage ansetzen kann (nur gelernte), sonst null. */
+export function availableSub(f: Fighter, position: GroundPosition, top: boolean, alt: boolean): SubmissionId | null {
+  const pos = POSITIONS[position];
+  const knows = (s: SubmissionId | null) => (s && f.style.submissions.includes(SUB_FAMILY[s]) ? s : null);
+  if (top) return knows(pos.topSub);
+  return (alt ? knows(pos.bottomSubAlt) : null) ?? knows(pos.bottomSub);
+}
+
+export function groundActionFor(g: GroundState, f: Fighter, i: Intent): { kind: GroundActionKind; sub?: SubmissionId } | null {
   const pos = POSITIONS[g.position];
-  const top = g.top === side;
+  const top = g.top === f.side;
   if (i.pressed.grab) {
     if (i.held.up) {
       return (top ? pos.topCanStand : pos.bottomCanStand) ? { kind: 'standup' } : null;
@@ -137,7 +150,7 @@ export function groundActionFor(g: GroundState, side: Side, i: Intent): { kind: 
     return null;
   }
   if (i.pressed.kick) {
-    const sub = top ? pos.topSub : (i.held.down && pos.bottomSubAlt) || pos.bottomSub;
+    const sub = availableSub(f, g.position, top, i.held.down);
     return sub ? { kind: 'submission', sub } : null;
   }
   return null;
@@ -266,7 +279,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
     for (const f of m.fighters) {
       if (g.cooldown[f.side] > 0) continue;
       const i = intents[f.side];
-      const act = groundActionFor(g, f.side, i);
+      const act = groundActionFor(g, f, i);
       if (act) {
         starts.push({ side: f.side, ...act, key: sideKey(i) });
         continue;

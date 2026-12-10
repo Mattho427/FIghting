@@ -26,6 +26,7 @@ export const kickboxing: StyleDef = {
       result: { position: 'closedGuard', attackerTop: true }, anim: 'bodyLock' }),
     canPullGuard: false,
   },
+  submissions: [],
   stance: 'kickboxing',
   outfit: {
     top: 'rashguard', topColor: '#ef6c00', accent: '#ffe0b2', bottom: 'longPants', bottomColor: '#202020',

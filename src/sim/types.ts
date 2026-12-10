@@ -47,6 +47,8 @@ export interface MoveDef {
 
 export type GroundPosition = 'closedGuard' | 'halfGuard' | 'sideControl' | 'mount' | 'backControl';
 export type SubmissionId = 'armbar' | 'armbarGuard' | 'triangle' | 'kimura' | 'kimuraHalf' | 'rnc';
+/** Submission als lernbare Technik (Armbar aus Mount und Guard ist dieselbe Technik). */
+export type SubFamily = 'armbar' | 'triangle' | 'kimura' | 'rnc';
 
 export interface TakedownDef {
   id: string;
@@ -111,6 +113,8 @@ export interface StyleDef {
   stats: StyleStats;
   moves: MoveSet;
   grappling: { shoot: TakedownDef; clinchTakedown: TakedownDef; canPullGuard: boolean };
+  /** Submissions, die dieser Kämpfer ansetzen kann. */
+  submissions: SubFamily[];
   stance: string;
   outfit: Outfit;
   altColors: Colors;
@@ -239,6 +243,8 @@ export interface MatchConfig {
   rounds: number;
   roundTicks: number;
   breakTicks: number;
+  /** Faktor auf jeden Gesundheitsschaden (Sparring: 0.5). */
+  damageScale: number;
 }
 
 export interface Match {

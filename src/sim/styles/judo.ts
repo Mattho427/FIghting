@@ -27,6 +27,7 @@ export const judo: StyleDef = {
       stamina: 12, result: { position: 'sideControl', attackerTop: true }, anim: 'hipThrow' }),
     canPullGuard: false,
   },
+  submissions: ['armbar', 'kimura', 'rnc'],
   stance: 'judo',
   outfit: {
     top: 'rashguard', topColor: '#1976d2', accent: '#ffffff', bottom: 'spats', bottomColor: '#101418',

@@ -26,6 +26,7 @@ export const karate: StyleDef = {
       result: { position: 'closedGuard', attackerTop: true }, anim: 'trip' }),
     canPullGuard: false,
   },
+  submissions: [],
   stance: 'karate',
   outfit: {
     top: 'compression', topColor: '#f4f4f0', accent: '#111111', bottom: 'longPants', bottomColor: '#f4f4f0', belt: true,

@@ -12,7 +12,7 @@ export interface HitOptions {
 /** Wendet Schaden, Benommenheit und Punkte an. Betäubung setzt der Aufrufer. */
 export function applyHit(m: Match, attacker: Side, move: MoveDef, mult: number, o: HitOptions): number {
   const def = m.fighters[1 - attacker];
-  let dmg = move.damage * mult * HEALTH_DAMAGE_SCALE;
+  let dmg = move.damage * mult * HEALTH_DAMAGE_SCALE * m.config.damageScale;
   let daze = move.daze * mult;
   if (o.counter) {
     dmg *= COUNTER_MULT;

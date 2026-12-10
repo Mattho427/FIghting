@@ -26,6 +26,7 @@ export const wrestling: StyleDef = {
       result: { position: 'sideControl', attackerTop: true }, anim: 'bodyLock' }),
     canPullGuard: false,
   },
+  submissions: ['kimura'],
   stance: 'wrestling',
   outfit: {
     top: 'singlet', topColor: '#283593', accent: '#ffeb3b', bottom: 'singlet', bottomColor: '#283593',

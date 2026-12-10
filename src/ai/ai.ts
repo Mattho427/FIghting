@@ -1,7 +1,7 @@
 import { emptyButtons, makeIntent, type Buttons, type Intent } from '../core/input';
 import { random, type Rng } from '../core/rng';
 import { GRAB_RANGE } from '../sim/constants';
-import { POSITIONS } from '../sim/ground';
+import { POSITIONS, availableSub } from '../sim/ground';
 import type { Fighter, Match, MoveDef, Side } from '../sim/types';
 
 type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block';
@@ -257,7 +257,7 @@ export class AiController {
     if (strikeMult > 0) {
       options.push({ w: p.groundStrikeBias * strikeMult, act: () => press.push(this.r() < 0.6 ? 'light' : 'heavy') });
     }
-    const sub = top ? pos.topSub : pos.bottomSub;
+    const sub = availableSub(me, g.position, top, false);
     if (sub) options.push({ w: p.subBias * (st.submissions / 100) * 1.5, act: () => press.push('kick') });
     if (top) {
       if (pos.advance) options.push({ w: 0.25 + (st.groundOffense / 100) * 0.5, act: () => { hold[dirKey] = true; press.push('grab'); } });

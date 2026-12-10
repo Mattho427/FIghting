@@ -7,18 +7,23 @@ import { checkFinish, endRound, stepKnockdown, stepRoundBreak } from './outcome'
 import { stepDistance } from './standup';
 import { getStyle } from './styles';
 import { stepSubmission } from './submission';
-import type { Match, MatchConfig, StyleId } from './types';
+import type { Match, MatchConfig, StyleDef, StyleId } from './types';
 
 export function createMatch(p1: StyleId, p2: StyleId, seed: number, config: Partial<MatchConfig> = {}): Match {
-  const cfg: MatchConfig = { rounds: ROUNDS, roundTicks: ROUND_TICKS, breakTicks: BREAK_TICKS, ...config };
+  return createMatchFromDefs(getStyle(p1), getStyle(p2), seed, config);
+}
+
+/** Kampf mit fertigen Stildaten (z. B. eigener Kämpfer oder skalierter Gegner). */
+export function createMatchFromDefs(a: StyleDef, b: StyleDef, seed: number, config: Partial<MatchConfig> = {}): Match {
+  const cfg: MatchConfig = { rounds: ROUNDS, roundTicks: ROUND_TICKS, breakTicks: BREAK_TICKS, damageScale: 1, ...config };
   return {
     tick: 0,
     round: 1,
     roundTicks: 0,
     phase: 'distance',
     fighters: [
-      createFighter(getStyle(p1), 0, START_X[0], false),
-      createFighter(getStyle(p2), 1, START_X[1], p1 === p2),
+      createFighter(a, 0, START_X[0], false),
+      createFighter(b, 1, START_X[1], a.id === b.id),
     ],
     clinch: null,
     ground: null,
