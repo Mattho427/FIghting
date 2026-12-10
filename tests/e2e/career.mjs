@@ -1,0 +1,120 @@
+// Browser-Test Karriere: node tests/e2e/career.mjs [url] [screenshot-ordner]
+// Titel → Mein Kämpfer → Platz 1 → „Test“ (Boxen) → Viertel → No-Gi Lab → Übung 1 bis zum Ende → Ergebnis → Viertel;
+// neu laden → Platz 1 zeigt „Test“ mit den EP aus der Übung; keine Konsolenfehler.
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  ({ chromium } = require(execSync('npm root -g').toString().trim() + '/playwright'));
+}
+
+const url = process.argv[2] ?? 'http://localhost:4173/';
+const out = process.argv[3] ?? '.';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+
+const state = () => page.evaluate(() => {
+  const g = window.__game;
+  const s = g.screen;
+  const p = g.ctx && g.ctx.active !== null ? g.ctx.slots[g.ctx.active] : null;
+  return {
+    screen: s.name, phase: s.phase ?? null, step: s.step ?? null, gym: s.gym ?? null,
+    loading: g.ctx?.loading ?? null, slot0: g.ctx?.slots?.[0]?.name ?? null,
+    bjjXp: p?.ranks?.bjj?.xp ?? null,
+  };
+});
+const fail = async (msg) => {
+  console.error('FAIL:', msg, JSON.stringify(await state().catch(() => null)));
+  await page.screenshot({ path: `${out}/career-fail.png` }).catch(() => {});
+  await browser.close();
+  process.exit(1);
+};
+const press = async (key, wait = 120) => {
+  await page.keyboard.press(key);
+  await page.waitForTimeout(wait);
+};
+const expectScreen = async (name, what) => {
+  for (let i = 0; i < 30; i++) {
+    if ((await state()).screen === name) return;
+    await page.waitForTimeout(100);
+  }
+  await fail(`${what}: erwartet ${name}`);
+};
+
+await page.goto(url);
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+await page.waitForTimeout(500);
+await expectScreen('title', 'Start');
+for (let i = 0; i < 30 && (await state()).loading; i++) await page.waitForTimeout(100);
+await page.screenshot({ path: `${out}/career-title.png` });
+await press('Enter');
+await expectScreen('slots', 'Mein Kämpfer');
+await page.screenshot({ path: `${out}/career-slots.png` });
+await press('Enter');
+await expectScreen('create', 'Platz 1');
+await page.keyboard.type('Test', { delay: 40 });
+await press('Enter');
+if ((await state()).step !== 'style') await fail('Name nicht angenommen');
+await press('Enter'); // Boxen
+for (let i = 0; i < 5; i++) await press('Enter'); // Haut, Haare, Oberteil, Unterteil, Farben
+await expectScreen('hub', 'Fertig');
+await page.screenshot({ path: `${out}/career-hub.png` });
+for (let i = 0; i < 5; i++) await press('ArrowRight', 160); // Boxen → … → No-Gi Lab
+await page.waitForTimeout(500);
+await press('Enter');
+await expectScreen('gym', 'No-Gi Lab');
+if ((await state()).gym !== 'bjj') await fail('falsches Gym');
+await page.screenshot({ path: `${out}/career-gym.png` });
+await press('Enter');
+await expectScreen('drill', 'Übung 1');
+// 20 s Eingaben, danach weiter drücken, bis die Übung endet (höchstens 110 s)
+const keys = ['Space', 'ArrowLeft', 'KeyI', 'ArrowRight', 'KeyJ', 'Space', 'KeyL'];
+const t0 = Date.now();
+let k = 0;
+while ((await state()).phase === 'run' && Date.now() - t0 < 110000) {
+  const key = keys[k++ % keys.length];
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    await page.keyboard.down('Space');
+    await press(key, 60);
+    await page.keyboard.up('Space');
+  } else await press(key, 220);
+  if (k === 40) await page.screenshot({ path: `${out}/career-drill.png` });
+}
+const after = await state();
+if (after.screen !== 'drill' || after.phase !== 'result') await fail('Übung endet nicht mit Ergebnis');
+if (!(after.bjjXp > 0)) await fail('keine EP im Profil');
+await page.waitForTimeout(700);
+await page.screenshot({ path: `${out}/career-result.png` });
+await press('Enter');
+if ((await state()).phase === 'rankUp') await press('Enter', 900);
+await expectScreen('gym', 'zurück im Gym');
+await press('Escape');
+await expectScreen('hub', 'zurück im Viertel');
+
+// Neu laden: der Kämpfer ist noch da
+const saved = await page.evaluate(() => localStorage.getItem('underground-fight.v1.slot0'));
+if (!saved || !saved.includes('"Test"')) await fail('nicht im Browser gespeichert');
+await page.reload();
+await page.waitForTimeout(500);
+await expectScreen('title', 'nach dem Neuladen');
+for (let i = 0; i < 30 && (await state()).loading; i++) await page.waitForTimeout(100);
+await press('Enter');
+await expectScreen('slots', 'Mein Kämpfer nach dem Neuladen');
+const re = await state();
+if (re.slot0 !== 'Test') await fail(`Platz 1 zeigt ${re.slot0}`);
+await page.screenshot({ path: `${out}/career-reload.png` });
+await press('Enter');
+await expectScreen('hub', 'Weiterspielen');
+const xp = (await page.evaluate(() => window.__game.ctx.slots[0].ranks.bjj?.xp)) ?? 0;
+if (xp !== after.bjjXp) await fail(`EP nach dem Neuladen ${xp} statt ${after.bjjXp}`);
+if (errors.length) await fail('Konsolenfehler: ' + errors.join(' | '));
+console.log('OK', JSON.stringify({ ...(await state()), bjjXp: xp, drillSeconds: Math.round((Date.now() - t0) / 1000) }));
+await browser.close();

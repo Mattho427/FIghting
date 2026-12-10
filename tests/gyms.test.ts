@@ -3,7 +3,9 @@ import { createDrill } from '../src/drills/core';
 import { GYMS, GYM_ORDER } from '../src/gyms/data';
 import { buildStyle, createProfile, defaultAppearance } from '../src/progress/profile';
 import { visitGym } from '../src/progress/training';
+import { VIEW_H, VIEW_W } from '../src/render/arena';
 import { drawGymScene } from '../src/render/gyms';
+import { drawHubScene, streetWidth } from '../src/render/hubScene';
 import { TRAINER_LOOKS } from '../src/render/trainers';
 import { STYLES, STYLE_ORDER } from '../src/sim/styles';
 import { perfectBot, runDrill } from './drillbot';
@@ -72,5 +74,45 @@ test('jede kulisse zeichnet ohne fehler und bewegt sich', () => {
       sums.push(f.sum());
     }
     expect(new Set(sums).size, `${id} bewegt sich nicht`).toBe(3);
+  }
+});
+
+/** Zeichenfläche, die nur Rechtecke in Bildschirm-Koordinaten mitschreibt (translate/save/restore werden verfolgt). */
+function coverageCtx() {
+  const rects: [number, number, number, number][] = [];
+  let tx = 0;
+  let ty = 0;
+  const stack: [number, number][] = [];
+  const ctx = new Proxy({} as CanvasRenderingContext2D, {
+    get(_t, k: string) {
+      if (k === 'translate') return (x: number, y: number) => { tx += x; ty += y; };
+      if (k === 'save') return () => stack.push([tx, ty]);
+      if (k === 'restore') return () => { [tx, ty] = stack.pop() ?? [0, 0]; };
+      if (k === 'fillRect') return (x: number, y: number, w: number, h: number) => rects.push([x + tx, y + ty, w, h]);
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop: () => {} });
+      if (k === 'measureText') return () => ({ width: 10 });
+      return () => {};
+    },
+    set: () => true,
+  });
+  /** Höhe, die nicht von Rechtecken über die volle Breite bedeckt ist. */
+  const uncovered = () => {
+    const full = rects.filter(([x, , w]) => x <= 0 && x + w >= VIEW_W).map(([, y, , h]) => [y, y + h]).sort((a, b) => a[0] - b[0]);
+    let reach = 0;
+    let gap = 0;
+    for (const [a, b] of full) {
+      if (a > reach) gap += a - reach;
+      reach = Math.max(reach, b);
+    }
+    return gap + Math.max(0, VIEW_H - reach);
+  };
+  return { ctx, uncovered };
+}
+
+test('viertel: die straßenkulisse bedeckt das ganze bild, auch am linken und rechten ende', () => {
+  for (const camX of [0, 900, streetWidth() - VIEW_W]) {
+    const c = coverageCtx();
+    drawHubScene(c.ctx, 10, camX, 0);
+    expect(c.uncovered(), `camX ${camX}`).toBe(0);
   }
 });

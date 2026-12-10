@@ -6,7 +6,11 @@ import { runGymPreview } from './render/gyms/preview';
 import { STYLES } from './sim/styles';
 import type { StyleId } from './sim/types';
 import { text } from './render/hud';
-import { FightScreen, SelectScreen, type Screen } from './ui/screens';
+import { LocalStore, openStore } from './save/store';
+import { createContext, loadInto, type Enter } from './ui/context';
+import { HubScreen } from './ui/hub';
+import { FightScreen, type Screen } from './ui/screens';
+import { TitleScreen } from './ui/title';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 
@@ -24,8 +28,12 @@ function start(): void {
   window.addEventListener('resize', fit);
   const ctx = canvas.getContext('2d')!;
   const input = new KeyboardInput(window);
-  let screen: Screen = new SelectScreen();
-  const game = { get screen() { return screen; } };
+  // Spielstand im Hintergrund öffnen (Datenbank oder Browser); bis dahin wartet „Mein Kämpfer“.
+  const career = createContext(new LocalStore(null), [null, null, null]);
+  void loadInto(career, openStore());
+  const enter: Enter = (c) => new HubScreen(c, () => new TitleScreen(c, enter));
+  let screen: Screen = new TitleScreen(career, enter);
+  const game = { get screen() { return screen; }, ctx: career };
   (window as unknown as { __game: typeof game }).__game = game;
 
   canvas.addEventListener('mousedown', (e) => {

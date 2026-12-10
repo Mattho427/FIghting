@@ -123,6 +123,8 @@ export function drawHubScene(ctx: CanvasRenderingContext2D, t: number, camX: num
     }
   }
   vgrad(ctx, 0, 330, VIEW_W, 100, [[0, 'rgba(42,35,64,0)'], [1, 'rgba(42,35,64,0.8)']]);
+  // Dunkle Gasse hinter den Häusern: füllt das Bild auch links vom ersten und rechts vom letzten Haus
+  vgrad(ctx, 0, 420, VIEW_W, STREET_Y - 420, [[0, '#14121c'], [1, '#0a090d']]);
 
   ctx.save();
   ctx.translate(-camX, 0);

@@ -1,4 +1,4 @@
-// Browser-Smoke-Test: node tests/e2e/smoke.mjs [url] [screenshot-ordner]
+// Browser-Smoke-Test (Schnellkampf): node tests/e2e/smoke.mjs [url] [screenshot-ordner]
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 
@@ -26,6 +26,12 @@ const fail = async (msg) => { console.error('FAIL:', msg); await browser.close()
 
 await page.goto(url);
 await page.waitForTimeout(600);
+if ((await state()).screen !== 'title') await fail('Titelbild nicht sichtbar');
+await page.screenshot({ path: `${out}/title.png` });
+// Schnellkampf: zweiter Eintrag im Titelbild
+await page.keyboard.press('ArrowDown');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(200);
 if ((await state()).screen !== 'select') await fail('Auswahl nicht sichtbar');
 await page.screenshot({ path: `${out}/select.png` });
 await page.keyboard.press('ArrowRight');

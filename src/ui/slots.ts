@@ -18,8 +18,12 @@ export class SlotScreen implements Screen {
   private index = 0;
   private t = 0;
   private confirmFor: number | null = null;
+  /** Einmaliger Hinweis (Spielstand nur im Browser), beim ersten Öffnen aus dem Kontext übernommen. */
+  private readonly notice: string | null;
 
   constructor(private ctx: GameContext, private enter: Enter, private back: () => Screen) {
+    this.notice = ctx.notice;
+    ctx.notice = null;
     const first = ctx.active ?? ctx.slots.findIndex((p) => p);
     this.index = first >= 0 ? first : 0;
   }
@@ -129,6 +133,14 @@ export class SlotScreen implements Screen {
     heading(ctx, 'MEIN KÄMPFER', 'Wähle einen Platz');
     for (let i = 0; i < SLOT_COUNT; i++) this.drawCard(ctx, i, this.ctx.slots[i] ?? null);
     footer(ctx, '←/→ wählen · Enter spielen oder anlegen · Entf löschen · Esc zurück');
+    if (this.notice) {
+      ctx.fillStyle = 'rgba(60,44,0,0.92)';
+      ctx.fillRect(60, 641, VIEW_W - 120, 32);
+      ctx.strokeStyle = '#fdd835';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(60, 641, VIEW_W - 120, 32);
+      text(ctx, this.notice, VIEW_W / 2, 658, 15, '#fff59d', 'center', UI_FONT, false);
+    }
     if (this.confirmFor !== null) {
       const p = this.ctx.slots[this.confirmFor];
       confirmBox(ctx, 'Wirklich löschen? J/N', `${p?.name ?? ''} ist danach weg.`);

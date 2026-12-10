@@ -10,7 +10,13 @@ export interface GameContext {
   active: number | null;
   /** Speichert den gewählten Kämpfer (nur nach abgeschlossenen Einheiten aufrufen). */
   save(): Promise<void>;
+  /** Spielstand wird noch geladen („Mein Kämpfer“ wartet). */
+  loading: boolean;
+  /** Einmaliger Hinweis für die Platzwahl (z. B. Spielstand nur in diesem Browser); wird beim Anzeigen verbraucht. */
+  notice: string | null;
 }
+
+export const LOCAL_NOTICE = 'Dein Spielstand liegt nur in diesem Browser – in einem anderen Browser oder nach dem Löschen der Website-Daten fängst du neu an.';
 
 /** Bildschirm, in den man mit einem gewählten Kämpfer kommt (das Viertel). */
 export type Enter = (ctx: GameContext) => Screen;
@@ -20,12 +26,30 @@ export function createContext(store: SaveStore, slots: (FighterProfile | null)[]
     store,
     slots,
     active: null,
+    loading: false,
+    notice: null,
     save: async () => {
       if (ctx.active === null) return;
       await ctx.store.saveSlot(ctx.active as SlotIndex, ctx.slots[ctx.active]);
     },
   };
   return ctx;
+}
+
+/** Öffnet den Speicher im Hintergrund und lädt die Plätze; bis dahin ist ctx.loading gesetzt. Fehler lassen leere Plätze. */
+export async function loadInto(ctx: GameContext, opening: Promise<SaveStore>): Promise<void> {
+  ctx.loading = true;
+  try {
+    const store = await opening;
+    const slots = await store.load();
+    ctx.store = store;
+    ctx.slots = slots;
+    ctx.notice = store.kind === 'local' ? LOCAL_NOTICE : null;
+  } catch {
+    ctx.notice = null;
+  } finally {
+    ctx.loading = false;
+  }
 }
 
 /** Der gewählte Kämpfer (wirft, wenn keiner gewählt ist). */

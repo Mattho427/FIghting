@@ -22,7 +22,8 @@ export class TitleScreen implements Screen {
     return { x: VIEW_W / 2 - 220, y: 330 + i * 100, w: 440, h: 76 };
   }
 
-  private choose(i: number): Screen {
+  private choose(i: number): Screen | null {
+    if (i === 0 && this.ctx.loading) return null;
     if (i === 0) return new SlotScreen(this.ctx, this.enter, () => new TitleScreen(this.ctx, this.enter));
     return new SelectScreen(STYLE_ORDER, () => new TitleScreen(this.ctx, this.enter));
   }
@@ -56,7 +57,7 @@ export class TitleScreen implements Screen {
     text(ctx, 'UNDERGROUND', VIEW_W / 2, 150, 96, ACCENT);
     text(ctx, 'FIGHT', VIEW_W / 2, 238, 80, '#ffffff');
     text(ctx, 'Trainiere in sieben Gyms. Kämpfe im Untergrund.', VIEW_W / 2, 292, 22, '#e0e0e0', 'center', UI_FONT, false);
-    OPTIONS.forEach((o, i) => button(ctx, o, this.rect(i), i === this.index, 34));
+    OPTIONS.forEach((o, i) => button(ctx, i === 0 && this.ctx.loading ? 'LADE SPIELSTAND …' : o, this.rect(i), i === this.index, 34));
     footer(ctx, '↑/↓ wählen · Enter bestätigen · oder mit der Maus');
   }
 }
