@@ -2,6 +2,7 @@ import { KeyboardInput } from './core/input';
 import { FixedLoop } from './core/loop';
 import { VIEW_H, VIEW_W } from './render/arena';
 import { runGallery } from './render/gallery';
+import { text } from './render/hud';
 import { FightScreen, SelectScreen, type Screen } from './ui/screens';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -33,8 +34,11 @@ function start(): void {
     canvas.focus();
   });
 
+  // Ohne Fokus (z. B. eingebettet, bevor jemand hineinklickt) kommen keine Tasten an: Spiel anhalten und Hinweis zeigen.
+  const focused = () => document.hasFocus();
   const loop = new FixedLoop(
     () => {
+      if (!focused()) return;
       const next = screen.tick(input);
       if (next) screen = next;
       if (screen instanceof FightScreen) screen.captureFigures();
@@ -42,6 +46,11 @@ function start(): void {
     () => {
       ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
       screen.draw(ctx);
+      if (!focused()) {
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(0, VIEW_H / 2 - 50, VIEW_W, 100);
+        text(ctx, 'KLICKE INS BILD, UM MIT DER TASTATUR ZU SPIELEN', VIEW_W / 2, VIEW_H / 2 + 12, 32, '#ffffff', 'center');
+      }
     },
   );
   loop.start();
