@@ -69,3 +69,12 @@ export function buildStyle(p: FighterProfile): StyleDef {
     },
   };
 }
+
+/** Standard-Aussehen im Outfit des Stils. */
+export function defaultAppearance(style: StyleId): Appearance {
+  const o = STYLES[style].outfit;
+  return {
+    skin: o.skin, hair: o.hair, top: o.top, bottom: o.bottom, topColor: o.topColor, bottomColor: o.bottomColor,
+    accent: o.accent, belt: o.belt, armbands: o.armbands,
+  };
+}
