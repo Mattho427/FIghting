@@ -1,0 +1,85 @@
+import { STYLES, STYLE_ORDER } from '../sim/styles';
+import type { Colors, StyleDef } from '../sim/types';
+import { drawArena } from './arena';
+import { drawFigure } from './figure';
+import { PAIRS, POSES, STANCES, STRIKES } from './poses';
+import { solvePose, type Pose } from './skeleton';
+
+function look(s: StyleDef, alt = false) {
+  const colors: Colors = alt ? s.altColors : { topColor: s.outfit.topColor, bottomColor: s.outfit.bottomColor, accent: s.outfit.accent };
+  return { outfit: s.outfit, colors };
+}
+
+/** Zeigt alle Posen auf einer großen Fläche (Entwicklungsansicht: ?gallery). */
+export function runGallery(canvas: HTMLCanvasElement): void {
+  canvas.width = 2000;
+  canvas.height = 1900;
+  canvas.style.width = '2000px';
+  canvas.style.height = '1900px';
+  document.body.style.overflow = 'auto';
+  document.body.style.display = 'block';
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#222';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.scale(2000 / 1280, 1);
+  drawArena(ctx, 0);
+  ctx.restore();
+  ctx.font = '14px sans-serif';
+  const label = (t: string, x: number, y: number) => {
+    ctx.fillStyle = '#fff';
+    ctx.fillText(t, x - 30, y + 22);
+  };
+  const styles = STYLE_ORDER.map((id) => STYLES[id]!);
+  // Reihe 1: Stances aller Stile
+  let x = 90;
+  for (const name of Object.keys(STANCES)) {
+    const s = styles.find((st) => st.stance === name) ?? styles[0];
+    drawFigure(ctx, solvePose(STANCES[name], x, 260, 1), look(s));
+    label(name, x, 260);
+    x += 140;
+  }
+  // Reihe 2: Schläge (Treffer-Pose) auf Boxer-Stance
+  x = 90;
+  const box = styles[0];
+  for (const [name, sh] of Object.entries(STRIKES)) {
+    const base = STANCES.boxing;
+    const pose = sh.hit(base);
+    drawFigure(ctx, solvePose(pose, x, 560, 1), look(box));
+    label(name, x, 560);
+    x += 115;
+  }
+  // Reihe 3: Einzelposen
+  x = 90;
+  for (const name of ['block', 'duck', 'hit', 'hitHeavy', 'stumble', 'shoot', 'clinchReach', 'clinch', 'bodyLock', 'trip', 'hipThrow', 'down', 'sitUp', 'victory']) {
+    drawFigure(ctx, solvePose(POSES[name], x, 860, 1), look(styles[1] ?? box));
+    label(name, x, 860);
+    x += 135;
+  }
+  // Reihe 4/5: Paare
+  const a = styles[0];
+  const b = styles[1] ?? styles[0];
+  const pairs = Object.entries(PAIRS);
+  pairs.forEach(([name, pair], i) => {
+    const px = 150 + (i % 6) * 310;
+    const py = 1180 + Math.floor(i / 6) * 330;
+    const drawP = (pose: Pose, st: StyleDef, alt: boolean) => drawFigure(ctx, solvePose(pose, px, py, 1), look(st, alt));
+    if (name === 'clinch') {
+      drawFigure(ctx, solvePose(pair.top, px - 23, py, 1), look(a));
+      drawFigure(ctx, solvePose(pair.bottom, px + 23, py, -1), look(b, a === b));
+    } else {
+      const first = pair.topFirst ? { pose: pair.top, st: a, alt: false } : { pose: pair.bottom, st: b, alt: a === b };
+      const second = pair.topFirst ? { pose: pair.bottom, st: b, alt: a === b } : { pose: pair.top, st: a, alt: false };
+      const j1 = solvePose(first.pose, px, py, 1);
+      drawFigure(ctx, j1, look(first.st, first.alt), pair.split ? 'back' : 'all');
+      drawP(second.pose, second.st, second.alt);
+      if (pair.split) drawFigure(ctx, j1, look(first.st, first.alt), 'front');
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.beginPath();
+    ctx.moveTo(px - 120, py);
+    ctx.lineTo(px + 120, py);
+    ctx.stroke();
+    label(name, px, py + 10);
+  });
+}

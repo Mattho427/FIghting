@@ -28,7 +28,7 @@ export const bjj: StyleDef = {
   },
   stance: 'bjj',
   outfit: {
-    top: 'rashguard', topColor: '#263238', accent: '#26c6da', bottom: 'shorts', bottomColor: '#263238',
+    top: 'rashguard', topColor: '#e8eef0', accent: '#00a5b8', bottom: 'shorts', bottomColor: '#1f2a30',
     skin: '#e2b28c', hair: '#5a3a1e',
   },
   altColors: { topColor: '#6a1b9a', bottomColor: '#121212', accent: '#e1bee7' },
