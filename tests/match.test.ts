@@ -1,0 +1,118 @@
+import { createMatch } from '../src/sim/match';
+import { enterGround } from '../src/sim/ground';
+import { START_X } from '../src/sim/constants';
+import { IDLE, intent, place, run, seedWhere, tap } from './helpers';
+
+describe('kampfablauf', () => {
+  test('gesundheit 0 ist ko', () => {
+    const m = createMatch('boxing', 'bjj', 1);
+    place(m, 500, 580);
+    m.fighters[1].health = 3;
+    run(m, 30, tap({ heavy: true }));
+    expect(m.result?.method).toBe('KO');
+    expect(m.result?.winner).toBe(0);
+    expect(m.phase).toBe('over');
+  });
+
+  test('voll benommen geht man zu boden und steht wieder auf', () => {
+    const m = createMatch('boxing', 'bjj', 1);
+    place(m, 500, 580);
+    m.fighters[1].daze = 99;
+    const ev = run(m, 30, tap({ heavy: true }));
+    expect(ev.some((e) => e.type === 'knockdown')).toBe(true);
+    expect(m.phase).toBe('knockdown');
+    expect(m.fighters[1].knockdowns).toBe(1);
+    const later = run(m, 160);
+    expect(later.some((e) => e.type === 'getUp')).toBe(true);
+    expect(m.phase).toBe('distance');
+    expect(m.fighters[1].daze).toBeLessThan(100);
+  });
+
+  test('dritter niederschlag ist tko', () => {
+    const m = createMatch('boxing', 'bjj', 1);
+    place(m, 500, 580);
+    m.fighters[1].knockdowns = 2;
+    m.fighters[1].daze = 99;
+    run(m, 30, tap({ heavy: true }));
+    expect(m.result?.method).toBe('TKO');
+    expect(m.result?.winner).toBe(0);
+  });
+
+  test('nachsetzen nach niederschlag führt zu side control', () => {
+    const m = createMatch('boxing', 'bjj', 1);
+    place(m, 500, 580);
+    m.fighters[1].daze = 99;
+    run(m, 30, tap({ heavy: true }));
+    expect(m.phase).toBe('knockdown');
+    const ev = run(m, 5, tap({ grab: true }));
+    expect(ev.some((e) => e.type === 'followDown')).toBe(true);
+    expect(m.phase).toBe('ground');
+    expect(m.ground?.position).toBe('sideControl');
+    expect(m.ground?.top).toBe(0);
+  });
+
+  test('voll benommen am boden ist tko', () => {
+    const m = createMatch('boxing', 'bjj', 1);
+    m.fighters[0].x = m.fighters[1].x = 640;
+    enterGround(m, 0, 'mount', 1);
+    run(m, 25);
+    m.fighters[1].daze = 99;
+    run(m, 40, tap({ heavy: true }));
+    expect(m.result?.method).toBe('TKO');
+  });
+
+  test('runde endet nach 7200 ticks und neue runde startet im stand', () => {
+    const m = createMatch('boxing', 'bjj', 1);
+    place(m, 300, 900);
+    const ev = run(m, 7200);
+    expect(ev.some((e) => e.type === 'roundEnd')).toBe(true);
+    expect(m.phase).toBe('roundBreak');
+    run(m, 181);
+    expect(m.round).toBe(2);
+    expect(m.phase).toBe('distance');
+    expect(m.fighters[0].x).toBe(START_X[0]);
+    expect(m.fighters[1].x).toBe(START_X[1]);
+  });
+
+  test('rundenende während submission beendet sie sauber', () => {
+    const m = createMatch('bjj', 'boxing', 1, { roundTicks: 200 });
+    m.fighters[0].x = m.fighters[1].x = 640;
+    enterGround(m, 0, 'mount', 1);
+    run(m, 25);
+    m.rng.seed = seedWhere(true);
+    run(m, 45, tap({ kick: true }));
+    expect(m.phase).toBe('submission');
+    run(m, 200 - m.roundTicks);
+    expect(m.phase).toBe('roundBreak');
+    expect(m.submission).toBeNull();
+    expect(m.ground).toBeNull();
+    run(m, 200);
+    expect(m.phase).toBe('distance');
+    expect(m.round).toBe(2);
+  });
+
+  test('entscheidung nach punkten', () => {
+    const m = createMatch('boxing', 'bjj', 1, { roundTicks: 300, breakTicks: 5 });
+    // Boxer geht in Reichweite und jabbt
+    const boxer = (t: number) =>
+      m.fighters[1].x - m.fighters[0].x > 90 ? intent({ right: true }) : t % 80 === 0 ? intent({}, { light: true }) : IDLE;
+    run(m, 3 * 310, boxer);
+    expect(m.result?.method).toBe('Entscheidung');
+    expect(m.result?.winner).toBe(0);
+  });
+
+  test('gleichstand ist unentschieden', () => {
+    const m = createMatch('boxing', 'bjj', 1, { roundTicks: 60, breakTicks: 5 });
+    run(m, 3 * 70);
+    expect(m.result?.method).toBe('Unentschieden');
+    expect(m.result?.winner).toBeNull();
+  });
+
+  test('nach kampfende passiert nichts mehr', () => {
+    const m = createMatch('boxing', 'bjj', 1, { roundTicks: 60, breakTicks: 5 });
+    run(m, 3 * 70);
+    const tick = m.tick;
+    run(m, 10, IDLE);
+    expect(m.tick).toBe(tick);
+  });
+});

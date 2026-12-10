@@ -3,9 +3,10 @@ import { BREAK_TICKS, DAZE_DECAY, ROUNDS, ROUND_TICKS, START_X } from './constan
 import { createFighter } from './fighter';
 import { stepClinch } from './grapple';
 import { stepGround } from './ground';
-import { stepSubmission } from './submission';
+import { checkFinish, endRound, stepKnockdown, stepRoundBreak } from './outcome';
 import { stepDistance } from './standup';
 import { getStyle } from './styles';
+import { stepSubmission } from './submission';
 import type { Match, MatchConfig, StyleId } from './types';
 
 export function createMatch(p1: StyleId, p2: StyleId, seed: number, config: Partial<MatchConfig> = {}): Match {
@@ -36,6 +37,10 @@ export function stepMatch(m: Match, intents: [Intent, Intent]): void {
   m.events = [];
   if (m.phase === 'over') return;
   m.tick++;
+  if (m.phase === 'roundBreak') {
+    stepRoundBreak(m);
+    return;
+  }
   for (const f of m.fighters) {
     if (intents[f.side].pressed.block) f.blockPressedAt = m.tick;
     if (f.defendLockout > 0) f.defendLockout--;
@@ -54,7 +59,14 @@ export function stepMatch(m: Match, intents: [Intent, Intent]): void {
     case 'submission':
       stepSubmission(m, intents);
       break;
+    case 'knockdown':
+      stepKnockdown(m, intents);
+      break;
     default:
       break;
   }
+  checkFinish(m);
+  if (m.result) return;
+  m.roundTicks++;
+  if (m.roundTicks >= m.config.roundTicks) endRound(m);
 }
