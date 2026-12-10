@@ -1,0 +1,81 @@
+export interface Buttons {
+  left: boolean;
+  right: boolean;
+  up: boolean;
+  down: boolean;
+  light: boolean;
+  heavy: boolean;
+  kick: boolean;
+  block: boolean;
+  grab: boolean;
+}
+
+export interface Intent {
+  held: Buttons;
+  pressed: Buttons;
+}
+
+const KEYS: (keyof Buttons)[] = ['left', 'right', 'up', 'down', 'light', 'heavy', 'kick', 'block', 'grab'];
+
+export function emptyButtons(): Buttons {
+  return { left: false, right: false, up: false, down: false, light: false, heavy: false, kick: false, block: false, grab: false };
+}
+
+export function makeIntent(prev: Buttons, now: Buttons): Intent {
+  const pressed = emptyButtons();
+  for (const k of KEYS) pressed[k] = now[k] && !prev[k];
+  return { held: { ...now }, pressed };
+}
+
+export const NO_INTENT: Intent = { held: emptyButtons(), pressed: emptyButtons() };
+
+const KEY_MAP: Record<string, keyof Buttons> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  KeyJ: 'light',
+  KeyK: 'heavy',
+  KeyL: 'kick',
+  Space: 'block',
+  KeyI: 'grab',
+};
+
+/** Liest die Tastatur. sample() einmal pro Simulations-Tick aufrufen. */
+export class KeyboardInput {
+  private now = emptyButtons();
+  private prev = emptyButtons();
+  /** Tasten, die zwischen zwei Ticks kurz gedrückt und wieder losgelassen wurden. */
+  private tapped = emptyButtons();
+
+  constructor(target: EventTarget) {
+    target.addEventListener('keydown', (e) => {
+      const ev = e as KeyboardEvent;
+      const b = KEY_MAP[ev.code];
+      if (!b) return;
+      ev.preventDefault();
+      if (!this.now[b]) this.tapped[b] = true;
+      this.now[b] = true;
+    });
+    target.addEventListener('keyup', (e) => {
+      const ev = e as KeyboardEvent;
+      const b = KEY_MAP[ev.code];
+      if (!b) return;
+      ev.preventDefault();
+      this.now[b] = false;
+    });
+    target.addEventListener('blur', () => {
+      this.now = emptyButtons();
+    });
+  }
+
+  sample(): Intent {
+    const intent = makeIntent(this.prev, this.now);
+    for (const k of KEYS) {
+      if (this.tapped[k] && !intent.pressed[k] && !this.prev[k]) intent.pressed[k] = true;
+    }
+    this.prev = { ...this.now };
+    this.tapped = emptyButtons();
+    return intent;
+  }
+}
