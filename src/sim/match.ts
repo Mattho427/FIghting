@@ -1,0 +1,48 @@
+import type { Intent } from '../core/input';
+import { BREAK_TICKS, DAZE_DECAY, ROUNDS, ROUND_TICKS, START_X } from './constants';
+import { createFighter } from './fighter';
+import { stepDistance } from './standup';
+import { getStyle } from './styles';
+import type { Match, MatchConfig, StyleId } from './types';
+
+export function createMatch(p1: StyleId, p2: StyleId, seed: number, config: Partial<MatchConfig> = {}): Match {
+  const cfg: MatchConfig = { rounds: ROUNDS, roundTicks: ROUND_TICKS, breakTicks: BREAK_TICKS, ...config };
+  return {
+    tick: 0,
+    round: 1,
+    roundTicks: 0,
+    phase: 'distance',
+    fighters: [
+      createFighter(getStyle(p1), 0, START_X[0], false),
+      createFighter(getStyle(p2), 1, START_X[1], p1 === p2),
+    ],
+    clinch: null,
+    ground: null,
+    submission: null,
+    knockdown: null,
+    breakTicks: 0,
+    score: Array.from({ length: cfg.rounds }, () => [0, 0] as [number, number]),
+    result: null,
+    events: [],
+    rng: { seed: seed >>> 0 || 1 },
+    config: cfg,
+  };
+}
+
+export function stepMatch(m: Match, intents: [Intent, Intent]): void {
+  m.events = [];
+  if (m.phase === 'over') return;
+  m.tick++;
+  for (const f of m.fighters) {
+    if (intents[f.side].pressed.block) f.blockPressedAt = m.tick;
+    if (f.defendLockout > 0) f.defendLockout--;
+    f.daze = Math.max(0, f.daze - DAZE_DECAY);
+  }
+  switch (m.phase) {
+    case 'distance':
+      stepDistance(m, intents);
+      break;
+    default:
+      break;
+  }
+}

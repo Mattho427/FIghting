@@ -1,0 +1,175 @@
+import type { Intent } from '../core/input';
+import { ARENA_LEFT, ARENA_RIGHT, MIN_SEPARATION } from './constants';
+import { applyHit } from './damage';
+import { frames, powerMult, regenStamina, setAction, spendStamina } from './fighter';
+import type { Dir, Fighter, Match, MoveDef } from './types';
+
+export function walkSpeed(f: Fighter): number {
+  return 1.6 + (f.style.stats.footwork / 100) * 1.6;
+}
+
+export function duckFrames(f: Fighter): number {
+  return Math.round(10 - (f.style.stats.headMovement / 100) * 7);
+}
+
+export function isActionable(f: Fighter): boolean {
+  const k = f.action.kind;
+  return k === 'idle' || k === 'walk' || k === 'block' || k === 'duck';
+}
+
+export function isDucking(f: Fighter): boolean {
+  return f.action.kind === 'duck' && f.duckTicks >= duckFrames(f);
+}
+
+/** Wählt den Schlag für die gedrückte Taste (mit ↓-Varianten). */
+export function chooseStrike(f: Fighter, i: Intent): MoveDef | null {
+  const mv = f.style.moves;
+  if (i.pressed.light) return mv.j;
+  if (i.pressed.heavy) return (i.held.down && mv.downK) || mv.k;
+  if (i.pressed.kick) return (i.held.down && mv.downL) || mv.l;
+  return null;
+}
+
+export function startStrike(f: Fighter, move: MoveDef): void {
+  const startup = frames(f, move.startup);
+  const total = startup + move.active + frames(f, move.recovery);
+  spendStamina(f, move.stamina);
+  setAction(f, { kind: 'strike', move, frame: 0, startup, total, connected: false });
+}
+
+/** Grundbewegung und Haltung aus der Eingabe (ohne Angriffe). */
+export function applyStance(f: Fighter, i: Intent, opponent: Fighter): void {
+  f.facing = (opponent.x >= f.x ? 1 : -1) as Dir;
+  if (i.held.block) {
+    if (f.action.kind !== 'block') setAction(f, { kind: 'block' });
+    f.duckTicks = 0;
+    return;
+  }
+  if (i.held.down) {
+    if (f.action.kind !== 'duck') setAction(f, { kind: 'duck' });
+    f.duckTicks++;
+    spendStamina(f, 0.03);
+    return;
+  }
+  f.duckTicks = 0;
+  const dir = i.held.left === i.held.right ? 0 : i.held.left ? -1 : 1;
+  if (dir === 0) {
+    if (f.action.kind !== 'idle') setAction(f, { kind: 'idle' });
+    return;
+  }
+  if (f.action.kind !== 'walk' || f.action.dir !== dir) setAction(f, { kind: 'walk', dir: dir as Dir });
+  const back = dir !== f.facing;
+  f.x += dir * walkSpeed(f) * (back ? 0.85 : 1);
+}
+
+/** Zählt laufende Aktionen weiter (Schläge, Betäubungen). */
+export function tickAction(f: Fighter): void {
+  f.actionTicks++;
+  const a = f.action;
+  switch (a.kind) {
+    case 'strike':
+      a.frame++;
+      if (a.frame <= a.startup) f.x += f.facing * (a.move.lunge / a.startup);
+      if (a.frame >= a.total) setAction(f, { kind: 'idle' });
+      break;
+    case 'hitstun':
+    case 'blockstun':
+    case 'stumble':
+      a.frames--;
+      if (a.frames <= 0) setAction(f, { kind: 'idle' });
+      break;
+    default:
+      break;
+  }
+}
+
+export function isVulnerable(f: Fighter): boolean {
+  const a = f.action;
+  if (a.kind === 'strike') return a.frame < a.startup || a.frame >= a.startup + a.move.active;
+  return a.kind === 'grapple' || a.kind === 'stumble';
+}
+
+/** Prüft, ob ein laufender Schlag trifft. Gibt true zurück, wenn der Gegner getroffen wurde. */
+export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, extraMult = 1, inClinch = false): boolean {
+  const a = attacker.action;
+  if (a.kind !== 'strike' || a.connected) return false;
+  const activeEnd = a.startup + a.move.active;
+  if (a.frame < a.startup || a.frame >= activeEnd) {
+    if (a.frame === activeEnd) {
+      a.connected = true;
+      m.events.push({ type: 'whiff', side: attacker.side, x: attacker.x });
+    }
+    return false;
+  }
+  const dist = Math.abs(defender.x - attacker.x);
+  if (dist > a.move.reach) return false;
+  a.connected = true;
+  const ducking = isDucking(defender);
+  if (ducking && a.move.height === 'high' && !inClinch) {
+    m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: 'AUSGEWICHEN' });
+    return false;
+  }
+  const blocked = defender.action.kind === 'block' || defender.action.kind === 'blockstun';
+  const counter = !blocked && isVulnerable(defender);
+  applyHit(m, attacker.side, a.move, powerMult(attacker) * extraMult, { blocked, counter, ducking });
+  if (blocked) {
+    setAction(defender, { kind: 'blockstun', frames: a.move.blockstun });
+    spendStamina(defender, a.move.stamina * 0.4);
+    if (!inClinch) defender.x += attacker.facing * 4;
+  } else {
+    setAction(defender, { kind: 'hitstun', frames: a.move.hitstun, heavy: a.move.daze >= 12 });
+    if (!inClinch) defender.x += attacker.facing * (6 + (a.move.push ?? 0));
+  }
+  return true;
+}
+
+/** Hält Abstand und Arenagrenzen ein, ohne dass die Kämpfer die Seiten tauschen. */
+export function separate(m: Match, minDist = MIN_SEPARATION): void {
+  const [a, b] = m.fighters;
+  const left = a.facing === 1 ? a : b;
+  const right = left === a ? b : a;
+  if (right.x - left.x < minDist) {
+    const mid = (left.x + right.x) / 2;
+    left.x = mid - minDist / 2;
+    right.x = mid + minDist / 2;
+  }
+  if (left.x < ARENA_LEFT) {
+    left.x = ARENA_LEFT;
+    right.x = Math.max(right.x, left.x + minDist);
+  }
+  if (right.x > ARENA_RIGHT) {
+    right.x = ARENA_RIGHT;
+    left.x = Math.min(left.x, right.x - minDist);
+  }
+}
+
+export function stepDistance(m: Match, intents: [Intent, Intent]): void {
+  const [f0, f1] = m.fighters;
+  const fs = [f0, f1];
+  // Eingaben verarbeiten
+  for (const f of fs) {
+    const opp = fs[1 - f.side];
+    const i = intents[f.side];
+    if (isActionable(f)) {
+      const move = chooseStrike(f, i);
+      if (move) {
+        f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
+        startStrike(f, move);
+      } else {
+        applyStance(f, i, opp);
+      }
+    }
+  }
+  // Aktionen weiterzählen
+  for (const f of fs) tickAction(f);
+  // Treffer gleichzeitig auflösen
+  resolveStrike(m, f0, f1);
+  resolveStrike(m, f1, f0);
+  // Ausdauer
+  for (const f of fs) {
+    const k = f.action.kind;
+    if (k === 'idle' || k === 'walk') regenStamina(f);
+    else if (k === 'block' || k === 'duck' || k === 'blockstun') regenStamina(f, 0.4);
+  }
+  separate(m);
+}
