@@ -46,4 +46,6 @@ export interface FighterProfile {
   loadout: Partial<Record<SlotId, string | null>>;
   /** Eingeschaltete Submissions (nur gelernte wirken). */
   subs: SubFamily[];
+  /** Gyms, in denen seit der letzten echten Einheit schon schnell trainiert wurde. */
+  quickUsed?: Partial<Record<StyleId, boolean>>;
 }
