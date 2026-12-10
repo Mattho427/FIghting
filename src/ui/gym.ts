@@ -15,7 +15,8 @@ import { STYLES } from '../sim/styles';
 import type { StyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { DrillScreen } from './drill';
-import type { Screen } from './screens';
+import { FightScreen, type Screen } from './screens';
+import { sparringSetup } from './sparring';
 import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, footer, inRect, panel, pick, speech, wrap, wrapText, type Rect } from './widgets';
 
 export type GymMode = 'menu' | 'quick' | 'quickResult';
@@ -72,10 +73,7 @@ export class GymScreen implements Screen {
   private choose(i: number): Screen | null {
     const lines = GYMS[this.gym].trainer.lines;
     if (i === 0 || i === 1) return this.drill(GYMS[this.gym].drills[i]);
-    if (i === 2) {
-      this.line = 'Sparring gibt es gleich. Erst mal die Übungen.';
-      return null;
-    }
+    if (i === 2) return new FightScreen(sparringSetup(this.ctx, this.gym, () => new GymScreen(this.ctx, this.gym, this.back)));
     if (i === 3) {
       if (this.locked(3)) {
         this.line = `${pick(lines.locked)} (Schnelltraining erst wieder nach einer Übung oder einem Sparring.)`;

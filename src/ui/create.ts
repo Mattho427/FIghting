@@ -1,6 +1,6 @@
 import type { KeyboardInput } from '../core/input';
 import { createProfile, defaultAppearance } from '../progress/profile';
-import type { Appearance } from '../progress/types';
+import type { Appearance, FighterProfile } from '../progress/types';
 import { glow } from '../render/gyms/common';
 import { text } from '../render/hud';
 import { STYLES, STYLE_ORDER } from '../sim/styles';
@@ -37,21 +37,32 @@ function cycle<T>(list: T[], cur: T, d: number): T {
   return list[i < 0 ? (d > 0 ? 0 : list.length - 1) : wrap(i, d, list.length)];
 }
 
-/** Kämpfer anlegen: Name per Tastatur, dann Grundstil und Aussehen, immer mit Vorschau. */
+/** Kämpfer anlegen: Name per Tastatur, dann Grundstil und Aussehen, immer mit Vorschau.
+ *  Mit `edit` nur das Aussehen eines vorhandenen Kämpfers ändern (Spind). */
 export class CreateScreen implements Screen {
   readonly name = 'create';
   readonly draft: Draft;
+  private readonly steps: CreateStep[];
   private stepIndex = 0;
   private row = 0;
   private t = 0;
   private warn = 0;
 
-  constructor(private ctx: GameContext, private slot: number, private enter: Enter, private back: () => Screen) {
-    this.draft = { name: '', style: 'boxing', appearance: defaultAppearance('boxing') };
+  constructor(private ctx: GameContext, private slot: number, private enter: Enter, private back: () => Screen,
+    private edit?: FighterProfile) {
+    this.steps = edit ? STEPS.slice(STEPS.indexOf('skin')) : STEPS;
+    this.draft = edit
+      ? { name: edit.name, style: edit.baseStyle, appearance: { ...edit.appearance } }
+      : { name: '', style: 'boxing', appearance: defaultAppearance('boxing') };
+  }
+
+  /** Aussehen eines vorhandenen Kämpfers ändern; Fertig speichert und kehrt zurück, Abbrechen verwirft. */
+  static editAppearance(ctx: GameContext, p: FighterProfile, back: () => Screen): CreateScreen {
+    return new CreateScreen(ctx, ctx.active ?? 0, () => back(), back, p);
   }
 
   get step(): CreateStep {
-    return STEPS[this.stepIndex];
+    return this.steps[this.stepIndex];
   }
 
   private change(d: number): void {
@@ -92,7 +103,7 @@ export class CreateScreen implements Screen {
       }
       this.draft.name = n;
     }
-    if (this.stepIndex < STEPS.length - 1) {
+    if (this.stepIndex < this.steps.length - 1) {
       this.stepIndex++;
       this.row = 0;
       return null;
@@ -107,6 +118,11 @@ export class CreateScreen implements Screen {
   }
 
   private finish(): Screen {
+    if (this.edit) {
+      this.edit.appearance = { ...this.draft.appearance };
+      void this.ctx.save();
+      return this.back();
+    }
     const id = `f${Date.now().toString(36)}${this.slot}`;
     const p = createProfile(this.draft.name, this.draft.style, { ...this.draft.appearance }, id);
     this.ctx.slots[this.slot] = p;
@@ -202,10 +218,11 @@ export class CreateScreen implements Screen {
 
   draw(ctx: CanvasRenderingContext2D): void {
     backdrop(ctx, this.draft.style, this.t, 0.8);
-    heading(ctx, 'NEUER KÄMPFER', `Platz ${this.slot + 1} · barfuß, ohne Handschuhe, enge Kleidung`);
+    if (this.edit) heading(ctx, 'AUSSEHEN ÄNDERN', `${this.edit.name} · barfuß, ohne Handschuhe, enge Kleidung`);
+    else heading(ctx, 'NEUER KÄMPFER', `Platz ${this.slot + 1} · barfuß, ohne Handschuhe, enge Kleidung`);
 
     // Schrittliste links
-    STEPS.forEach((s, i) => {
+    this.steps.forEach((s, i) => {
       const r = { x: 70, y: 160 + i * 62, w: 320, h: 52 };
       const cur = i === this.stepIndex;
       panel(ctx, r, cur, 0.7);
@@ -238,7 +255,7 @@ export class CreateScreen implements Screen {
     }
     const [back, fwd] = this.nav();
     button(ctx, this.stepIndex === 0 ? 'ABBRECHEN' : 'ZURÜCK', back, false, 24);
-    button(ctx, this.stepIndex === STEPS.length - 1 ? 'FERTIG' : 'WEITER', fwd, true, 24);
+    button(ctx, this.stepIndex === this.steps.length - 1 ? 'FERTIG' : 'WEITER', fwd, true, 24);
 
     // Vorschau rechts
     glow(ctx, 1060, 560, 220, '255, 230, 190', 0.16);

@@ -8,7 +8,9 @@ import { text } from '../render/hud';
 import { STYLES } from '../sim/styles';
 import { activeProfile, type GameContext } from './context';
 import { GymScreen } from './gym';
+import { LockerScreen } from './locker';
 import type { Screen } from './screens';
+import { UndergroundScreen } from './underground';
 import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, footer, panel, wrap } from './widgets';
 
 const WALK = 14;
@@ -22,7 +24,6 @@ export class HubScreen implements Screen {
   private camX: number;
   private facing: 1 | -1 = 1;
   private walking = 0;
-  private notice = 0;
 
   constructor(private ctx: GameContext, private back: () => Screen, start = 0) {
     this.index = Math.max(0, Math.min(HUB_ENTRIES.length - 1, start));
@@ -36,17 +37,14 @@ export class HubScreen implements Screen {
 
   private open(i: number): Screen | null {
     const e = HUB_ENTRIES[i];
-    if (e === 'underground' || e === 'locker') {
-      this.notice = 150;
-      return null;
-    }
     const here = () => new HubScreen(this.ctx, this.back, i);
+    if (e === 'underground') return new UndergroundScreen(this.ctx, here);
+    if (e === 'locker') return new LockerScreen(this.ctx, here);
     return new GymScreen(this.ctx, e, here);
   }
 
   tick(input: KeyboardInput): Screen | null {
     this.t++;
-    if (this.notice > 0) this.notice--;
     const keys = input.consumeKeys();
     input.consumeText();
     input.sample();
@@ -111,7 +109,6 @@ export class HubScreen implements Screen {
     text(ctx, more, VIEW_W / 2, r.y + 84, 15, '#bdbdbd', 'center', UI_FONT, false);
     text(ctx, p.name.toUpperCase(), 24, 30, 26, '#ffffff', 'left');
     text(ctx, `Grundstil ${STYLES[p.baseStyle].name}`, 24, 58, 16, '#bdbdbd', 'left', UI_FONT, false);
-    if (this.notice > 0) text(ctx, 'Hier wird gerade noch renoviert – bald geöffnet.', VIEW_W / 2, 140, 26, '#ffeb3b', 'center', UI_FONT);
     footer(ctx, '←/→ gehen · Enter hinein · Esc Titelbild');
   }
 }

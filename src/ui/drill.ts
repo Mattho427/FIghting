@@ -4,30 +4,25 @@ import { createDrill } from '../drills/core';
 import { DRILL_INFO, callKeys } from '../drills/info';
 import type { Drill, DrillCall, DrillId, DrillResult } from '../drills/types';
 import { GYMS } from '../gyms/data';
-import { STAT_LABELS } from '../progress/labels';
 import { buildStyle } from '../progress/profile';
-import { applySession, rankName, type SessionResult, type StatKey } from '../progress/training';
+import { applySession, type SessionResult } from '../progress/training';
 import { Animator, type RenderFigure } from '../render/animator';
-import { VIEW_H, VIEW_W, drawShadow } from '../render/arena';
+import { VIEW_W, drawShadow } from '../render/arena';
 import { drawFigure, type FigureLook } from '../render/figure';
 import { drawGymScene } from '../render/gyms';
 import { text } from '../render/hud';
 import { POSES } from '../render/poses';
-import { solvePose, withAngles, type Pose } from '../render/skeleton';
+import { solvePose, type Pose } from '../render/skeleton';
 import { TRAINER_LOOKS } from '../render/trainers';
 import { STYLES } from '../sim/styles';
 import type { StyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import type { Screen } from './screens';
+import { drawRankUp, drawSessionResult } from './session';
 import { ACCENT, UI_FONT, appearanceLook, footer, panel, pick, speech, wrapText } from './widgets';
 
 export type DrillPhase = 'run' | 'result' | 'rankUp';
 
-const BELTS: Partial<Record<StyleId, string[]>> = {
-  bjj: ['#f5f5f5', '#1e5bc6', '#7b2cbf', '#6d4c41', '#111111'],
-  judo: ['#f5f5f5', '#fdd835', '#43a047', '#6d4c41', '#111111'],
-  karate: ['#f5f5f5', '#fdd835', '#43a047', '#6d4c41', '#111111'],
-};
 const EVADE: DrillId[] = ['evade', 'counter', 'counterKick'];
 
 /** Eine Übung als kleines Spiel: echte Simulation, Trainer immer im Bild, am Ende Sterne, EP und Zuwachs. */
@@ -208,77 +203,15 @@ export class DrillScreen implements Screen {
 
   private drawResult(ctx: CanvasRenderingContext2D): void {
     const r = this.result!;
-    const s = this.session!;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    const box = { x: 120, y: 90, w: 600, h: 500 };
-    panel(ctx, box, true, 0.92);
-    text(ctx, 'ÜBUNG BEENDET', box.x + box.w / 2, box.y + 44, 40, '#ffffff');
-    for (let i = 0; i < 5; i++) {
-      const on = i < r.stars;
-      const pop = on ? Math.min(1, Math.max(0, (this.phaseT - i * 8) / 10)) : 1;
-      text(ctx, '★', box.x + box.w / 2 + (i - 2) * 70, box.y + 120, 66 * (0.6 + 0.4 * pop), on ? '#ffc107' : '#424242');
-    }
-    text(ctx, `Treffer ${r.hits} · Fehler ${r.misses}${r.extras ? ` · Gehämmert ${r.extras}` : ''}`, box.x + box.w / 2, box.y + 178, 18, '#e0e0e0', 'center', UI_FONT, false);
-    text(ctx, `+${s.xp} EP`, box.x + box.w / 2, box.y + 224, 34, '#ffeb3b');
-    const gains = Object.entries(s.gains) as [StatKey, number][];
-    if (!gains.length) text(ctx, 'Kein Wertezuwachs – du bist an der Decke dieses Rangs.', box.x + box.w / 2, box.y + 270, 17, '#bdbdbd', 'center', UI_FONT, false);
-    gains.forEach(([k, v], i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      text(ctx, `${STAT_LABELS[k]} +${v.toFixed(1)}`, box.x + 150 + col * 300, box.y + 270 + row * 30, 21, '#a5d6a7', 'center', UI_FONT, false);
-    });
-    const learned = s.learned.map((t) => t.name);
-    if (learned.length) {
-      text(ctx, 'NEU GELERNT', box.x + box.w / 2, box.y + 390, 22, ACCENT);
-      const lines = wrapText(ctx, learned.join(', '), box.w - 60, `18px ${UI_FONT}`).slice(0, 2);
-      lines.forEach((l, i) => text(ctx, l, box.x + box.w / 2, box.y + 420 + i * 24, 18, '#ffffff', 'center', UI_FONT, false));
-    }
-    if (this.phaseT > 30) text(ctx, s.rankUp ? 'Enter … da ist noch was' : 'Enter weiter', box.x + box.w / 2, box.y + box.h - 24, 17, '#bdbdbd', 'center', UI_FONT, false);
-    const tPose = POSES[STYLES[this.gym].stance];
-    drawFigure(ctx, solvePose(tPose, 980, 640, -1), TRAINER_LOOKS[this.gym]);
-    const j = solvePose(tPose, 980, 640, -1);
-    speech(ctx, this.line, j.head.x, j.head.y - 16, 20);
+    drawSessionResult(ctx, this.gym, this.session!, {
+      title: 'ÜBUNG BEENDET', stars: r.stars,
+      detail: `Treffer ${r.hits} · Fehler ${r.misses}${r.extras ? ` · Gehämmert ${r.extras}` : ''}`,
+    }, this.phaseT, this.line);
   }
 
   private drawRankUp(ctx: CanvasRenderingContext2D): void {
-    const rank = this.session!.rankUp!;
-    const g = GYMS[this.gym];
-    ctx.fillStyle = 'rgba(0,0,0,0.62)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    panel(ctx, { x: VIEW_W / 2 - 320, y: 50, w: 640, h: 180 }, true, 0.9);
-    const k = Math.min(1, this.phaseT / 60);
-    text(ctx, 'AUFSTIEG!', VIEW_W / 2, 110, 76 * (0.7 + 0.3 * Math.min(1, this.phaseT / 12)), g.sign.color);
-    text(ctx, rankName(this.gym, rank).toUpperCase(), VIEW_W / 2, 186, 44, '#ffffff');
     const p = activeProfile(this.ctx);
-    const player = POSES[STYLES[p.baseStyle].stance];
-    drawShadow(ctx, 520, 38);
-    drawFigure(ctx, solvePose(player, 520, 640, 1), this.playerLook);
-    // Verbeugung bei Judo und Karate, sonst Haltung
-    const st = POSES[STYLES[this.gym].stance];
-    const bow = this.gym === 'judo' || this.gym === 'karate' ? Math.sin(Math.min(1, this.phaseT / 40) * Math.PI) : 0;
-    const tPose = withAngles(st, { torso: st.a.torso + bow * 45, head: st.a.head + bow * 50 });
-    drawShadow(ctx, 760, 38);
-    drawFigure(ctx, solvePose(tPose, 760, 640, -1), TRAINER_LOOKS[this.gym]);
-    const belts = BELTS[this.gym];
-    if (belts) {
-      // Der Gürtel wandert vom Trainer zum Kämpfer
-      const color = belts[Math.min(belts.length, rank) - 1];
-      const x = 700 - k * 180;
-      const y = 470 - Math.sin(k * Math.PI) * 40;
-      ctx.fillStyle = color;
-      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-      ctx.lineWidth = 2;
-      ctx.fillRect(x - 70, y - 9, 140, 18);
-      ctx.strokeRect(x - 70, y - 9, 140, 18);
-      if (this.gym === 'bjj') {
-        ctx.fillStyle = color === '#111111' ? '#c62828' : '#111111';
-        ctx.fillRect(x + 30, y - 9, 26, 18);
-      }
-    }
-    const j = solvePose(tPose, 760, 640, -1);
-    speech(ctx, this.line, j.head.x + 40, j.head.y - 20, 22);
-    if (this.phaseT > 45) footer(ctx, 'Enter weiter');
+    drawRankUp(ctx, this.gym, this.session!.rankUp!, this.playerLook, STYLES[p.baseStyle].stance, this.phaseT, this.line);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {

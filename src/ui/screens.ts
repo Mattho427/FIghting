@@ -6,9 +6,9 @@ import { drawFigure } from '../render/figure';
 import { FONT, controlsHint, drawHud, newHudState, text, type HudState } from '../render/hud';
 import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
-import { createMatch, stepMatch } from '../sim/match';
+import { createMatchFromDefs, stepMatch } from '../sim/match';
 import { STYLES, STYLE_ORDER } from '../sim/styles';
-import type { Match, MatchEvent, StyleDef, StyleId } from '../sim/types';
+import type { Match, MatchConfig, MatchEvent, StyleDef, StyleId } from '../sim/types';
 
 const UI = '"Helvetica Neue", Arial, sans-serif';
 
@@ -20,14 +20,42 @@ export interface Screen {
   click?(x: number, y: number): Screen | null;
 }
 
-function styleLook(s: StyleDef, alt = false) {
+export type FightMode = 'quick' | 'underground' | 'sparring';
+
+/** Alles, was ein Kampf braucht: fertige Stildaten, Namen, Regeln, Kulisse und wohin es danach geht. */
+export interface FightSetup {
+  p1: StyleDef;
+  p2: StyleDef;
+  seed: number;
+  /** Namen über den Lebensbalken (der Stilname steht daneben). */
+  names: [string, string];
+  config?: Partial<MatchConfig>;
+  /** Hintergrund statt der Underground-Halle (z. B. das Gym beim Sparring). */
+  scene?: (ctx: CanvasRenderingContext2D, t: number) => void;
+  mode: FightMode;
+  /** Nächster Bildschirm nach dem Kampf; m.result ist null, wenn in der Pause abgebrochen wurde. */
+  onEnd: (m: Match) => Screen;
+}
+
+/** Schnellkampf: zwei Standard-Stile wie in Etappe 1, danach wieder die Auswahl. */
+export function quickSetup(p1: StyleId, p2: StyleId, seed: number, back?: () => Screen): FightSetup {
+  return {
+    p1: STYLES[p1], p2: STYLES[p2], seed, names: ['DU', 'GEGNER'], mode: 'quick',
+    onEnd: () => new SelectScreen(STYLE_ORDER, back),
+  };
+}
+
+/** Nachricht, wenn ein Kampf vorzeitig endet: im Sparring bricht der Trainer ab, sonst KO bzw. TKO. */
+export const STOPPAGE_TEXT = 'TRAINER BRICHT AB';
+
+export function styleLook(s: StyleDef, alt = false) {
   return {
     outfit: s.outfit,
     colors: alt ? s.altColors : { topColor: s.outfit.topColor, bottomColor: s.outfit.bottomColor, accent: s.outfit.accent },
   };
 }
 
-function statLines(s: StyleDef): [string, number][] {
+export function statLines(s: StyleDef): [string, number][] {
   const st = s.stats;
   return [
     ['Stand', (st.power + st.speed + st.footwork) / 3],
@@ -63,7 +91,7 @@ export class SelectScreen implements Screen {
       this.stage = 'opponent';
       return null;
     }
-    return new FightScreen(this.player!, id, (Date.now() & 0xffff) + 1, this.back);
+    return new FightScreen(quickSetup(this.player!, id, (Date.now() & 0xffff) + 1, this.back));
   }
 
   tick(input: KeyboardInput): Screen | null {
@@ -179,11 +207,20 @@ export class FightScreen implements Screen {
   private paused = false;
   private overTicks = 0;
 
-  constructor(private p1: StyleId, private p2: StyleId, seed: number, readonly back?: () => Screen) {
-    this.match = createMatch(p1, p2, seed);
-    this.ai = new AiController(seed * 31 + 7);
-    this.hud = newHudState(['DU', 'GEGNER']);
+  constructor(readonly setup: FightSetup) {
+    this.match = createMatchFromDefs(setup.p1, setup.p2, setup.seed, setup.config);
+    this.ai = new AiController(setup.seed * 31 + 7);
+    this.hud = newHudState(setup.names);
     this.captureFigures();
+  }
+
+  get mode(): FightMode {
+    return this.setup.mode;
+  }
+
+  /** Neuer Kampf mit denselben Einstellungen (Revanche). */
+  rematch(): FightScreen {
+    return new FightScreen({ ...this.setup, seed: (Date.now() & 0xffff) + 3 });
   }
 
   tick(input: KeyboardInput): Screen | null {
@@ -192,7 +229,7 @@ export class FightScreen implements Screen {
     if (this.paused) {
       input.sample();
       if (keys.has('Escape')) this.paused = false;
-      if (keys.has('KeyQ') || keys.has('Enter')) return new SelectScreen(STYLE_ORDER, this.back);
+      if (keys.has('KeyQ') || keys.has('Enter')) return this.setup.onEnd(m);
       return null;
     }
     if (keys.has('Escape') && !m.result) {
@@ -205,11 +242,14 @@ export class FightScreen implements Screen {
       return null;
     }
     stepMatch(m, [player, this.ai.decide(m, 1)]);
+    if (this.mode === 'sparring') {
+      for (const e of m.events) if (e.type === 'ko' || e.type === 'tko') e.text = STOPPAGE_TEXT;
+    }
     this.handleEvents(m.events);
     this.updateEffects();
     if (m.result) {
       this.overTicks++;
-      if (this.overTicks > 150) return new ResultScreen(this);
+      if (this.overTicks > 150) return this.mode === 'sparring' ? this.setup.onEnd(m) : new ResultScreen(this);
     }
     return null;
   }
@@ -259,7 +299,8 @@ export class FightScreen implements Screen {
     const m = this.match;
     ctx.save();
     if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
-    drawArena(ctx, m.tick + this.intro, this.anim.hype);
+    if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
+    else drawArena(ctx, m.tick + this.intro, this.anim.hype);
     const figs = this.figures;
     const xs = new Set<number>();
     for (const f of figs) {
@@ -292,10 +333,12 @@ export class FightScreen implements Screen {
       ctx.fillRect(0, VIEW_H - 30, VIEW_W, 30);
       text(ctx, hint, VIEW_W / 2, VIEW_H - 15, 15, '#e0e0e0', 'center', UI, false);
     }
-    if (this.intro > 0) {
-      const label = this.intro > 45 ? 'RUNDE 1' : 'KÄMPFT!';
+    if (this.intro > 0 && !this.paused) {
+      const spar = this.mode === 'sparring';
+      const label = this.intro > 45 ? (spar ? 'SPARRING' : 'RUNDE 1') : spar ? 'LOS!' : 'KÄMPFT!';
       text(ctx, label, VIEW_W / 2, 300, 90, this.intro > 45 ? '#ffffff' : '#e53935');
-      text(ctx, `${STYLES[this.p1]!.name}  VS  ${STYLES[this.p2]!.name}`.toUpperCase(), VIEW_W / 2, 380, 30, '#bdbdbd');
+      text(ctx, `${this.setup.p1.name}  VS  ${this.setup.p2.name}`.toUpperCase(), VIEW_W / 2, 380, 30, '#bdbdbd');
+      if (spar) text(ctx, 'Eine Runde · leichter Schaden · bei Gesundheit 0 bricht der Trainer ab', VIEW_W / 2, 424, 20, '#e0e0e0', 'center', UI);
     }
     if (m.phase === 'roundBreak') {
       text(ctx, `RUNDE ${m.round} VORBEI`, VIEW_W / 2, 300, 64, '#ffffff');
@@ -306,7 +349,8 @@ export class FightScreen implements Screen {
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       text(ctx, 'PAUSE', VIEW_W / 2, 300, 80, '#ffffff');
-      text(ctx, 'ESC weiter   ·   Q / ENTER zur Auswahl', VIEW_W / 2, 380, 24, '#bdbdbd', 'center', UI);
+      const quit = this.mode === 'quick' ? 'zur Auswahl' : this.mode === 'underground' ? 'zurück ins Viertel' : 'abbrechen (ohne Fortschritt)';
+      text(ctx, `ESC weiter   ·   Q / ENTER ${quit}`, VIEW_W / 2, 380, 24, '#bdbdbd', 'center', UI);
     }
   }
 
@@ -315,10 +359,6 @@ export class FightScreen implements Screen {
   /** Nach jedem Tick aufgerufen, damit draw() die aktuellen Figuren hat. */
   captureFigures(): void {
     this.figures = this.anim.update(this.match);
-  }
-
-  get styles(): [StyleId, StyleId] {
-    return [this.p1, this.p2];
   }
 }
 
@@ -333,11 +373,8 @@ export class ResultScreen implements Screen {
     const keys = input.consumeKeys();
     input.sample();
     this.fight.captureFigures();
-    if (this.t > 30 && (keys.has('Enter') || keys.has('Space'))) return new SelectScreen(STYLE_ORDER, this.fight.back);
-    if (this.t > 30 && keys.has('KeyR')) {
-      const [a, b] = this.fight.styles;
-      return new FightScreen(a, b, (Date.now() & 0xffff) + 3, this.fight.back);
-    }
+    if (this.t > 30 && (keys.has('Enter') || keys.has('Space'))) return this.fight.setup.onEnd(this.fight.match);
+    if (this.t > 30 && keys.has('KeyR')) return this.fight.rematch();
     return null;
   }
 
@@ -359,7 +396,8 @@ export class ResultScreen implements Screen {
     m.score.forEach(([p, q], i) => {
       if (i < m.round) text(ctx, `Runde ${i + 1}:  ${Math.round(p)} : ${Math.round(q)}`, VIEW_W / 2, 410 + i * 30, 20, '#9e9e9e', 'center', UI, false);
     });
-    text(ctx, 'ENTER neue Auswahl   ·   R Revanche', VIEW_W / 2, 560, 26, '#ffffff', 'center', FONT);
+    const next = this.fight.mode === 'underground' ? 'ENTER zurück ins Viertel' : 'ENTER neue Auswahl';
+    text(ctx, `${next}   ·   R Revanche`, VIEW_W / 2, 560, 26, '#ffffff', 'center', FONT);
     ctx.globalAlpha = 1;
   }
 }

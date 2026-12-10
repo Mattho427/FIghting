@@ -1,0 +1,218 @@
+import { expect, test } from 'vitest';
+import { buildStyle, createProfile, defaultAppearance, knownSubs } from '../src/progress/profile';
+import { visitGym } from '../src/progress/training';
+import type { FighterProfile } from '../src/progress/types';
+import { createMatch } from '../src/sim/match';
+import { STYLES, STYLE_ORDER } from '../src/sim/styles';
+import type { StyleStats } from '../src/sim/types';
+import { createContext } from '../src/ui/context';
+import { GymScreen } from '../src/ui/gym';
+import { LOCKER_SLOTS, LockerScreen } from '../src/ui/locker';
+import { FightScreen, SelectScreen, quickSetup, type Screen } from '../src/ui/screens';
+import { SparringResultScreen, sparringQuality, sparringSetup } from '../src/ui/sparring';
+import { UndergroundScreen } from '../src/ui/underground';
+import { fakeCtx } from './fakecanvas';
+import { FakeKeys, Marker, MemoryStore, key, step } from './uikeys';
+
+function setup(base: FighterProfile['baseStyle'] = 'boxing') {
+  const p = createProfile('Kim', base, defaultAppearance(base), 'k1');
+  const store = new MemoryStore([p, null, null]);
+  const ctx = createContext(store, [p, null, null]);
+  ctx.active = 0;
+  return { p, store, ctx, k: new FakeKeys(), back: () => new Marker('hub') };
+}
+
+/** Tickt, solange der Bildschirm noch derselbe ist (höchstens n Mal). */
+function until(s: Screen, k: FakeKeys, name: string, n = 9000): Screen {
+  let cur = s;
+  for (let i = 0; i < n && cur.name === name; i++) cur = step(cur, k);
+  return cur;
+}
+
+const KO = /K\.O\./;
+
+test('sparring endet nach einer runde und bringt ep', () => {
+  const { p, store, ctx, k, back } = setup('boxing');
+  let s: Screen = new GymScreen(ctx, 'boxing', back);
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('fight');
+  const f = s as FightScreen;
+  expect(f.setup.mode).toBe('sparring');
+  expect(f.match.config.rounds).toBe(1);
+  expect(f.match.config.damageScale).toBe(0.5);
+  const factor = Math.min(1, 0.45 + 0.12 * 1);
+  expect(f.match.fighters[1].style.stats.power).toBe(Math.max(1, Math.round(STYLES.boxing.stats.power * factor)));
+  expect(f.match.fighters[0].style.stats).toEqual(p.stats);
+  s = until(s, k, 'fight');
+  expect(f.match.result).not.toBeNull();
+  expect(f.match.round).toBe(1);
+  expect(s.name).toBe('sparringResult');
+  const r = s as SparringResultScreen;
+  expect(r.session.xp).toBe(Math.round(15 + 55 * sparringQuality(f.match)));
+  expect(p.ranks.boxing?.xp).toBe(r.session.xp);
+  expect(store.saves).toHaveLength(1);
+  expect(store.saves[0][1]?.ranks.boxing?.xp).toBe(r.session.xp);
+  s = step(s, k, 40);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('gym');
+});
+
+test('sparring: nach ablauf der runde ist schluss, keine zweite runde', () => {
+  const { ctx, k, back } = setup('boxing');
+  let s: Screen = new FightScreen(sparringSetup(ctx, 'boxing', back, 3));
+  s = step(s, k, 111);
+  const f = s as FightScreen;
+  f.match.roundTicks = f.match.config.roundTicks - 2;
+  s = step(s, k, 5);
+  expect(f.match.phase).toBe('over');
+  expect(f.match.round).toBe(1);
+  expect(['Entscheidung', 'Unentschieden']).toContain(f.match.result?.method);
+});
+
+test('sparring-qualität: anteil der eigenen punkte, mit sieg mindestens 0.6', () => {
+  const m = createMatch('boxing', 'boxing', 1, { rounds: 1 });
+  expect(sparringQuality(m)).toBe(0);
+  m.score[0] = [30, 10];
+  expect(sparringQuality(m)).toBeCloseTo(0.75);
+  m.score[0] = [10, 30];
+  expect(sparringQuality(m)).toBeCloseTo(0.25);
+  m.result = { winner: 0, method: 'KO', round: 1, timeTicks: 100, detail: '' };
+  expect(sparringQuality(m)).toBeCloseTo(0.6);
+});
+
+test('sparring: gesundheit 0 → trainer bricht ab, kein ko-text', () => {
+  // Ringerhalle: in Kalles Boxkeller hängt ein „K.O.!“-Plakat an der Wand
+  const { p, ctx, k, back } = setup('wrestling');
+  let s: Screen = new FightScreen(sparringSetup(ctx, 'wrestling', back, 5));
+  s = step(s, k, 120);
+  const f = s as FightScreen;
+  expect(f.match.result).toBeNull();
+  f.match.fighters[0].health = 0;
+  s = step(s, k);
+  expect(f.match.result?.winner).toBe(1);
+  const fake = fakeCtx();
+  f.draw(fake.ctx);
+  expect(fake.texts).toContain('TRAINER BRICHT AB');
+  expect(fake.texts.some((t) => KO.test(t))).toBe(false);
+  s = until(s, k, 'fight', 400);
+  expect(s.name).toBe('sparringResult');
+  fake.reset();
+  s.draw(fake.ctx);
+  expect(fake.texts).toContain('TRAINER BRICHT AB');
+  expect(fake.texts.some((t) => KO.test(t))).toBe(false);
+  expect(p.ranks.wrestling!.xp).toBeGreaterThanOrEqual(15);
+});
+
+test('underground mit neuling-gegner nutzt 55 % der werte', () => {
+  const { p, store, ctx, k, back } = setup('boxing');
+  let s: Screen = new UndergroundScreen(ctx, back);
+  s = key(s, k, 'ArrowLeft');
+  const u = s as UndergroundScreen;
+  expect(u.opponent).toBe('karate');
+  expect(u.strength).toBe('Neuling');
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('fight');
+  const f = s as FightScreen;
+  expect(f.setup.mode).toBe('underground');
+  for (const [stat, v] of Object.entries(STYLES.karate.stats) as [keyof StyleStats, number][]) {
+    expect(f.match.fighters[1].style.stats[stat]).toBe(Math.max(1, Math.round(v * 0.55)));
+  }
+  expect(f.match.fighters[0].style.stats).toEqual(p.stats);
+  expect(f.match.fighters[0].style.name).toBe('Kim');
+  expect(f.match.config.rounds).toBe(3);
+  expect(f.match.config.damageScale).toBe(1);
+  // kein Fortschritt: Kampf zu Ende, Ergebnis, zurück ins Viertel
+  const before = structuredClone(p);
+  f.match.fighters[1].health = 0;
+  s = until(s, k, 'fight', 400);
+  expect(s.name).toBe('result');
+  s = step(s, k, 40);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('hub');
+  expect(p).toEqual(before);
+  expect(store.saves).toHaveLength(0);
+});
+
+test('spind: belegung ändern wirkt im nächsten kampf', () => {
+  const { p, store, ctx, k, back } = setup('boxing');
+  visitGym(p, 'wrestling');
+  expect(p.loadout.shoot).toBe('boxing.shoot');
+  let s: Screen = new LockerScreen(ctx, back);
+  for (let i = 0; i < LOCKER_SLOTS.indexOf('shoot'); i++) s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'ArrowRight');
+  expect(p.loadout.shoot).toBe('wrestling.shoot');
+  expect(store.saves.at(-1)?.[1]?.loadout.shoot).toBe('wrestling.shoot');
+  s = key(s, k, 'Escape');
+  expect(s.name).toBe('hub');
+  s = key(new UndergroundScreen(ctx, back), k, 'Enter');
+  const f = s as FightScreen;
+  expect(f.match.fighters[0].style.grappling.shoot).toEqual(STYLES.wrestling.grappling.shoot);
+});
+
+test('spind: submission ausschalten und aussehen ändern', () => {
+  const { p, store, ctx, k, back } = setup('bjj');
+  expect(knownSubs(p)).toEqual(['kimura']);
+  let s: Screen = new LockerScreen(ctx, back);
+  const rows = (s as LockerScreen).rows;
+  for (let i = 0; i < rows.indexOf('sub:kimura'); i++) s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  expect(knownSubs(p)).toEqual([]);
+  expect(buildStyle(p).submissions).toEqual([]);
+  for (let i = rows.indexOf('sub:kimura'); i < rows.indexOf('look'); i++) s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('create');
+  const skin = p.appearance.skin;
+  s = key(s, k, 'ArrowRight');
+  for (let i = 0; i < 5; i++) s = key(s, k, 'Enter');
+  expect(s.name).toBe('locker');
+  expect(p.appearance.skin).not.toBe(skin);
+  expect(p.baseStyle).toBe('bjj');
+  expect(p.name).toBe('Kim');
+  expect(store.saves.at(-1)?.[1]?.appearance.skin).toBe(p.appearance.skin);
+});
+
+test('schnellkampf läuft wie bisher', () => {
+  const k = new FakeKeys();
+  let s: Screen = new SelectScreen(STYLE_ORDER, () => new Marker('title'));
+  s = key(s, k, 'Enter');
+  s = key(s, k, 'ArrowRight');
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('fight');
+  const f = s as FightScreen;
+  expect(f.setup.mode).toBe('quick');
+  expect(f.match.fighters[0].style.stats).toEqual(STYLES.boxing.stats);
+  expect(f.match.fighters[1].style.stats).toEqual(STYLES.kickboxing.stats);
+  expect(f.match.config.rounds).toBe(3);
+  expect(f.match.config.damageScale).toBe(1);
+  f.match.fighters[1].health = 0;
+  s = until(s, k, 'fight', 400);
+  expect(s.name).toBe('result');
+  s = step(s, k, 40);
+  const fake = fakeCtx();
+  s.draw(fake.ctx);
+  expect(fake.texts).toContain('SIEG!');
+  expect(fake.texts.some((t) => t.startsWith('KO'))).toBe(true);
+  // Revanche mit denselben Stilen
+  s = key(s, k, 'KeyR');
+  expect(s.name).toBe('fight');
+  expect((s as FightScreen).match.fighters[1].style.name).toBe(STYLES.kickboxing.name);
+  // Pause → Q → Auswahl → Esc → Titelbild
+  s = key(s, k, 'Escape');
+  s = key(s, k, 'KeyQ');
+  expect(s.name).toBe('select');
+  s = key(s, k, 'Escape');
+  expect(s.name).toBe('title');
+});
+
+test('pause im intro: kein rundentext unter dem pause-schild', () => {
+  const k = new FakeKeys();
+  let s: Screen = new FightScreen(quickSetup('boxing', 'judo', 9));
+  s = step(s, k, 10);
+  s = key(s, k, 'Escape');
+  const fake = fakeCtx();
+  s.draw(fake.ctx);
+  expect(fake.texts).toContain('PAUSE');
+  expect(fake.texts).not.toContain('RUNDE 1');
+});

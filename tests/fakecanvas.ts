@@ -6,6 +6,8 @@ export interface FakeCtx {
   draws(): number;
   /** Prüfsumme über alle Zahlen-Argumente (ändert sich, wenn sich etwas bewegt). */
   sum(): number;
+  /** Alle gezeichneten Texte (fillText), in Reihenfolge. */
+  texts: string[];
   reset(): void;
 }
 
@@ -15,6 +17,7 @@ export function fakeCtx(): FakeCtx {
   const calls: Record<string, number> = {};
   let sum = 0;
   let n = 0;
+  const texts: string[] = [];
   const props: Record<string, unknown> = {};
   const gradient = { addColorStop: () => {} };
   const ctx = new Proxy({} as CanvasRenderingContext2D, {
@@ -23,6 +26,7 @@ export function fakeCtx(): FakeCtx {
       if (key === 'canvas') return { width: 1280, height: 720 };
       return (...args: unknown[]) => {
         calls[key] = (calls[key] ?? 0) + 1;
+        if (key === 'fillText') texts.push(String(args[0]));
         for (const a of args) {
           if (typeof a !== 'number') continue;
           if (!Number.isFinite(a)) throw new Error(`${key}: ungültige Zahl ${a}`);
@@ -43,7 +47,9 @@ export function fakeCtx(): FakeCtx {
     calls,
     draws: () => DRAWING.reduce((acc, k) => acc + (calls[k] ?? 0), 0),
     sum: () => sum,
+    texts,
     reset: () => {
+      texts.length = 0;
       for (const k of Object.keys(calls)) delete calls[k];
       sum = 0;
       n = 0;
