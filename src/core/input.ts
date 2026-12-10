@@ -49,11 +49,15 @@ export class KeyboardInput {
   private tapped = emptyButtons();
   /** Alle seit dem letzten consumeKeys() gedrückten Tasten-Codes (für Menüs). */
   private codes = new Set<string>();
+  /** Getippte Zeichen seit dem letzten consumeText() (Rücktaste als \b). */
+  private typed = '';
 
   constructor(target: EventTarget) {
     target.addEventListener('keydown', (e) => {
       const ev = e as KeyboardEvent;
       if (!ev.repeat) this.codes.add(ev.code);
+      if (typeof ev.key === 'string' && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) this.typed += ev.key;
+      else if (ev.key === 'Backspace') this.typed += '\b';
       if (ev.code === 'Enter' || ev.code === 'Escape') ev.preventDefault();
       const b = KEY_MAP[ev.code];
       if (!b) return;
@@ -78,6 +82,13 @@ export class KeyboardInput {
     const c = this.codes;
     this.codes = new Set();
     return c;
+  }
+
+  /** Gibt den seit dem letzten Aufruf getippten Text zurück (für Namensfelder). */
+  consumeText(): string {
+    const t = this.typed;
+    this.typed = '';
+    return t;
   }
 
   sample(): Intent {

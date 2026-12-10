@@ -46,7 +46,8 @@ export class SelectScreen implements Screen {
   private player: StyleId | null = null;
   private t = 0;
 
-  constructor(private styles: StyleId[] = STYLE_ORDER) {}
+  /** back: wohin Esc in der ersten Stufe führt (Titelbild). */
+  constructor(private styles: StyleId[] = STYLE_ORDER, readonly back?: () => Screen) {}
 
   private cardRect(i: number): { x: number; y: number; w: number; h: number } {
     const n = this.styles.length;
@@ -62,7 +63,7 @@ export class SelectScreen implements Screen {
       this.stage = 'opponent';
       return null;
     }
-    return new FightScreen(this.player!, id, (Date.now() & 0xffff) + 1);
+    return new FightScreen(this.player!, id, (Date.now() & 0xffff) + 1, this.back);
   }
 
   tick(input: KeyboardInput): Screen | null {
@@ -72,6 +73,7 @@ export class SelectScreen implements Screen {
     const n = this.styles.length;
     if (keys.has('ArrowLeft')) this.index = (this.index + n - 1) % n;
     if (keys.has('ArrowRight')) this.index = (this.index + 1) % n;
+    if (keys.has('Escape') && this.stage === 'player' && this.back) return this.back();
     if (keys.has('Escape') && this.stage === 'opponent') this.stage = 'player';
     if (keys.has('Enter') || keys.has('Space') || keys.has('KeyJ')) return this.confirm();
     return null;
@@ -177,7 +179,7 @@ export class FightScreen implements Screen {
   private paused = false;
   private overTicks = 0;
 
-  constructor(private p1: StyleId, private p2: StyleId, seed: number) {
+  constructor(private p1: StyleId, private p2: StyleId, seed: number, readonly back?: () => Screen) {
     this.match = createMatch(p1, p2, seed);
     this.ai = new AiController(seed * 31 + 7);
     this.hud = newHudState(['DU', 'GEGNER']);
@@ -190,7 +192,7 @@ export class FightScreen implements Screen {
     if (this.paused) {
       input.sample();
       if (keys.has('Escape')) this.paused = false;
-      if (keys.has('KeyQ') || keys.has('Enter')) return new SelectScreen();
+      if (keys.has('KeyQ') || keys.has('Enter')) return new SelectScreen(STYLE_ORDER, this.back);
       return null;
     }
     if (keys.has('Escape') && !m.result) {
@@ -331,10 +333,10 @@ export class ResultScreen implements Screen {
     const keys = input.consumeKeys();
     input.sample();
     this.fight.captureFigures();
-    if (this.t > 30 && (keys.has('Enter') || keys.has('Space'))) return new SelectScreen();
+    if (this.t > 30 && (keys.has('Enter') || keys.has('Space'))) return new SelectScreen(STYLE_ORDER, this.fight.back);
     if (this.t > 30 && keys.has('KeyR')) {
       const [a, b] = this.fight.styles;
-      return new FightScreen(a, b, (Date.now() & 0xffff) + 3);
+      return new FightScreen(a, b, (Date.now() & 0xffff) + 3, this.fight.back);
     }
     return null;
   }
