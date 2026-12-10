@@ -1,0 +1,363 @@
+import { AiController } from '../ai/ai';
+import type { Intent, KeyboardInput } from '../core/input';
+import { Animator } from '../render/animator';
+import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
+import { drawFigure } from '../render/figure';
+import { FONT, controlsHint, drawHud, newHudState, text, type HudState } from '../render/hud';
+import { STANCES } from '../render/poses';
+import { solvePose } from '../render/skeleton';
+import { createMatch, stepMatch } from '../sim/match';
+import { STYLES, STYLE_ORDER } from '../sim/styles';
+import type { Match, MatchEvent, StyleDef, StyleId } from '../sim/types';
+
+const UI = '"Helvetica Neue", Arial, sans-serif';
+
+export interface Screen {
+  readonly name: string;
+  /** Ein Simulations-Tick. Gibt einen neuen Bildschirm zurück, um zu wechseln. */
+  tick(input: KeyboardInput): Screen | null;
+  draw(ctx: CanvasRenderingContext2D): void;
+  click?(x: number, y: number): Screen | null;
+}
+
+function styleLook(s: StyleDef, alt = false) {
+  return {
+    outfit: s.outfit,
+    colors: alt ? s.altColors : { topColor: s.outfit.topColor, bottomColor: s.outfit.bottomColor, accent: s.outfit.accent },
+  };
+}
+
+function statLines(s: StyleDef): [string, number][] {
+  const st = s.stats;
+  return [
+    ['Stand', (st.power + st.speed + st.footwork) / 3],
+    ['Clinch', (st.clinch + st.throws) / 2],
+    ['Takedown', (st.takedown + st.tdDefense) / 2],
+    ['Boden', (st.groundOffense + st.groundDefense + st.submissions) / 3],
+    ['Kondition', st.cardio],
+  ];
+}
+
+// ---------------------------------------------------------------- Auswahl
+export class SelectScreen implements Screen {
+  readonly name = 'select';
+  private stage: 'player' | 'opponent' = 'player';
+  private index = 0;
+  private player: StyleId | null = null;
+  private t = 0;
+
+  constructor(private styles: StyleId[] = STYLE_ORDER) {}
+
+  private cardRect(i: number): { x: number; y: number; w: number; h: number } {
+    const n = this.styles.length;
+    const w = Math.min(165, (VIEW_W - 80) / n - 10);
+    const total = n * w + (n - 1) * 10;
+    return { x: (VIEW_W - total) / 2 + i * (w + 10), y: 150, w, h: 330 };
+  }
+
+  private confirm(): Screen | null {
+    const id = this.styles[this.index];
+    if (this.stage === 'player') {
+      this.player = id;
+      this.stage = 'opponent';
+      return null;
+    }
+    return new FightScreen(this.player!, id, (Date.now() & 0xffff) + 1);
+  }
+
+  tick(input: KeyboardInput): Screen | null {
+    this.t++;
+    const keys = input.consumeKeys();
+    input.sample();
+    const n = this.styles.length;
+    if (keys.has('ArrowLeft')) this.index = (this.index + n - 1) % n;
+    if (keys.has('ArrowRight')) this.index = (this.index + 1) % n;
+    if (keys.has('Escape') && this.stage === 'opponent') this.stage = 'player';
+    if (keys.has('Enter') || keys.has('Space') || keys.has('KeyJ')) return this.confirm();
+    return null;
+  }
+
+  click(x: number, y: number): Screen | null {
+    for (let i = 0; i < this.styles.length; i++) {
+      const r = this.cardRect(i);
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+        if (this.index === i) return this.confirm();
+        this.index = i;
+        return null;
+      }
+    }
+    return null;
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    drawArena(ctx, this.t, 0.2);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    text(ctx, 'UNDERGROUND FIGHT', VIEW_W / 2, 54, 58, '#e53935');
+    text(ctx, this.stage === 'player' ? 'WÄHLE DEINEN STIL' : 'WÄHLE DEINEN GEGNER', VIEW_W / 2, 108, 28, '#ffffff');
+    this.styles.forEach((id, i) => {
+      const s = STYLES[id]!;
+      const r = this.cardRect(i);
+      const sel = i === this.index;
+      ctx.fillStyle = sel ? 'rgba(229,57,53,0.25)' : 'rgba(20,18,22,0.85)';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = sel ? '#e53935' : 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = sel ? 3 : 1;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+      if (this.player === id && this.stage === 'opponent') text(ctx, 'DU', r.x + 18, r.y + 18, 16, '#66bb6a');
+      const alt = this.stage === 'opponent' && this.player === id;
+      const bounce = sel ? Math.sin(this.t * 0.15) * 2 : 0;
+      ctx.save();
+      ctx.translate(r.x + r.w / 2, r.y + 222 + bounce);
+      ctx.scale(0.95, 0.95);
+      drawFigure(ctx, solvePose(STANCES[s.stance], 0, 0, 1), styleLook(s, alt));
+      ctx.restore();
+      text(ctx, s.name.toUpperCase(), r.x + r.w / 2, r.y + 246, 22, sel ? '#ffffff' : '#cfcfcf');
+      statLines(s).forEach(([label, v], k) => {
+        const yy = r.y + 266 + k * 12;
+        ctx.font = `10px ${UI}`;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#9e9e9e';
+        ctx.fillText(label, r.x + 8, yy + 4);
+        ctx.fillStyle = '#333';
+        ctx.fillRect(r.x + 62, yy, r.w - 70, 6);
+        ctx.fillStyle = v > 70 ? '#66bb6a' : v > 40 ? '#fdd835' : '#e57373';
+        ctx.fillRect(r.x + 62, yy, ((r.w - 70) * v) / 100, 6);
+      });
+    });
+    const cur = STYLES[this.styles[this.index]]!;
+    text(ctx, cur.description, VIEW_W / 2, 512, 20, '#e0e0e0', 'center', UI);
+    text(ctx, '← → wählen   ·   ENTER bestätigen' + (this.stage === 'opponent' ? '   ·   ESC zurück' : ''), VIEW_W / 2, 548, 18, '#bdbdbd', 'center', UI, false);
+    // Steuerung
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(140, 574, VIEW_W - 280, 126);
+    const lines = [
+      'STAND:  ← → bewegen   J leicht   K schwer   L Kick/Haken   ↓ ducken   LEERTASTE blocken',
+      'GREIFEN:  I Clinch   ↓+I Takedown   –   Sprawl: LEERTASTE kurz bevor der Takedown ankommt',
+      'CLINCH:  I Takedown/Wurf   ↓+I Guard ziehen   J/K/L kurze Schläge, Knie   weg halten: lösen',
+      'BODEN:  I Pass/Sweep/Befreien   L Submission   J/K Schläge   ↑+I Aufstehen   LEERTASTE + ←/→ Abwehr',
+      'SUBMISSION:  im Rhythmus J drücken   ·   ESC im Kampf: Pause',
+    ];
+    lines.forEach((l, i) => text(ctx, l, VIEW_W / 2, 592 + i * 22, 15, '#eeeeee', 'center', UI, false));
+  }
+}
+
+// ---------------------------------------------------------------- Kampf
+interface Popup {
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+  life: number;
+  max: number;
+}
+
+interface Spark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  color: string;
+}
+
+const BIG_EVENTS = new Set(['takedown', 'throw', 'sprawl', 'knockdown', 'sweep', 'subStart', 'tap', 'subEscape', 'escape',
+  'position', 'refStandup', 'refBreak', 'roundEnd', 'roundStart', 'ko', 'tko', 'pullGuard', 'followDown', 'standup', 'clinch', 'breakClinch', 'getUp', 'defended']);
+
+export class FightScreen implements Screen {
+  readonly name = 'fight';
+  readonly match: Match;
+  private ai: AiController;
+  private anim = new Animator();
+  private hud: HudState;
+  private popups: Popup[] = [];
+  private sparks: Spark[] = [];
+  private intro = 110;
+  private paused = false;
+  private overTicks = 0;
+
+  constructor(private p1: StyleId, private p2: StyleId, seed: number) {
+    this.match = createMatch(p1, p2, seed);
+    this.ai = new AiController(seed * 31 + 7);
+    this.hud = newHudState(['DU', 'GEGNER']);
+    this.captureFigures();
+  }
+
+  tick(input: KeyboardInput): Screen | null {
+    const keys = input.consumeKeys();
+    const m = this.match;
+    if (this.paused) {
+      input.sample();
+      if (keys.has('Escape')) this.paused = false;
+      if (keys.has('KeyQ') || keys.has('Enter')) return new SelectScreen();
+      return null;
+    }
+    if (keys.has('Escape') && !m.result) {
+      this.paused = true;
+      return null;
+    }
+    const player: Intent = input.sample();
+    if (this.intro > 0) {
+      this.intro--;
+      return null;
+    }
+    stepMatch(m, [player, this.ai.decide(m, 1)]);
+    this.handleEvents(m.events);
+    this.updateEffects();
+    if (m.result) {
+      this.overTicks++;
+      if (this.overTicks > 150) return new ResultScreen(this);
+    }
+    return null;
+  }
+
+  private handleEvents(events: MatchEvent[]): void {
+    for (const e of events) {
+      if ((e.type === 'hit' || e.type === 'counter') && e.side !== undefined) {
+        const def = this.match.fighters[1 - e.side];
+        const n = Math.min(14, 4 + Math.round((e.strength ?? 2) * 1.5));
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 2 + Math.random() * 4;
+          this.sparks.push({ x: def.x - def.facing * 6, y: FLOOR_Y - 150 + Math.random() * 40, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 18 + Math.random() * 10, color: e.type === 'counter' ? '#ffeb3b' : '#ffffff' });
+        }
+        if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50);
+      }
+      if (e.type === 'whiff' && e.text) this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y - 230, 22, '#90caf9', 40);
+      if (BIG_EVENTS.has(e.type) && e.text) {
+        const good = e.side === 0;
+        const neutral = e.side === undefined;
+        this.popup(e.text, VIEW_W / 2, 280, e.type === 'tap' || e.type === 'knockdown' ? 64 : 44, neutral ? '#ffffff' : good ? '#a5d6a7' : '#ef9a9a', 80);
+      }
+    }
+  }
+
+  private popup(t: string, x: number, y: number, size: number, color: string, life: number): void {
+    this.popups = this.popups.filter((p) => !(p.y === y && p.size >= 40 && size >= 40));
+    this.popups.push({ text: t, x, y, size, color, life, max: life });
+  }
+
+  private updateEffects(): void {
+    for (const p of this.popups) {
+      p.life--;
+      p.y -= 0.4;
+    }
+    this.popups = this.popups.filter((p) => p.life > 0);
+    for (const s of this.sparks) {
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vy += 0.25;
+      s.life--;
+    }
+    this.sparks = this.sparks.filter((s) => s.life > 0);
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    const m = this.match;
+    ctx.save();
+    if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
+    drawArena(ctx, m.tick + this.intro, this.anim.hype);
+    const figs = this.figures;
+    const xs = new Set<number>();
+    for (const f of figs) {
+      if (xs.has(f.side)) continue;
+      xs.add(f.side);
+      drawShadow(ctx, f.ax + f.pose.x * f.mirror, m.phase === 'ground' || m.phase === 'submission' ? 70 : 38);
+    }
+    for (const f of figs) {
+      const fighter = m.fighters[f.side];
+      drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash }, f.part);
+    }
+    for (const s of this.sparks) {
+      ctx.globalAlpha = Math.min(1, s.life / 12);
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    drawHud(ctx, m, this.hud, 0);
+    for (const p of this.popups) {
+      ctx.globalAlpha = Math.min(1, p.life / 15);
+      const grow = 1 + Math.max(0, (p.life - p.max + 8) / 8) * 0.3;
+      text(ctx, p.text, p.x, p.y, p.size * grow, p.color);
+    }
+    ctx.globalAlpha = 1;
+    const hint = controlsHint(m, 0);
+    if (hint) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, VIEW_H - 30, VIEW_W, 30);
+      text(ctx, hint, VIEW_W / 2, VIEW_H - 15, 15, '#e0e0e0', 'center', UI, false);
+    }
+    if (this.intro > 0) {
+      const label = this.intro > 45 ? 'RUNDE 1' : 'KÄMPFT!';
+      text(ctx, label, VIEW_W / 2, 300, 90, this.intro > 45 ? '#ffffff' : '#e53935');
+      text(ctx, `${STYLES[this.p1]!.name}  VS  ${STYLES[this.p2]!.name}`.toUpperCase(), VIEW_W / 2, 380, 30, '#bdbdbd');
+    }
+    if (m.phase === 'roundBreak') {
+      text(ctx, `RUNDE ${m.round} VORBEI`, VIEW_W / 2, 300, 64, '#ffffff');
+      const [a, b] = m.score[m.round - 1];
+      text(ctx, `Punkte  ${Math.round(a)} : ${Math.round(b)}`, VIEW_W / 2, 370, 30, '#bdbdbd');
+    }
+    if (this.paused) {
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      text(ctx, 'PAUSE', VIEW_W / 2, 300, 80, '#ffffff');
+      text(ctx, 'ESC weiter   ·   Q / ENTER zur Auswahl', VIEW_W / 2, 380, 24, '#bdbdbd', 'center', UI);
+    }
+  }
+
+  private figures: ReturnType<Animator['update']> = [];
+
+  /** Nach jedem Tick aufgerufen, damit draw() die aktuellen Figuren hat. */
+  captureFigures(): void {
+    this.figures = this.anim.update(this.match);
+  }
+
+  get styles(): [StyleId, StyleId] {
+    return [this.p1, this.p2];
+  }
+}
+
+// ---------------------------------------------------------------- Ergebnis
+export class ResultScreen implements Screen {
+  readonly name = 'result';
+  private t = 0;
+  constructor(private fight: FightScreen) {}
+
+  tick(input: KeyboardInput): Screen | null {
+    this.t++;
+    const keys = input.consumeKeys();
+    input.sample();
+    this.fight.captureFigures();
+    if (this.t > 30 && (keys.has('Enter') || keys.has('Space'))) return new SelectScreen();
+    if (this.t > 30 && keys.has('KeyR')) {
+      const [a, b] = this.fight.styles;
+      return new FightScreen(a, b, (Date.now() & 0xffff) + 3);
+    }
+    return null;
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    this.fight.draw(ctx);
+    const r = this.fight.match.result!;
+    const a = Math.min(1, this.t / 30);
+    ctx.fillStyle = `rgba(0,0,0,${0.65 * a})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.globalAlpha = a;
+    const title = r.winner === null ? 'UNENTSCHIEDEN' : r.winner === 0 ? 'SIEG!' : 'NIEDERLAGE';
+    const color = r.winner === null ? '#ffffff' : r.winner === 0 ? '#66bb6a' : '#e53935';
+    text(ctx, title, VIEW_W / 2, 220, 100, color);
+    const method = r.method === 'Entscheidung' ? 'PUNKTENTSCHEIDUNG' : r.method.toUpperCase();
+    text(ctx, `${method}${r.detail ? ' – ' + r.detail : ''}`, VIEW_W / 2, 310, 34, '#ffffff');
+    const s = Math.floor(r.timeTicks / 60);
+    text(ctx, `Runde ${r.round}, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, VIEW_W / 2, 356, 24, '#bdbdbd', 'center', UI);
+    const m = this.fight.match;
+    m.score.forEach(([p, q], i) => {
+      if (i < m.round) text(ctx, `Runde ${i + 1}:  ${Math.round(p)} : ${Math.round(q)}`, VIEW_W / 2, 410 + i * 30, 20, '#9e9e9e', 'center', UI, false);
+    });
+    text(ctx, 'ENTER neue Auswahl   ·   R Revanche', VIEW_W / 2, 560, 26, '#ffffff', 'center', FONT);
+    ctx.globalAlpha = 1;
+  }
+}

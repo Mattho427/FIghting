@@ -1,6 +1,52 @@
+import { KeyboardInput } from './core/input';
+import { FixedLoop } from './core/loop';
+import { VIEW_H, VIEW_W } from './render/arena';
 import { runGallery } from './render/gallery';
+import { FightScreen, SelectScreen, type Screen } from './ui/screens';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
-if (location.search.includes('gallery')) {
-  runGallery(canvas);
+
+function fit(): void {
+  const s = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+  canvas.style.width = `${Math.floor(VIEW_W * s)}px`;
+  canvas.style.height = `${Math.floor(VIEW_H * s)}px`;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(VIEW_W * s * dpr);
+  canvas.height = Math.floor(VIEW_H * s * dpr);
 }
+
+function start(): void {
+  fit();
+  window.addEventListener('resize', fit);
+  const ctx = canvas.getContext('2d')!;
+  const input = new KeyboardInput(window);
+  let screen: Screen = new SelectScreen();
+  const game = { get screen() { return screen; } };
+  (window as unknown as { __game: typeof game }).__game = game;
+
+  canvas.addEventListener('mousedown', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * VIEW_W;
+    const y = ((e.clientY - r.top) / r.height) * VIEW_H;
+    const next = screen.click?.(x, y);
+    if (next) screen = next;
+    canvas.focus();
+  });
+
+  const loop = new FixedLoop(
+    () => {
+      const next = screen.tick(input);
+      if (next) screen = next;
+      if (screen instanceof FightScreen) screen.captureFigures();
+    },
+    () => {
+      ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
+      screen.draw(ctx);
+    },
+  );
+  loop.start();
+  canvas.focus();
+}
+
+if (location.search.includes('gallery')) runGallery(canvas);
+else start();

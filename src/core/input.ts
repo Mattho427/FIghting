@@ -47,10 +47,14 @@ export class KeyboardInput {
   private prev = emptyButtons();
   /** Tasten, die zwischen zwei Ticks kurz gedrückt und wieder losgelassen wurden. */
   private tapped = emptyButtons();
+  /** Alle seit dem letzten consumeKeys() gedrückten Tasten-Codes (für Menüs). */
+  private codes = new Set<string>();
 
   constructor(target: EventTarget) {
     target.addEventListener('keydown', (e) => {
       const ev = e as KeyboardEvent;
+      if (!ev.repeat) this.codes.add(ev.code);
+      if (ev.code === 'Enter' || ev.code === 'Escape') ev.preventDefault();
       const b = KEY_MAP[ev.code];
       if (!b) return;
       ev.preventDefault();
@@ -67,6 +71,13 @@ export class KeyboardInput {
     target.addEventListener('blur', () => {
       this.now = emptyButtons();
     });
+  }
+
+  /** Gibt die seit dem letzten Aufruf gedrückten Tasten-Codes zurück und leert die Liste. */
+  consumeKeys(): Set<string> {
+    const c = this.codes;
+    this.codes = new Set();
+    return c;
   }
 
   sample(): Intent {
