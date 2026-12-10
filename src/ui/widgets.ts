@@ -90,3 +90,47 @@ export function confirmBox(ctx: CanvasRenderingContext2D, question: string, hint
   text(ctx, question, VIEW_W / 2, VIEW_H / 2 - 60, 36, '#ffffff');
   text(ctx, hint, VIEW_W / 2, VIEW_H / 2 - 14, 22, '#e0e0e0', 'center', UI_FONT, false);
 }
+
+/** Zeilenumbruch nach Breite. */
+export function wrapText(ctx: CanvasRenderingContext2D, s: string, maxW: number, font: string): string[] {
+  ctx.font = font;
+  const out: string[] = [];
+  let cur = '';
+  for (const w of s.split(' ')) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (cur && ctx.measureText(next).width > maxW) {
+      out.push(cur);
+      cur = w;
+    } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/** Sprechblase über einem Kopf bei (hx, hy); die Blase weicht an den Bildrändern aus. */
+export function speech(ctx: CanvasRenderingContext2D, s: string, hx: number, hy: number, size = 20): void {
+  const font = `${size}px ${UI_FONT}`;
+  const lines = wrapText(ctx, s, 300, font);
+  ctx.font = font;
+  const w = Math.min(340, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 32);
+  const h = lines.length * (size + 6) + 22;
+  const x = Math.max(12, Math.min(VIEW_W - w - 12, hx - w / 2));
+  const y = Math.max(12, hy - h - 34);
+  ctx.fillStyle = 'rgba(255,255,255,0.96)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 14);
+  ctx.fill();
+  const tx = Math.max(x + 20, Math.min(x + w - 20, hx));
+  ctx.beginPath();
+  ctx.moveTo(tx - 10, y + h - 1);
+  ctx.lineTo(tx + 10, y + h - 1);
+  ctx.lineTo(hx, Math.min(hy - 6, y + h + 24));
+  ctx.closePath();
+  ctx.fill();
+  lines.forEach((l, i) => text(ctx, l, x + w / 2, y + 11 + (size + 6) * i + size / 2 + 2, size, '#1a1a1a', 'center', UI_FONT, false));
+}
+
+/** Zufälliger Satz (nur Darstellung, nicht Simulation). */
+export function pick(lines: string[]): string {
+  return lines[Math.floor(Math.random() * lines.length)] ?? '';
+}

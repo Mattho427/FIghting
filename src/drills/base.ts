@@ -99,6 +99,10 @@ export abstract class DrillBase implements Drill {
     this.say(lines.greet, INTRO_TICKS);
   }
 
+  get limit(): number {
+    return this.maxTicks;
+  }
+
   get me(): Fighter {
     return this.match.fighters[0];
   }

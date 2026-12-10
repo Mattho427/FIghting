@@ -56,6 +56,10 @@ export interface Drill {
   done: boolean;
   call: DrillCall | null;
   trainerLine: string | null;
+  readonly hits: number;
+  readonly misses: number;
+  /** Höchstdauer in Ticks (für die Zeitleiste). */
+  readonly limit: number;
   step(i: Intent): void;
   result(): DrillResult;
 }
