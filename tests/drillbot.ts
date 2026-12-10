@@ -56,11 +56,22 @@ function moveFor(f: Fighter, c: DrillCall): MoveDef | null {
   return null;
 }
 
+/** Kann der Spieler jetzt eine Aktion beginnen? Am Boden: keine laufende Aktion, keine Abklingzeit. */
+function ready(d: Drill): boolean {
+  const g = d.match.ground;
+  if (d.match.phase === 'ground' && g) return !g.pending && !g.strike && g.cooldown[0] === 0;
+  return isActionable(d.match.fighters[0]);
+}
+
+/** Übungen, in denen eine Abwehr-Ansage Ducken oder Rausgehen heißt (sonst: Leertaste tippen). */
+const EVADE_IDS = ['evade', 'counter', 'counterKick'];
+
 /** Spielt jede Übung so, wie sie gedacht ist: liest die Ansage und die Lage. */
 export function perfectBot(): Bot {
   const k = new Keys();
   let answered = -1;
   let inoutPhase: 'set' | 'out' = 'set';
+  let lastSubPress = -99;
   return (d) => {
     const me = d.match.fighters[0];
     const opp = d.match.fighters[1];
@@ -80,15 +91,31 @@ export function perfectBot(): Bot {
       else if (isActionable(me)) press.push('light');
       return k.intent(hold, press);
     }
+    const m = d.match;
+    // Submission im Rhythmus (alle 8 Ticks) durchziehen
+    if (m.phase === 'submission' && m.submission?.attacker === 0) {
+      if (d.tick - lastSubPress >= 8) {
+        lastSubPress = d.tick;
+        press.push('light');
+      }
+      return k.intent(hold, press);
+    }
+    // Bodenangriff des Partners lesen: Leertaste mit seiner Richtung
+    const pend = m.ground?.pending;
+    if (pend && pend.by === 1 && pend.defense === null) {
+      hold[pend.dirKey] = true;
+      press.push('block');
+      return k.intent(hold, press);
+    }
     const c = d.call;
     if (c && d.tick >= c.opensAt) {
-      if (c.key === 'block') {
+      if (c.key === 'block' && EVADE_IDS.includes(d.id)) {
         if (c.down) hold.down = true;
         else hold[away] = true;
-      } else if (answered !== c.opensAt && isActionable(me)) {
+      } else if (answered !== c.opensAt && ready(d)) {
         const mv = moveFor(me, c);
         const mid = Math.min(c.opensAt + 8, c.closesAt);
-        if (mv && dist - mv.lunge > mv.reach - 4) hold[toward] = true;
+        if (m.phase === 'distance' && mv && dist - mv.lunge > mv.reach - 4) hold[toward] = true;
         else if (d.tick >= mid) {
           press.push(c.key);
           if (c.down) hold.down = true;

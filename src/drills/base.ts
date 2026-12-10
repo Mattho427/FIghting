@@ -1,9 +1,11 @@
 import { emptyButtons, makeIntent, type Buttons, type Intent } from '../core/input';
 import { random, type Rng } from '../core/rng';
-import { ARENA_LEFT, ARENA_RIGHT } from '../sim/constants';
+import { ARENA_LEFT, ARENA_RIGHT, CLINCH_DISTANCE } from '../sim/constants';
 import { setAction } from '../sim/fighter';
+import { enterClinch } from '../sim/grapple';
+import { enterGround } from '../sim/ground';
 import { createMatchFromDefs, stepMatch } from '../sim/match';
-import type { Fighter, FighterAction, Match, MatchEvent, MoveDef, StyleDef } from '../sim/types';
+import type { Dir, Fighter, FighterAction, GroundPosition, Match, MatchEvent, MoveDef, Side, StyleDef } from '../sim/types';
 import { stars, type Drill, type DrillCall, type DrillId, type DrillResult, type PressKey, type TrainerLines } from './types';
 
 /** Schadensfaktor in Übungen: Training, kein Kampf. */
@@ -13,6 +15,14 @@ export const INTRO_TICKS = 90;
 export const LINE_TICKS = 100;
 
 const ATTACK_KEYS: PressKey[] = ['light', 'heavy', 'kick', 'grab'];
+
+export type Roll = 'low' | 'high';
+
+function findSeed(ok: (v: number) => boolean): number {
+  for (let s = 1; ; s++) if (ok(random({ seed: s }))) return s;
+}
+/** Seeds, deren erster Wurf sicher gelingt (< 0.01) bzw. sicher misslingt (> 0.99). */
+const ROLL_SEED: Record<Roll, number> = { low: findSeed((v) => v < 0.01), high: findSeed((v) => v > 0.99) };
 
 /** Erzeugt Eingaben mit echten Flanken (wie Tastatur und KI) für den Partner. */
 export class Puppet {
@@ -26,6 +36,8 @@ export class Puppet {
     return i;
   }
 }
+
+export type DrillFactory = (player: StyleDef, partner: StyleDef, seed: number, lines: TrainerLines) => DrillBase;
 
 /** Taste (und ↓) für einen Schlag aus dem Moveset, oder null, wenn er nicht dazugehört. */
 export function keyForMove(f: Fighter, move: MoveDef): { key: PressKey; down: boolean } | null {
@@ -66,6 +78,8 @@ export abstract class DrillBase implements Drill {
   protected readonly partnerKeys = new Puppet();
   /** Tasten, die in dieser Übung nichts tun (und als Extra zählen). */
   protected stripped: PressKey[] = ['grab'];
+  /** Übungen im Clinch oder am Boden steuern die Phase selbst. */
+  protected managesPhase = false;
   protected abstract readonly maxTicks: number;
   private lineUntil = 0;
 
@@ -102,7 +116,16 @@ export abstract class DrillBase implements Drill {
     this.tick++;
     const pi = this.filter(i);
     const prev = this.me.action;
-    stepMatch(this.match, [pi, this.partnerIntent()]);
+    const partnerIntent = this.partnerIntent();
+    const roll = this.rollFor(pi);
+    const rng = this.match.rng;
+    const saved = rng.seed;
+    if (roll) rng.seed = ROLL_SEED[roll];
+    stepMatch(this.match, [pi, partnerIntent]);
+    if (roll) {
+      rng.seed = saved;
+      random(rng);
+    }
     this.update(pi, prev, this.match.events);
     this.keepSafe();
     if (this.trainerLine !== null && this.tick >= this.lineUntil) this.trainerLine = null;
@@ -112,6 +135,14 @@ export abstract class DrillBase implements Drill {
   result(): DrillResult {
     const q = Math.min(1, Math.max(0, this.quality()));
     return { quality: q, stars: stars(q), hits: this.hits, misses: this.misses, extras: this.extras };
+  }
+
+  /**
+   * Übungsregel statt Würfelglück: Wird in diesem Schritt ein Takedown oder eine Bodenaktion
+   * entschieden, legt die Übung den Wurf fest ('low' gelingt, 'high' misslingt).
+   */
+  protected rollFor(_pi: Intent): Roll | null {
+    return null;
   }
 
   protected abstract partnerIntent(): Intent;
@@ -179,7 +210,7 @@ export abstract class DrillBase implements Drill {
     }
     this.me.stamina = Math.max(this.me.stamina, 40);
     this.partner.stamina = 100;
-    if (m.phase !== 'distance') this.resetToDistance();
+    if (!this.managesPhase && m.phase !== 'distance') this.resetToDistance();
   }
 
   protected resetToDistance(): void {
@@ -191,5 +222,28 @@ export abstract class DrillBase implements Drill {
     m.knockdown = null;
     m.result = null;
     for (const f of m.fighters) setAction(f, { kind: 'idle' });
+  }
+
+  /** Neuer Start im Stand: Spieler links, Partner rechts, Abstand gap, mittig. */
+  protected setupStance(gap: number): void {
+    this.resetToDistance();
+    const mid = (ARENA_LEFT + ARENA_RIGHT) / 2;
+    this.me.x = Math.round(mid - gap / 2);
+    this.partner.x = Math.round(mid + gap / 2);
+    this.me.facing = 1;
+    this.partner.facing = -1;
+  }
+
+  /** Neuer Start im Clinch, mittig. */
+  protected setupClinch(): void {
+    this.setupStance(CLINCH_DISTANCE);
+    enterClinch(this.match);
+  }
+
+  /** Neuer Start am Boden in der Position; top liegt oben. */
+  protected setupGround(top: Side, position: GroundPosition): void {
+    this.setupStance(CLINCH_DISTANCE);
+    const dir: Dir = top === 0 ? 1 : -1;
+    enterGround(this.match, top, position, dir);
   }
 }

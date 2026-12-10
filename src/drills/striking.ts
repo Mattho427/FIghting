@@ -3,7 +3,7 @@ import { ARENA_LEFT, ARENA_RIGHT } from '../sim/constants';
 import { frames } from '../sim/fighter';
 import { isActionable } from '../sim/standup';
 import type { FighterAction, MatchEvent, MoveDef, StyleDef } from '../sim/types';
-import { DrillBase, INTRO_TICKS, distanceMoves, isPlayerHit, keyForMove } from './base';
+import { DrillBase, INTRO_TICKS, distanceMoves, isPlayerHit, keyForMove, type DrillFactory } from './base';
 import type { DrillId, PressKey, TrainerLines } from './types';
 
 // ---------------------------------------------------------------- Pratzen
@@ -385,8 +385,6 @@ class InOutDrill extends DrillBase {
     return this.clean / CLEAN_FOR_FULL;
   }
 }
-
-export type DrillFactory = (player: StyleDef, partner: StyleDef, seed: number, lines: TrainerLines) => DrillBase;
 
 export const STRIKING_DRILLS: Partial<Record<DrillId, DrillFactory>> = {
   pads: (a, b, s, l) => new PadsDrill('pads', a, b, s, l),
