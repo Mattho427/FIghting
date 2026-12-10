@@ -5,15 +5,16 @@ Stand: 2026-12-10
 ## Worum es geht
 
 Ein großes Kampfsport-Spiel, in dem man **selbst kämpft**. Es gibt viele Stile
-(Boxen, Kickboxen, Ringen, BJJ mit und ohne Gi, Karate, …), und **jeder Stil
+(Boxen, Kickboxen, Ringen, BJJ, Karate, …), und **jeder Stil
 kämpft anders**. Der Kampf läuft auf drei Ebenen: Distanz, Clinch und Boden.
-**Am Boden geht der Kampf weiter**, mit Positionen und Submissions. Jeder
-Kämpfer trägt das **Outfit seines Stils**. Ein BJJ-Kämpfer ohne Gi trägt zum
-Beispiel nur Rashguard und Shorts, ohne Handschuhe.
+**Am Boden geht der Kampf weiter**, mit Positionen und Submissions. **Es gibt keinen Gi.** Alle tragen eng anliegende Kleidung, also Rashguard
+oder Kompressionsshirt und enge Shorts oder Spats. Die Stile unterscheiden sich
+über Farben, Details und Ausrüstung: Ein BJJ-Kämpfer trägt zum Beispiel keine
+Handschuhe, ein Boxer schon.
 
 Das Spiel ist ein Langzeitprojekt und wird in Etappen gebaut:
 
-1. **Kampf-Kern** (dieses Dokument): acht Stile, alle drei Ebenen, gegen den Computer.
+1. **Kampf-Kern** (dieses Dokument): sieben Stile, alle drei Ebenen, gegen den Computer.
 2. Training und Fortschritt: Gym, Techniken freischalten, eigener Stil-Mix.
 3. Drumherum: Karriere, mehr Gegner, weitere Stile, Mehrspieler.
 
@@ -23,20 +24,22 @@ wirklich unterscheiden. Alles Spätere baut darauf auf.
 ## Ziele (Etappe 1)
 
 - Im Browser spielbar: 1 Spieler gegen einen Computergegner.
-- **Acht Stile**, alle auswählbar für Spieler und Gegner (Nutzerwunsch: viele Stile, nicht nur zwei):
+- **Sieben Stile**, alle auswählbar für Spieler und Gegner (Nutzerwunsch: viele Stile, nicht nur zwei).
+- **Kein Gi, alle in enger Kleidung** (Nutzerwunsch). Es gibt also keine Gi-Griffe und keine Kragenwürger, und Judo kämpft mit No-Gi-Griffen und Würfen.
 
-| Stil | Outfit | Stark | Schwach |
+| Stil | Outfit (immer eng anliegend) | Stark | Schwach |
 |---|---|---|---|
-| **Boxen** | Boxhandschuhe, Boxshorts, Boxschuhe | Schläge, Tempo, Kopfbewegung (Slip) | Keine Kicks, Clinch, Boden |
-| **Kickboxen** | Boxhandschuhe, lange Kickboxhose, barfuß | Schlag-Kick-Kombos, Low Kicks | Clinch, Boden |
-| **Muay Thai** | Kleine Handschuhe, Thaishorts, Armbänder | Clinch mit Knien und Ellbogen, harte Kicks | Boden |
+| **Boxen** | Kompressionsshirt, enge Shorts, Boxhandschuhe, Boxschuhe | Schläge, Tempo, Kopfbewegung (Slip) | Keine Kicks, Clinch, Boden |
+| **Kickboxen** | Rashguard, lange enge Hose, Boxhandschuhe, barfuß | Schlag-Kick-Kombos, Low Kicks | Clinch, Boden |
+| **Muay Thai** | Enges Shirt, enge Shorts, kleine Handschuhe, Armbänder, barfuß | Clinch mit Knien und Ellbogen, harte Kicks | Boden |
 | **Ringen** | Ringertrikot, Ringerschuhe | Takedowns, Takedown-Abwehr, Kontrolle oben | Schläge, Submissions |
-| **Judo** | Judogi mit Gürtel, barfuß | Würfe aus dem Clinch, Griffkampf | Schläge, Kicks |
-| **BJJ No-Gi** | Rashguard, Shorts, barfuß, ohne Handschuhe | Bodenspiel, Submissions, Guard ziehen | Schläge, Kicks |
-| **BJJ Gi** | BJJ-Gi mit Gürtel, barfuß | Wie No-Gi, dazu Kragen- und Ärmelgriffe, Kragenwürger | Schläge, Kicks, Tempo |
-| **Karate** | Weißer Karate-Gi mit Gürtel, barfuß | Distanz, schnelle Ein- und Ausstiege, Konter-Kicks | Clinch, Boden |
+| **Judo** | Rashguard, Spats, barfuß, ohne Handschuhe | Würfe aus dem Clinch (Hüftwurf, Körperwurf, Fußfeger) | Schläge, Kicks |
+| **BJJ** | Rashguard, enge Shorts, barfuß, ohne Handschuhe | Bodenspiel, Submissions, Guard ziehen | Schläge, Kicks |
+| **Karate** | Kompressionsshirt, enge Hose, Gürtel in der Stilfarbe, barfuß | Distanz, schnelle Ein- und Ausstiege, Konter-Kicks | Clinch, Boden |
 
-- **Gi-Griffe hängen davon ab, was der Gegner trägt**: Gi-Griffe und Kragenwürger gehen nur, wenn der *Gegner* einen Gi oder Judogi anhat (BJJ Gi, Judo, Karate). Gegen Rashguard oder nackten Oberkörper fallen sie weg. Gegen Gi-Träger sind Judo- und BJJ-Gi-Kämpfer also stärker.
+*Meine Entscheidung:* Handschuhe und Schuhe gehören zur Ausrüstung, nicht zur
+Kleidung. Schlagstile tragen deshalb weiter Handschuhe, Grappler nicht. Jeder
+Stil hat eigene Farben, damit man die Kämpfer auseinanderhält.
 - Drei Ebenen mit fließenden Übergängen: Distanz → Clinch → Boden und zurück, zum Beispiel durch Aufstehen oder Lösen.
 - Bodenkampf mit echten Positionen, Positionswechseln, Schlägen am Boden und Submissions.
 - Siegarten: KO, Aufgabe (Submission) oder Punktentscheidung nach den Runden.
@@ -44,6 +47,7 @@ wirklich unterscheiden. Alles Spätere baut darauf auf.
 
 ## Nicht in Etappe 1
 
+- Gi und Gi-Griffe (vom Nutzer ausgeschlossen)
 - Weitere Stile (Taekwondo, Sambo, Kung Fu und andere). Sie lassen sich später als neue Datendateien ergänzen.
 - Training, Fortschritt, Karriere
 - Mehrspieler (die Architektur hält ihn aber offen, siehe unten)
@@ -130,7 +134,7 @@ Geschlossene Guard, Half Guard, Side Control, Mount, Back Control.
 - Oben kann man passen, also die Position verbessern, am Boden schlagen oder eine Submission ansetzen.
 - Unten kann man sweepen (umdrehen), entkommen, aufstehen oder eine Submission aus der Guard ansetzen.
 - **Wie eine Bodenaktion ausgeht:** Der Angreifer wählt eine Aktion über Richtung plus Taste. Der Verteidiger hat ein kurzes Reaktionsfenster und muss die *passende* Abwehr treffen. Es ist ein Lese- und Timing-Duell, kein festes Knopf-Drücken. Die Stilwerte verschieben die Chancen deutlich.
-- **Submissions** in Etappe 1: Armbar (aus Mount oder Guard), Triangle (aus Guard), Kimura (aus Side Control oder Guard), Rear Naked Choke (vom Rücken). Nur gegen Gi-Träger: Kragenwürger (Cross Collar Choke aus Mount oder Guard) und Bow-and-Arrow-Choke (vom Rücken). Bei einer Submission startet ein **Kraftduell**: Beide drücken im Rhythmus, Ausdauer und Bodenwerte zählen. Gewinnt der Angreifer, klopft der Gegner ab. Sonst kommt der Verteidiger raus, und der Angreifer verliert meist seine Position.
+- **Submissions** in Etappe 1: Armbar (aus Mount oder Guard), Triangle (aus Guard), Kimura (aus Side Control oder Guard), Rear Naked Choke (vom Rücken). Bei einer Submission startet ein **Kraftduell**: Beide drücken im Rhythmus, Ausdauer und Bodenwerte zählen. Gewinnt der Angreifer, klopft der Gegner ab. Sonst kommt der Verteidiger raus, und der Angreifer verliert meist seine Position.
 - Ein Positionsschild in der Anzeige sagt immer, wer wo ist, zum Beispiel „Mount – du oben“.
 
 ### Computergegner
@@ -141,16 +145,16 @@ BJJ-Kämpfer sucht den Boden und Submissions. Er reagiert mit einer kleinen, ein
 damit er schlagbar bleibt. Etappe 1 hat eine Schwierigkeitsstufe.
 
 ### Reihenfolge beim Bauen (innerhalb von Etappe 1)
-Zuerst entsteht der Kern mit zwei gegensätzlichen Stilen, Boxen und BJJ No-Gi,
+Zuerst entsteht der Kern mit zwei gegensätzlichen Stilen, Boxen und BJJ,
 bis Distanz, Clinch und Boden gut funktionieren. Danach kommen die übrigen
-sechs Stile als Daten, Outfits und eigene Techniken dazu. So wird nicht für
-acht Stile gleichzeitig an einer Logik gebaut, die noch nicht stimmt.
+fünf Stile als Daten, Outfits und eigene Techniken dazu. So wird nicht für
+sieben Stile gleichzeitig an einer Logik gebaut, die noch nicht stimmt.
 
 ### Technik
 - **TypeScript + Vite**, Zeichnen mit dem Canvas 2D des Browsers.
 - **Feste Spiellogik mit 60 Schritten pro Sekunde**, getrennt vom Zeichnen. So ist die Logik vorhersehbar und testbar, und späterer Online-Mehrspieler bleibt möglich.
 - **Figuren aus Knochen**: ein Skelett mit etwa 15 Teilen. Bewegungen sind Schlüsselposen, zwischen denen weich übergeblendet wird. Bodenpositionen werden als **Posen für beide Körper zusammen** angelegt.
-- **Outfits in Schichten** über dem Körper: Rashguard (Oberkörper und Arme), Shorts, Boxhandschuhe, Bandagen und so weiter. Farben sind wählbar.
+- **Outfits in Schichten** über dem Körper, immer eng anliegend: Rashguard oder Kompressionsshirt (Oberkörper und Arme), enge Shorts, Spats oder Trikot, dazu Handschuhe, Schuhe oder Armbänder je nach Stil. Farben sind wählbar.
 - **Stile als Daten**: Werte, Techniken, Outfit und Verhalten des Computergegners. Ein neuer Stil soll eine neue Datendatei sein, kein neuer Code.
 - **Tests**: Vitest für die Kampflogik, also Positionswechsel, Schaden, Rundenende und Siegbedingungen. Dazu ein Browser-Test mit Playwright: Spiel startet, Kampf läuft, Screenshot.
 - **Bildschirme**: Stilauswahl für dich und den Gegner → Kampf → Ergebnis.
@@ -165,6 +169,6 @@ acht Stile gleichzeitig an einer Logik gebaut, die noch nicht stimmt.
 ## Erfolg für Etappe 1
 
 - Ein ganzer Kampf lässt sich im Browser spielen, mit allen drei Ebenen.
-- Alle acht Stile fühlen sich klar unterschiedlich an. Wer einen Stil spielt, merkt, auf welcher Ebene er hin will und wo er wegbleiben muss.
+- Alle sieben Stile fühlen sich klar unterschiedlich an. Wer einen Stil spielt, merkt, auf welcher Ebene er hin will und wo er wegbleiben muss.
 - Am Boden erkennt man immer, wer wo ist und was man tun kann.
 - Alle drei Siegarten kommen tatsächlich vor.
