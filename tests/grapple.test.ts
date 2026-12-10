@@ -20,6 +20,23 @@ describe('takedown und clinch', () => {
     expect(m.ground?.top).toBe(0);
   });
 
+  test('shoot taucht unter einem hohen schlag durch', () => {
+    const m = createMatch('wrestling', 'boxing', 1);
+    place(m, 500, 590);
+    m.rng.seed = seedWhere(true);
+    const ev = run(m, 40, tap({ grab: true }, { down: true }), tap({ heavy: true }));
+    expect(ev.some((e) => e.type === 'whiff' && e.side === 1)).toBe(true);
+    expect(m.fighters[0].health).toBe(100);
+    expect(m.phase).toBe('ground');
+  });
+
+  test('ein körperhaken trifft den shoot trotzdem', () => {
+    const m = createMatch('wrestling', 'boxing', 1);
+    place(m, 500, 590);
+    run(m, 40, tap({ grab: true }, { down: true }), tap({ heavy: true }, { down: true }));
+    expect(m.fighters[0].health).toBeLessThan(100);
+  });
+
   test('rechtzeitiger sprawl stoppt shoot', () => {
     const m = createMatch('bjj', 'boxing', 1);
     place(m, 500, 590);
@@ -62,6 +79,18 @@ describe('takedown und clinch', () => {
     expect(m.ground?.top).toBe(0);
   });
 
+  test('judo-hüftwurf aus dem clinch landet in side control und macht schaden', () => {
+    const m = createMatch('judo', 'boxing', 1);
+    intoClinch(m);
+    m.rng.seed = seedWhere(true);
+    const ev = run(m, 30, tap({ grab: true }));
+    expect(ev.some((e) => e.type === 'throw')).toBe(true);
+    expect(m.phase).toBe('ground');
+    expect(m.ground?.position).toBe('sideControl');
+    expect(m.ground?.top).toBe(0);
+    expect(m.fighters[1].health).toBeLessThan(100);
+  });
+
   test('bjj zieht guard und liegt unten', () => {
     const m = createMatch('bjj', 'boxing', 1);
     intoClinch(m);
@@ -93,6 +122,16 @@ describe('takedown und clinch', () => {
     expect(ev.some((e) => e.type === 'breakClinch')).toBe(true);
     expect(m.phase).toBe('distance');
     expect(m.fighters[1].x - m.fighters[0].x).toBeGreaterThanOrEqual(100);
+  });
+
+  test('clinch-spezialist ist schwerer zu lösen', () => {
+    const m = createMatch('kickboxing', 'muaythai', 1);
+    intoClinch(m);
+    run(m, 35, intent({ left: true }));
+    expect(m.phase).toBe('clinch');
+    const ev = run(m, 20, intent({ left: true }));
+    expect(ev.some((e) => e.type === 'breakClinch')).toBe(true);
+    expect(m.phase).toBe('distance');
   });
 
   test('ringrichter trennt untätigen clinch nach 360 ticks', () => {

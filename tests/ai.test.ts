@@ -47,6 +47,50 @@ describe('computergegner', () => {
     expect(bjj).toBeGreaterThan(box * 2);
   });
 
+  test('ringer-ki kontert ankommende kicks mit shoot, boxer-ki kaum', () => {
+    const counterShoots = (me: StyleId) => {
+      let n = 0;
+      for (let s = 1; s <= 40; s++) {
+        const m = createMatch(me, 'kickboxing', s);
+        m.fighters[0].x = 500;
+        m.fighters[1].x = 590;
+        const ai = new AiController(s * 3 + 1);
+        for (let t = 0; t < 16; t++) {
+          const kick = { left: false, right: false, up: false, down: false, light: false, heavy: false, kick: t === 0, block: false, grab: false };
+          stepMatch(m, [ai.decide(m, 0), { held: kick, pressed: kick }]);
+          const a = m.fighters[0].action;
+          if (a.kind === 'grapple' && a.grapple === 'shoot') { n++; break; }
+        }
+      }
+      return n;
+    };
+    const wrestler = counterShoots('wrestling');
+    expect(wrestler).toBeGreaterThanOrEqual(8);
+    expect(wrestler).toBeGreaterThan(counterShoots('boxing') * 3);
+  });
+
+  test('balance: kein stil gewinnt mehr als 85 % seiner kämpfe (10 kämpfe je paarung)', () => {
+    const won: Record<string, number> = {};
+    const played: Record<string, number> = {};
+    for (const a of STYLE_ORDER) for (const b of STYLE_ORDER) {
+      if (a === b) continue;
+      for (let s = 1; s <= 10; s++) {
+        const { m } = aiFight(a, b, s * 37 + 11);
+        played[a] = (played[a] ?? 0) + 1;
+        played[b] = (played[b] ?? 0) + 1;
+        if (m.result!.winner !== null) {
+          const w = m.fighters[m.result!.winner].style.id;
+          won[w] = (won[w] ?? 0) + 1;
+        }
+      }
+    }
+    for (const id of STYLE_ORDER) {
+      const rate = (won[id] ?? 0) / played[id];
+      expect(rate, id).toBeLessThanOrEqual(0.85);
+      expect(rate, id).toBeGreaterThanOrEqual(0.15);
+    }
+  }, 60000);
+
   test('ki liefert nur gültige eingaben (keine gehaltene taste mit flanke ohne halten)', () => {
     const m = createMatch('bjj', 'boxing', 3);
     const ai = new AiController(9);

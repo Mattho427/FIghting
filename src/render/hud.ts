@@ -1,3 +1,4 @@
+import { labelColor } from './color';
 import { POSITIONS } from '../sim/ground';
 import { SUBMISSIONS } from '../sim/submission';
 import type { Fighter, Match, Side } from '../sim/types';
@@ -53,7 +54,7 @@ function fighterPanel(ctx: CanvasRenderingContext2D, f: Fighter, name: string, g
   const ax = left ? 40 : VIEW_W - 40;
   const align: CanvasTextAlign = left ? 'left' : 'right';
   text(ctx, `${name}`, ax, 26, 26, '#ffffff', align);
-  text(ctx, f.style.name.toUpperCase(), left ? ax + ctx.measureText(name).width + 14 : ax - ctx.measureText(name).width - 14, 28, 18, f.colors.accent === '#ffffff' ? '#f5d142' : f.colors.accent, align);
+  text(ctx, f.style.name.toUpperCase(), left ? ax + ctx.measureText(name).width + 14 : ax - ctx.measureText(name).width - 14, 28, 18, labelColor(f.colors), align);
   bar(ctx, x, 46, 470, 22, f.health, f.health > 30 ? '#e53935' : '#ff7043', !left, ghost);
   bar(ctx, left ? x : x + 470 - 300, 74, 300, 9, f.stamina, f.stamina > 25 ? '#fdd835' : '#8d6e63', !left);
   // Benommenheit

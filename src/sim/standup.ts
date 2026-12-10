@@ -22,6 +22,11 @@ export function isDucking(f: Fighter): boolean {
   return f.action.kind === 'duck' && f.duckTicks >= duckFrames(f);
 }
 
+/** Wer zum Shoot abtaucht, ist tief: hohe Schläge gehen über ihn hinweg (Level Change). */
+export function isLevelChanging(f: Fighter): boolean {
+  return f.action.kind === 'grapple' && f.action.grapple === 'shoot' && f.action.frame >= 3;
+}
+
 /** Wählt den Schlag für die gedrückte Taste (mit ↓-Varianten). */
 export function chooseStrike(f: Fighter, i: Intent): MoveDef | null {
   const mv = f.style.moves;
@@ -106,7 +111,7 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   if (dist > a.move.reach) return false;
   a.connected = true;
   const ducking = isDucking(defender);
-  if (ducking && a.move.height === 'high' && !inClinch) {
+  if ((ducking || isLevelChanging(defender)) && a.move.height === 'high' && !inClinch) {
     m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: 'AUSGEWICHEN' });
     return false;
   }

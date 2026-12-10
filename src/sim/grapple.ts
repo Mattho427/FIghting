@@ -153,6 +153,11 @@ function resolveTakedown(m: Match, att: Fighter, def: Fighter, td: TakedownDef):
   }
 }
 
+/** Ticks, die man vom Gegner weg drücken muss; ein besserer Clinch-Kämpfer hält länger fest. */
+export function clinchBreakHold(f: Fighter, opp: Fighter): number {
+  return CLINCH_BREAK_HOLD + Math.max(0, opp.style.stats.clinch - f.style.stats.clinch) * 0.5;
+}
+
 function clinchMult(f: Fighter): number {
   return 0.6 + (f.style.stats.clinch / 100) * 0.8;
 }
@@ -190,7 +195,7 @@ export function stepClinch(m: Match, intents: [Intent, Intent]): void {
     } else if (f.action.kind !== 'idle') setAction(f, { kind: 'idle' });
     const away = f.facing === 1 ? i.held.left && !i.held.right : i.held.right && !i.held.left;
     f.awayTicks = away ? f.awayTicks + 1 : 0;
-    if (f.awayTicks >= CLINCH_BREAK_HOLD) {
+    if (f.awayTicks >= clinchBreakHold(f, m.fighters[1 - f.side])) {
       spendStamina(f, 6);
       exitToDistance(m, SEPARATE_AFTER_BREAK);
       m.events.push({ type: 'breakClinch', side: f.side, text: 'GELÖST' });

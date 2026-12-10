@@ -1,6 +1,7 @@
 import { STYLES, STYLE_ORDER, getStyle } from '../src/sim/styles';
 import { createFighter } from '../src/sim/fighter';
 import type { MoveDef } from '../src/sim/types';
+import { POSES, STANCES, STRIKES } from '../src/render/poses';
 
 const STAT_KEYS = ['power', 'speed', 'footwork', 'headMovement', 'clinch', 'takedown', 'tdDefense', 'throws',
   'groundOffense', 'groundDefense', 'submissions', 'cardio'] as const;
@@ -15,9 +16,33 @@ function checkMove(m: MoveDef) {
 }
 
 describe('stil-daten', () => {
-  test('mindestens boxen und bjj sind vorhanden', () => {
-    expect(STYLE_ORDER).toContain('boxing');
-    expect(STYLE_ORDER).toContain('bjj');
+  test('alle sieben stile sind vorhanden, in fester reihenfolge', () => {
+    expect(STYLE_ORDER).toEqual(['boxing', 'kickboxing', 'muaythai', 'wrestling', 'judo', 'bjj', 'karate']);
+  });
+
+  test('jeder stil hat eine stance, die der renderer kennt, und move-animationen, die es gibt', () => {
+    for (const id of STYLE_ORDER) {
+      const s = getStyle(id);
+      expect(Object.keys(STANCES)).toContain(s.stance);
+      for (const m of Object.values(s.moves)) if (m) expect(Object.keys(STRIKES)).toContain(m.anim);
+      for (const t of [s.grappling.shoot, s.grappling.clinchTakedown]) expect(Object.keys(POSES)).toContain(t.anim);
+    }
+  });
+
+  test('stile haben ihre stärken: ringen takedown, judo würfe, muay thai knie, bjj submissions', () => {
+    const all = STYLE_ORDER.map(getStyle);
+    const best = (f: (s: (typeof all)[number]) => number) => all.reduce((a, b) => (f(b) > f(a) ? b : a)).id;
+    expect(best((s) => s.stats.takedown)).toBe('wrestling');
+    expect(best((s) => s.stats.throws)).toBe('judo');
+    expect(best((s) => s.moves.clinchL.damage)).toBe('muaythai');
+    expect(best((s) => s.stats.submissions)).toBe('bjj');
+    expect(getStyle('judo').grappling.clinchTakedown.kind).toBe('throw');
+  });
+
+  test('kickboxen, muay thai und karate treten', () => {
+    for (const id of ['kickboxing', 'muaythai', 'karate'] as const) {
+      expect(Object.values(getStyle(id).moves).some((m) => m?.kind === 'kick')).toBe(true);
+    }
   });
 
   for (const id of STYLE_ORDER) {

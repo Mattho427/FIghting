@@ -95,8 +95,18 @@ export class AiController {
     // Verteidigung gegen Schläge
     if (oa.kind === 'strike' && oa.frame < oa.startup) {
       const start = m.tick - opp.actionTicks;
-      if (opp.actionTicks >= this.reaction && this.handledThreat !== start) {
+      // Die KI liest die Ausholbewegung: sie erkennt einen Schlag nach 60 % seines Startups
+      const seeAt = Math.min(this.reaction, Math.max(2, Math.floor(oa.startup * 0.6)));
+      if (opp.actionTicks >= seeAt && this.handledThreat !== start) {
         this.handledThreat = start;
+        // Grappler tauchen unter hohen Schlägen zum Shoot ab
+        const canAct = me.action.kind === 'idle' || me.action.kind === 'walk' || me.action.kind === 'block';
+        if (canAct && oa.move.height === 'high' && dist <= me.style.grappling.shoot.range && me.stamina >= 30
+          && this.r() < p.grappleBias * 0.5) {
+          hold.down = true;
+          press.push('grab');
+          return;
+        }
         if (dist <= oa.move.reach + 20 && this.r() < 0.35 + st.headMovement / 300) {
           if (oa.move.height === 'high' && st.headMovement > 60 && this.r() < 0.6) this.duckUntil = m.tick + 20;
           else this.guardUntil = m.tick + oa.startup + oa.move.active + 4;
@@ -134,7 +144,8 @@ export class AiController {
     }
     // Grappler: Clinch oder Shoot
     if (dist < 130 && this.r() < p.grappleBias * 0.02 && !tired) {
-      if (dist <= me.style.grappling.shoot.range + 10 && this.r() < 0.5) {
+      const shootShare = st.takedown / Math.max(1, st.takedown + st.throws);
+      if (dist <= me.style.grappling.shoot.range + 10 && this.r() < shootShare) {
         hold.down = true;
         press.push('grab');
         return;
@@ -206,10 +217,10 @@ export class AiController {
       return;
     }
     const roll = this.r();
-    if (roll < p.grappleBias * 0.04) {
+    if (roll < p.grappleBias * 0.08) {
       if (me.style.grappling.canPullGuard && this.r() < 0.35) hold.down = true;
       press.push('grab');
-    } else if (roll < p.grappleBias * 0.04 + 0.05 * (0.4 + st.clinch / 100)) {
+    } else if (roll < p.grappleBias * 0.08 + 0.05 * (0.4 + st.clinch / 100)) {
       const r2 = this.r();
       press.push(st.clinch > 70 && r2 < 0.6 ? 'kick' : r2 < 0.5 ? 'light' : 'heavy');
     }

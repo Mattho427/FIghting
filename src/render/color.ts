@@ -13,3 +13,18 @@ export function mix(a: string, b: string, t: number): string {
   const ch = (s: number) => Math.round(((na >> s) & 255) * (1 - t) + ((nb >> s) & 255) * t);
   return `#${((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1)}`;
 }
+
+/** Wahrgenommene Helligkeit 0..1. */
+export function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+}
+
+/** Kennfarbe eines Kämpfers, die auf dunklem Grund lesbar ist (Akzent, sonst Oberteil, sonst aufgehellt). */
+export function labelColor(c: { topColor: string; accent: string }): string {
+  for (const x of [c.accent, c.topColor]) {
+    const l = luminance(x);
+    if (l > 0.3 && l < 0.97) return x;
+  }
+  return luminance(c.topColor) >= 0.97 ? '#f5d142' : mix(c.topColor, '#ffffff', 0.55);
+}

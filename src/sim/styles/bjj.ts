@@ -6,8 +6,8 @@ export const bjj: StyleDef = {
   name: 'BJJ',
   description: 'Will auf den Boden. Guard ziehen, Positionen und Submissions. Im Stand schwach.',
   stats: {
-    power: 35, speed: 50, footwork: 50, headMovement: 30, clinch: 60, takedown: 45, tdDefense: 50,
-    throws: 40, groundOffense: 90, groundDefense: 92, submissions: 95, cardio: 78,
+    power: 35, speed: 50, footwork: 50, headMovement: 30, clinch: 60, takedown: 40, tdDefense: 50,
+    throws: 40, groundOffense: 88, groundDefense: 90, submissions: 90, cardio: 78,
   },
   moves: {
     j: mv(JAB, { damage: 3, daze: 3 }),
@@ -32,5 +32,5 @@ export const bjj: StyleDef = {
     skin: '#e2b28c', hair: '#5a3a1e',
   },
   altColors: { topColor: '#6a1b9a', bottomColor: '#121212', accent: '#e1bee7' },
-  ai: { preferredRange: 72, aggression: 0.3, grappleBias: 0.55, groundStrikeBias: 0.25, subBias: 0.6, standUpBias: 0.05 },
+  ai: { preferredRange: 72, aggression: 0.3, grappleBias: 0.55, groundStrikeBias: 0.25, subBias: 0.5, standUpBias: 0.05 },
 };
