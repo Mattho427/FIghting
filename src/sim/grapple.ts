@@ -1,0 +1,236 @@
+import type { Intent } from '../core/input';
+import { random } from '../core/rng';
+import {
+  ARENA_LEFT, ARENA_RIGHT, CLINCH_BREAK_HOLD, CLINCH_DISTANCE, CLINCH_IDLE_BREAK, GRAB_RANGE,
+} from './constants';
+import { frames, regenStamina, setAction, spendStamina, staminaFactor } from './fighter';
+import { enterGround } from './ground';
+import { addPoints } from './scoring';
+import { isActionable, resolveStrike, startStrike, tickAction } from './standup';
+import type { Dir, Fighter, GrappleKind, Match, MoveDef, Side, TakedownDef } from './types';
+
+const CLINCH_ENTRY_STARTUP = 10;
+const CLINCH_ENTRY_LUNGE = 22;
+const PULL_GUARD_STARTUP = 12;
+const SEPARATE_AFTER_BREAK = 112;
+
+export function sprawlWindow(def: Fighter): number {
+  return 14 + (def.style.stats.tdDefense / 100) * 8;
+}
+
+/** Erfolgschance eines Takedowns. */
+export function takedownChance(att: Fighter, def: Fighter, tdef: TakedownDef, defended: boolean): number {
+  const skill = tdef.kind === 'throw' ? att.style.stats.throws : att.style.stats.takedown;
+  const diff = skill - def.style.stats.tdDefense;
+  const tired = staminaFactor(att) < 1 ? 0.15 : 0;
+  if (defended) return clamp(0.1 + diff / 200 - tired, 0.03, 0.35);
+  return clamp(0.85 + diff / 250 - tired, 0.45, 0.97);
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+export function startGrapple(f: Fighter, grapple: GrappleKind): void {
+  let td: TakedownDef | null = null;
+  let startup: number;
+  if (grapple === 'shoot') {
+    td = f.style.grappling.shoot;
+    startup = frames(f, td.startup);
+    spendStamina(f, td.stamina);
+  } else if (grapple === 'clinchTakedown') {
+    td = f.style.grappling.clinchTakedown;
+    startup = frames(f, td.startup);
+    spendStamina(f, td.stamina);
+  } else if (grapple === 'pullGuard') {
+    startup = PULL_GUARD_STARTUP;
+    spendStamina(f, 3);
+  } else {
+    startup = frames(f, CLINCH_ENTRY_STARTUP);
+    spendStamina(f, 4);
+  }
+  setAction(f, { kind: 'grapple', grapple, td, frame: 0, startup });
+}
+
+export function enterClinch(m: Match): void {
+  const [a, b] = m.fighters;
+  const anchorX = clamp((a.x + b.x) / 2, ARENA_LEFT + CLINCH_DISTANCE, ARENA_RIGHT - CLINCH_DISTANCE);
+  m.phase = 'clinch';
+  m.clinch = { ticks: 0, idleTicks: 0, anchorX };
+  placeInClinch(m);
+  for (const f of m.fighters) {
+    setAction(f, { kind: 'idle' });
+    f.awayTicks = 0;
+    f.duckTicks = 0;
+  }
+  m.events.push({ type: 'clinch', x: anchorX, text: 'CLINCH' });
+}
+
+function placeInClinch(m: Match): void {
+  const [a, b] = m.fighters;
+  const left = a.x <= b.x ? a : b;
+  const right = left === a ? b : a;
+  const ax = m.clinch!.anchorX;
+  left.x = ax - CLINCH_DISTANCE / 2;
+  right.x = ax + CLINCH_DISTANCE / 2;
+  left.facing = 1;
+  right.facing = -1;
+}
+
+function exitToDistance(m: Match, spread: number): void {
+  const ax = m.clinch?.anchorX ?? (m.fighters[0].x + m.fighters[1].x) / 2;
+  const [a, b] = m.fighters;
+  const left = a.facing === 1 ? a : b;
+  const right = left === a ? b : a;
+  let lx = ax - spread / 2;
+  let rx = ax + spread / 2;
+  if (lx < ARENA_LEFT) { rx += ARENA_LEFT - lx; lx = ARENA_LEFT; }
+  if (rx > ARENA_RIGHT) { lx -= rx - ARENA_RIGHT; rx = ARENA_RIGHT; }
+  left.x = lx;
+  right.x = rx;
+  m.phase = 'distance';
+  m.clinch = null;
+  for (const f of m.fighters) {
+    if (f.action.kind !== 'stumble' && f.action.kind !== 'hitstun') setAction(f, { kind: 'idle' });
+    f.awayTicks = 0;
+  }
+}
+
+/** Verarbeitet ↓+I / I im Stand. Gibt true zurück, wenn ein Griff gestartet wurde. */
+export function tryStartGrappleFromDistance(f: Fighter, i: Intent): boolean {
+  if (!i.pressed.grab) return false;
+  startGrapple(f, i.held.down ? 'shoot' : 'clinchEntry');
+  return true;
+}
+
+/** Bewegt laufende Griffe im Stand weiter und löst sie beim Kontakt auf. */
+export function tickGrappleDistance(m: Match, f: Fighter): void {
+  const a = f.action;
+  if (a.kind !== 'grapple') return;
+  f.actionTicks++;
+  a.frame++;
+  const lunge = a.grapple === 'shoot' ? a.td!.lunge : CLINCH_ENTRY_LUNGE;
+  f.x += f.facing * (lunge / a.startup);
+  if (a.frame < a.startup) return;
+  if (m.phase !== 'distance') return;
+  const def = m.fighters[1 - f.side];
+  const dist = Math.abs(def.x - f.x);
+  if (a.grapple === 'clinchEntry') {
+    if (dist <= GRAB_RANGE) enterClinch(m);
+    else {
+      setAction(f, { kind: 'stumble', frames: 12 });
+      m.events.push({ type: 'whiff', side: f.side, x: f.x });
+    }
+    return;
+  }
+  // Shoot
+  const td = a.td!;
+  if (dist > td.range || def.action.kind === 'down') {
+    setAction(f, { kind: 'stumble', frames: 24 });
+    m.events.push({ type: 'whiff', side: f.side, x: f.x });
+    return;
+  }
+  resolveTakedown(m, f, def, td);
+}
+
+function resolveTakedown(m: Match, att: Fighter, def: Fighter, td: TakedownDef): void {
+  const defended = m.tick - def.blockPressedAt <= sprawlWindow(def);
+  const p = takedownChance(att, def, td, defended);
+  if (random(m.rng) < p) {
+    const top: Side = td.result.attackerTop ? att.side : def.side;
+    const topFighter = m.fighters[top];
+    const dir: Dir = (m.fighters[1 - top].x >= topFighter.x ? 1 : -1) as Dir;
+    def.health = Math.max(0, def.health - td.damage);
+    addPoints(m, att.side, 4);
+    enterGround(m, top, td.result.position, top === att.side ? att.facing : dir);
+    m.events.push({ type: td.kind === 'throw' ? 'throw' : 'takedown', side: att.side, x: m.ground!.anchorX, text: td.name.toUpperCase() + '!' });
+  } else {
+    addPoints(m, def.side, 1);
+    m.events.push({ type: 'sprawl', side: def.side, x: def.x, text: defended ? 'SPRAWL!' : 'ABGEWEHRT' });
+    if (m.phase === 'clinch') setAction(att, { kind: 'stumble', frames: 20 });
+    else setAction(att, { kind: 'stumble', frames: 36 });
+  }
+}
+
+function clinchMult(f: Fighter): number {
+  return 0.6 + (f.style.stats.clinch / 100) * 0.8;
+}
+
+function clinchStrike(f: Fighter, i: Intent): MoveDef | null {
+  const mv = f.style.moves;
+  if (i.pressed.light) return mv.clinchJ;
+  if (i.pressed.heavy) return mv.clinchK;
+  if (i.pressed.kick) return mv.clinchL;
+  return null;
+}
+
+export function stepClinch(m: Match, intents: [Intent, Intent]): void {
+  const c = m.clinch!;
+  c.ticks++;
+  let busy = false;
+  for (const f of m.fighters) {
+    const i = intents[f.side];
+    if (m.phase !== 'clinch') break;
+    if (!isActionable(f)) continue;
+    const move = clinchStrike(f, i);
+    if (move) {
+      startStrike(f, move);
+      busy = true;
+      continue;
+    }
+    if (i.pressed.grab) {
+      if (i.held.down && f.style.grappling.canPullGuard) startGrapple(f, 'pullGuard');
+      else startGrapple(f, 'clinchTakedown');
+      busy = true;
+      continue;
+    }
+    if (i.held.block) {
+      if (f.action.kind !== 'block') setAction(f, { kind: 'block' });
+    } else if (f.action.kind !== 'idle') setAction(f, { kind: 'idle' });
+    const away = f.facing === 1 ? i.held.left && !i.held.right : i.held.right && !i.held.left;
+    f.awayTicks = away ? f.awayTicks + 1 : 0;
+    if (f.awayTicks >= CLINCH_BREAK_HOLD) {
+      spendStamina(f, 6);
+      exitToDistance(m, SEPARATE_AFTER_BREAK);
+      m.events.push({ type: 'breakClinch', side: f.side, text: 'GELÖST' });
+      return;
+    }
+  }
+  // Aktionen weiterzählen und auflösen
+  for (const f of m.fighters) {
+    if (m.phase !== 'clinch') return;
+    const a = f.action;
+    if (a.kind === 'grapple') {
+      f.actionTicks++;
+      a.frame++;
+      busy = true;
+      if (a.frame >= a.startup) {
+        const def = m.fighters[1 - f.side];
+        if (a.grapple === 'pullGuard') {
+          const top = def.side;
+          enterGround(m, top, 'closedGuard', def.facing);
+          m.events.push({ type: 'pullGuard', side: f.side, x: m.ground!.anchorX, text: 'GUARD GEZOGEN' });
+          return;
+        }
+        resolveTakedown(m, f, def, a.td!);
+      }
+    } else {
+      tickAction(f);
+    }
+  }
+  if (m.phase !== 'clinch') return;
+  const [f0, f1] = m.fighters;
+  if (resolveStrike(m, f0, f1, clinchMult(f0), true)) busy = true;
+  if (resolveStrike(m, f1, f0, clinchMult(f1), true)) busy = true;
+  for (const f of m.fighters) {
+    if (f.action.kind === 'strike') busy = true;
+    if (f.action.kind === 'idle' || f.action.kind === 'block') regenStamina(f, 0.6);
+  }
+  placeInClinch(m);
+  c.idleTicks = busy ? 0 : c.idleTicks + 1;
+  if (c.idleTicks >= CLINCH_IDLE_BREAK) {
+    exitToDistance(m, SEPARATE_AFTER_BREAK);
+    m.events.push({ type: 'refBreak', text: 'RINGRICHTER: TRENNEN!' });
+  }
+}
+

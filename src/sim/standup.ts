@@ -2,6 +2,7 @@ import type { Intent } from '../core/input';
 import { ARENA_LEFT, ARENA_RIGHT, MIN_SEPARATION } from './constants';
 import { applyHit } from './damage';
 import { frames, powerMult, regenStamina, setAction, spendStamina } from './fighter';
+import { tickGrappleDistance, tryStartGrappleFromDistance } from './grapple';
 import type { Dir, Fighter, Match, MoveDef } from './types';
 
 export function walkSpeed(f: Fighter): number {
@@ -151,6 +152,8 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
     const opp = fs[1 - f.side];
     const i = intents[f.side];
     if (isActionable(f)) {
+      f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
+      if (tryStartGrappleFromDistance(f, i)) continue;
       const move = chooseStrike(f, i);
       if (move) {
         f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
@@ -160,8 +163,12 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
       }
     }
   }
-  // Aktionen weiterzählen
-  for (const f of fs) tickAction(f);
+  // Aktionen weiterzählen (Griffe können die Phase wechseln)
+  for (const f of fs) {
+    if (f.action.kind === 'grapple') tickGrappleDistance(m, f);
+    else tickAction(f);
+    if (m.phase !== 'distance') return;
+  }
   // Treffer gleichzeitig auflösen
   resolveStrike(m, f0, f1);
   resolveStrike(m, f1, f0);

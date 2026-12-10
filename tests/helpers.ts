@@ -34,3 +34,14 @@ export function place(m: Match, x0: number, x1: number): void {
   m.fighters[0].x = x0;
   m.fighters[1].x = x1;
 }
+
+import { random } from '../src/core/rng';
+
+/** Seed, dessen erste Zufallszahl unter 0.03 (low) bzw. über 0.97 (high) liegt. */
+export function seedWhere(low: boolean): number {
+  for (let s = 1; s < 100000; s++) {
+    const v = random({ seed: s });
+    if (low ? v < 0.03 : v > 0.97) return s;
+  }
+  throw new Error('kein Seed');
+}
