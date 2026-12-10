@@ -95,8 +95,9 @@ export class AiController {
     // Verteidigung gegen Schläge
     if (oa.kind === 'strike' && oa.frame < oa.startup) {
       const start = m.tick - opp.actionTicks;
-      // Die KI liest die Ausholbewegung: sie erkennt einen Schlag nach 60 % seines Startups
-      const seeAt = Math.min(this.reaction, Math.max(2, Math.floor(oa.startup * 0.6)));
+      // Die KI liest die Ausholbewegung: Bei der Standard-Reaktionszeit (14) erkennt sie einen Schlag nach
+      // gut 60 % seines Startups; ab einer Reaktionszeit von 23 erkennt sie ihn erst, wenn er schon trifft.
+      const seeAt = Math.max(2, Math.floor(oa.startup * Math.min(1, this.reaction / 23)));
       if (opp.actionTicks >= seeAt && this.handledThreat !== start) {
         this.handledThreat = start;
         // Grappler tauchen unter hohen Schlägen zum Shoot ab

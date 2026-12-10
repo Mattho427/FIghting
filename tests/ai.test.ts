@@ -91,6 +91,27 @@ describe('computergegner', () => {
     }
   }, 60000);
 
+  test('reaktionszeit ist einstellbar: eine langsamere ki wehrt seltener ab', () => {
+    const defences = (reaction: number) => {
+      let n = 0;
+      for (let s = 1; s <= 40; s++) {
+        const m = createMatch('boxing', 'kickboxing', s);
+        m.fighters[0].x = 500;
+        m.fighters[1].x = 590;
+        const ai = new AiController(s * 3 + 1, reaction);
+        for (let t = 0; t < 16; t++) {
+          const kick = { left: false, right: false, up: false, down: false, light: false, heavy: false, kick: t === 0, block: false, grab: false };
+          stepMatch(m, [ai.decide(m, 0), { held: kick, pressed: kick }]);
+          const k = m.fighters[0].action.kind;
+          if (k === 'block' || k === 'duck') { n++; break; }
+        }
+      }
+      return n;
+    };
+    expect(defences(14)).toBeGreaterThan(5);
+    expect(defences(40)).toBe(0);
+  });
+
   test('ki liefert nur gültige eingaben (keine gehaltene taste mit flanke ohne halten)', () => {
     const m = createMatch('bjj', 'boxing', 3);
     const ai = new AiController(9);
