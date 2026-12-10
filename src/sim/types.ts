@@ -1,0 +1,261 @@
+import type { Rng } from '../core/rng';
+
+export type Side = 0 | 1;
+export type Dir = 1 | -1;
+
+export type StyleId = 'boxing' | 'kickboxing' | 'muaythai' | 'wrestling' | 'judo' | 'bjj' | 'karate';
+
+export interface StyleStats {
+  power: number;
+  speed: number;
+  footwork: number;
+  headMovement: number;
+  clinch: number;
+  takedown: number;
+  tdDefense: number;
+  throws: number;
+  groundOffense: number;
+  groundDefense: number;
+  submissions: number;
+  cardio: number;
+}
+
+export type StrikeKind = 'punch' | 'kick' | 'knee' | 'elbow';
+export type StrikeHeight = 'high' | 'mid' | 'low';
+
+export interface MoveDef {
+  id: string;
+  name: string;
+  kind: StrikeKind;
+  height: StrikeHeight;
+  startup: number;
+  active: number;
+  recovery: number;
+  /** Abstand Körpermitte zu Körpermitte, bis zu dem der Treffer landet. */
+  reach: number;
+  damage: number;
+  daze: number;
+  stamina: number;
+  hitstun: number;
+  blockstun: number;
+  /** Vorwärtsbewegung während des Startups (px). */
+  lunge: number;
+  /** Wegstoßen des Gegners bei Treffer (px). */
+  push?: number;
+  anim: string;
+}
+
+export type GroundPosition = 'closedGuard' | 'halfGuard' | 'sideControl' | 'mount' | 'backControl';
+export type SubmissionId = 'armbar' | 'armbarGuard' | 'triangle' | 'kimura' | 'kimuraHalf' | 'rnc';
+
+export interface TakedownDef {
+  id: string;
+  name: string;
+  kind: 'shoot' | 'takedown' | 'throw';
+  startup: number;
+  range: number;
+  lunge: number;
+  damage: number;
+  stamina: number;
+  result: { position: GroundPosition; attackerTop: boolean };
+  anim: string;
+}
+
+export type TopGarment = 'rashguard' | 'compression' | 'tee' | 'singlet';
+export type BottomGarment = 'shorts' | 'longPants' | 'spats' | 'singlet';
+
+export interface Outfit {
+  top: TopGarment;
+  topColor: string;
+  accent: string;
+  bottom: BottomGarment;
+  bottomColor: string;
+  armbands?: boolean;
+  belt?: boolean;
+  skin: string;
+  hair: string;
+}
+
+export interface Colors {
+  topColor: string;
+  bottomColor: string;
+  accent: string;
+}
+
+export interface AiProfile {
+  /** Wunschabstand im Stand (px). */
+  preferredRange: number;
+  aggression: number;
+  grappleBias: number;
+  groundStrikeBias: number;
+  subBias: number;
+  standUpBias: number;
+}
+
+/** Moves nach Taste: J, K, L, ↓+K, ↓+L, im Clinch J/K/L. */
+export interface MoveSet {
+  j: MoveDef;
+  k: MoveDef;
+  l: MoveDef | null;
+  downK: MoveDef | null;
+  downL: MoveDef | null;
+  clinchJ: MoveDef;
+  clinchK: MoveDef;
+  clinchL: MoveDef;
+}
+
+export interface StyleDef {
+  id: StyleId;
+  name: string;
+  description: string;
+  stats: StyleStats;
+  moves: MoveSet;
+  grappling: { shoot: TakedownDef; clinchTakedown: TakedownDef; canPullGuard: boolean };
+  stance: string;
+  outfit: Outfit;
+  altColors: Colors;
+  ai: AiProfile;
+}
+
+export type GrappleKind = 'shoot' | 'clinchEntry' | 'clinchTakedown' | 'pullGuard';
+
+export type FighterAction =
+  | { kind: 'idle' }
+  | { kind: 'walk'; dir: Dir }
+  | { kind: 'strike'; move: MoveDef; frame: number; startup: number; total: number; connected: boolean }
+  | { kind: 'block' }
+  | { kind: 'duck' }
+  | { kind: 'hitstun'; frames: number; heavy: boolean }
+  | { kind: 'blockstun'; frames: number }
+  | { kind: 'grapple'; grapple: GrappleKind; td: TakedownDef | null; frame: number; startup: number }
+  | { kind: 'stumble'; frames: number }
+  | { kind: 'down' }
+  | { kind: 'ground' };
+
+export interface Fighter {
+  side: Side;
+  style: StyleDef;
+  colors: Colors;
+  x: number;
+  facing: Dir;
+  health: number;
+  daze: number;
+  stamina: number;
+  knockdowns: number;
+  action: FighterAction;
+  actionTicks: number;
+  /** Tick, an dem zuletzt die Leertaste gedrückt wurde (für Sprawl). */
+  blockPressedAt: number;
+  /** Anti-Mashing-Sperre für Bodenabwehr (Ticks). */
+  defendLockout: number;
+  /** Ticks, die ↓ schon gehalten wird (Ducken braucht Anlaufzeit). */
+  duckTicks: number;
+  /** Ticks, die vom Gegner weg gedrückt wird (Clinch lösen). */
+  awayTicks: number;
+}
+
+export type Phase = 'distance' | 'clinch' | 'ground' | 'submission' | 'knockdown' | 'roundBreak' | 'over';
+
+export interface ClinchState {
+  ticks: number;
+  idleTicks: number;
+  anchorX: number;
+}
+
+export type GroundActionKind = 'advance' | 'sweep' | 'escape' | 'standup' | 'submission';
+export type SideKey = 'left' | 'right';
+
+export interface PendingAction {
+  by: Side;
+  kind: GroundActionKind;
+  sub?: SubmissionId;
+  dirKey: SideKey;
+  frame: number;
+  window: number;
+  defense: SideKey | 'none' | null;
+}
+
+export interface GroundStrike {
+  by: Side;
+  heavy: boolean;
+  frame: number;
+  startup: number;
+}
+
+export interface GroundState {
+  position: GroundPosition;
+  top: Side;
+  anchorX: number;
+  /** Blickrichtung des oberen Kämpfers. */
+  dir: Dir;
+  pending: PendingAction | null;
+  strike: GroundStrike | null;
+  cooldown: [number, number];
+  idleTicks: number;
+  changedAt: number;
+}
+
+export interface SubmissionState {
+  id: SubmissionId;
+  attacker: Side;
+  progress: number;
+  ticks: number;
+  lastPress: [number, number];
+}
+
+export interface KnockdownState {
+  downed: Side;
+  ticks: number;
+}
+
+export type ResultMethod = 'KO' | 'TKO' | 'Submission' | 'Entscheidung' | 'Unentschieden';
+
+export interface MatchResult {
+  winner: Side | null;
+  method: ResultMethod;
+  round: number;
+  timeTicks: number;
+  detail: string;
+}
+
+export type MatchEventType =
+  | 'hit' | 'block' | 'whiff' | 'counter'
+  | 'clinch' | 'breakClinch' | 'refBreak'
+  | 'takedown' | 'throw' | 'sprawl' | 'pullGuard'
+  | 'knockdown' | 'followDown' | 'getUp'
+  | 'groundAction' | 'defended' | 'position' | 'sweep' | 'escape' | 'standup' | 'refStandup' | 'groundHit'
+  | 'subStart' | 'tap' | 'subEscape'
+  | 'roundEnd' | 'roundStart' | 'ko' | 'tko' | 'decision';
+
+export interface MatchEvent {
+  type: MatchEventType;
+  side?: Side;
+  text?: string;
+  x?: number;
+  strength?: number;
+}
+
+export interface MatchConfig {
+  rounds: number;
+  roundTicks: number;
+  breakTicks: number;
+}
+
+export interface Match {
+  tick: number;
+  round: number;
+  roundTicks: number;
+  phase: Phase;
+  fighters: [Fighter, Fighter];
+  clinch: ClinchState | null;
+  ground: GroundState | null;
+  submission: SubmissionState | null;
+  knockdown: KnockdownState | null;
+  breakTicks: number;
+  /** Punkte pro Runde: score[runde][seite]. */
+  score: [number, number][];
+  result: MatchResult | null;
+  events: MatchEvent[];
+  rng: Rng;
+  config: MatchConfig;
+}
