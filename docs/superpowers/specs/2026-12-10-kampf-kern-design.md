@@ -13,10 +13,9 @@ Beispiel nur Rashguard und Shorts, ohne Handschuhe.
 
 Das Spiel ist ein Langzeitprojekt und wird in Etappen gebaut:
 
-1. **Kampf-Kern** (dieses Dokument): Boxen gegen BJJ (No-Gi), alle drei Ebenen, gegen den Computer.
-2. Alle Stile: Kickboxen, Ringen, Karate, BJJ mit Gi.
-3. Training und Fortschritt: Gym, Techniken freischalten, eigener Stil-Mix.
-4. Drumherum: Karriere, mehr Gegner, Mehrspieler.
+1. **Kampf-Kern** (dieses Dokument): acht Stile, alle drei Ebenen, gegen den Computer.
+2. Training und Fortschritt: Gym, Techniken freischalten, eigener Stil-Mix.
+3. Drumherum: Karriere, mehr Gegner, weitere Stile, Mehrspieler.
 
 Etappe 1 soll zeigen, ob sich der Kampf gut anfühlt und ob die Stile sich
 wirklich unterscheiden. Alles Spätere baut darauf auf.
@@ -24,9 +23,20 @@ wirklich unterscheiden. Alles Spätere baut darauf auf.
 ## Ziele (Etappe 1)
 
 - Im Browser spielbar: 1 Spieler gegen einen Computergegner.
-- Zwei Stile, beide auswählbar für Spieler und Gegner:
-  - **Boxen**: Boxhandschuhe, Shorts. Stark und schnell im Stand, gute Beinarbeit, kann Kopfbewegungen (Slip). Schwach im Clinch und am Boden.
-  - **BJJ No-Gi**: Rashguard, Shorts, keine Handschuhe, barfuß. Schwache Schläge. Will in den Clinch, holt den Gegner zu Boden oder zieht Guard. Am Boden sehr stark.
+- **Acht Stile**, alle auswählbar für Spieler und Gegner (Nutzerwunsch: viele Stile, nicht nur zwei):
+
+| Stil | Outfit | Stark | Schwach |
+|---|---|---|---|
+| **Boxen** | Boxhandschuhe, Boxshorts, Boxschuhe | Schläge, Tempo, Kopfbewegung (Slip) | Keine Kicks, Clinch, Boden |
+| **Kickboxen** | Boxhandschuhe, lange Kickboxhose, barfuß | Schlag-Kick-Kombos, Low Kicks | Clinch, Boden |
+| **Muay Thai** | Kleine Handschuhe, Thaishorts, Armbänder | Clinch mit Knien und Ellbogen, harte Kicks | Boden |
+| **Ringen** | Ringertrikot, Ringerschuhe | Takedowns, Takedown-Abwehr, Kontrolle oben | Schläge, Submissions |
+| **Judo** | Judogi mit Gürtel, barfuß | Würfe aus dem Clinch, Griffkampf | Schläge, Kicks |
+| **BJJ No-Gi** | Rashguard, Shorts, barfuß, ohne Handschuhe | Bodenspiel, Submissions, Guard ziehen | Schläge, Kicks |
+| **BJJ Gi** | BJJ-Gi mit Gürtel, barfuß | Wie No-Gi, dazu Kragen- und Ärmelgriffe, Kragenwürger | Schläge, Kicks, Tempo |
+| **Karate** | Weißer Karate-Gi mit Gürtel, barfuß | Distanz, schnelle Ein- und Ausstiege, Konter-Kicks | Clinch, Boden |
+
+- **Gi-Griffe hängen davon ab, was der Gegner trägt**: Gi-Griffe und Kragenwürger gehen nur, wenn der *Gegner* einen Gi oder Judogi anhat (BJJ Gi, Judo, Karate). Gegen Rashguard oder nackten Oberkörper fallen sie weg. Gegen Gi-Träger sind Judo- und BJJ-Gi-Kämpfer also stärker.
 - Drei Ebenen mit fließenden Übergängen: Distanz → Clinch → Boden und zurück, zum Beispiel durch Aufstehen oder Lösen.
 - Bodenkampf mit echten Positionen, Positionswechseln, Schlägen am Boden und Submissions.
 - Siegarten: KO, Aufgabe (Submission) oder Punktentscheidung nach den Runden.
@@ -34,7 +44,7 @@ wirklich unterscheiden. Alles Spätere baut darauf auf.
 
 ## Nicht in Etappe 1
 
-- Weitere Stile, Gi-Griffe
+- Weitere Stile (Taekwondo, Sambo, Kung Fu und andere). Sie lassen sich später als neue Datendateien ergänzen.
 - Training, Fortschritt, Karriere
 - Mehrspieler (die Architektur hält ihn aber offen, siehe unten)
 - Gamepad, Sound über ein paar einfache Effekte hinaus, aufwendige Menüs
@@ -101,12 +111,16 @@ etwas passiert, stellt der Ringrichter sie wieder hin.
 - Am Boden haben dieselben Tasten Bodenbedeutungen: verbessern, Schläge, Submission, aufstehen oder entkommen.
 
 ### Die drei Ebenen
-**Distanz:** Abstand und Timing zählen. Der Boxer hat schnellere und stärkere
-Schläge und kann ausweichen. Der BJJ-Kämpfer schlägt schwach und will die
-Distanz schließen.
+**Distanz:** Abstand und Timing zählen. Boxer und Kickboxer haben schnellere
+und stärkere Schläge, Kickboxer, Muay-Thai-Kämpfer und Karateka treffen mit
+Kicks aus größerer Distanz. Ringer, Judoka und BJJ-Kämpfer schlagen schwach
+und wollen die Distanz schließen. Jeder Stil hat eigene Techniken: Der Boxer
+zum Beispiel Jab, Cross, Haken und Uppercut, der Karateka Gyaku-Zuki und
+Mawashi-Geri.
 
 **Clinch:** Man erreicht ihn mit *Greifen* aus kurzer Distanz. Von hier aus gibt
-es Takedown, Wurf, Guard ziehen, Knie oder Lösen. Der Verteidiger kann mit
+es Takedown (Ringen), Wurf (Judo), Guard ziehen (BJJ), Knie und Ellbogen
+(Muay Thai) oder Lösen. Der Verteidiger kann mit
 richtigem Timing abwehren. Erfolg hängen von den Stilwerten, der Ausdauer und
 dem Timing ab.
 
@@ -116,14 +130,21 @@ Geschlossene Guard, Half Guard, Side Control, Mount, Back Control.
 - Oben kann man passen, also die Position verbessern, am Boden schlagen oder eine Submission ansetzen.
 - Unten kann man sweepen (umdrehen), entkommen, aufstehen oder eine Submission aus der Guard ansetzen.
 - **Wie eine Bodenaktion ausgeht:** Der Angreifer wählt eine Aktion über Richtung plus Taste. Der Verteidiger hat ein kurzes Reaktionsfenster und muss die *passende* Abwehr treffen. Es ist ein Lese- und Timing-Duell, kein festes Knopf-Drücken. Die Stilwerte verschieben die Chancen deutlich.
-- **Submissions** in Etappe 1: Armbar (aus Mount oder Guard), Triangle (aus Guard), Kimura (aus Side Control oder Guard), Rear Naked Choke (vom Rücken). Bei einer Submission startet ein **Kraftduell**: Beide drücken im Rhythmus, Ausdauer und Bodenwerte zählen. Gewinnt der Angreifer, klopft der Gegner ab. Sonst kommt der Verteidiger raus, und der Angreifer verliert meist seine Position.
+- **Submissions** in Etappe 1: Armbar (aus Mount oder Guard), Triangle (aus Guard), Kimura (aus Side Control oder Guard), Rear Naked Choke (vom Rücken). Nur gegen Gi-Träger: Kragenwürger (Cross Collar Choke aus Mount oder Guard) und Bow-and-Arrow-Choke (vom Rücken). Bei einer Submission startet ein **Kraftduell**: Beide drücken im Rhythmus, Ausdauer und Bodenwerte zählen. Gewinnt der Angreifer, klopft der Gegner ab. Sonst kommt der Verteidiger raus, und der Angreifer verliert meist seine Position.
 - Ein Positionsschild in der Anzeige sagt immer, wer wo ist, zum Beispiel „Mount – du oben“.
 
 ### Computergegner
 Er arbeitet mit Zuständen und spielt **nach seinem Stil**. Der Boxer bleibt auf
-Distanz, kontert und wehrt Takedowns ab. Der BJJ-Kämpfer sucht den Clinch und
-geht auf den Boden. Er reagiert mit einer kleinen, einstellbaren Verzögerung,
+Distanz, kontert und wehrt Takedowns ab. Der Muay-Thai-Kämpfer sucht den
+Clinch für Knie. Der Ringer schießt auf Takedowns und kontrolliert oben. Der
+BJJ-Kämpfer sucht den Boden und Submissions. Er reagiert mit einer kleinen, einstellbaren Verzögerung,
 damit er schlagbar bleibt. Etappe 1 hat eine Schwierigkeitsstufe.
+
+### Reihenfolge beim Bauen (innerhalb von Etappe 1)
+Zuerst entsteht der Kern mit zwei gegensätzlichen Stilen, Boxen und BJJ No-Gi,
+bis Distanz, Clinch und Boden gut funktionieren. Danach kommen die übrigen
+sechs Stile als Daten, Outfits und eigene Techniken dazu. So wird nicht für
+acht Stile gleichzeitig an einer Logik gebaut, die noch nicht stimmt.
 
 ### Technik
 - **TypeScript + Vite**, Zeichnen mit dem Canvas 2D des Browsers.
@@ -144,6 +165,6 @@ damit er schlagbar bleibt. Etappe 1 hat eine Schwierigkeitsstufe.
 ## Erfolg für Etappe 1
 
 - Ein ganzer Kampf lässt sich im Browser spielen, mit allen drei Ebenen.
-- Boxer gegen BJJ fühlt sich klar unterschiedlich an, je nachdem, welche Seite man spielt.
+- Alle acht Stile fühlen sich klar unterschiedlich an. Wer einen Stil spielt, merkt, auf welcher Ebene er hin will und wo er wegbleiben muss.
 - Am Boden erkennt man immer, wer wo ist und was man tun kann.
 - Alle drei Siegarten kommen tatsächlich vor.
