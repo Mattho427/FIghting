@@ -330,6 +330,8 @@ const OUT_DIST = 130;
 const ENTRY_TICKS = 24;
 const EXIT_TICKS = 40;
 const CLEAN_FOR_FULL = 8;
+/** So lange darf man unter 120 px bleiben, bevor der Partner kontert (länger als eine saubere Aktion langsamer Stile braucht). */
+const LINGER_TICKS = 60;
 
 /**
  * Karate: mit J aus der Distanz (≥ 130 px) treffen und binnen 40 Ticks wieder draußen sein,
@@ -348,7 +350,7 @@ class InOutDrill extends DrillBase {
 
   protected partnerIntent(): Intent {
     const toward: keyof Buttons = this.me.x >= this.partner.x ? 'right' : 'left';
-    if (this.inside >= 45 && isActionable(this.partner)) return this.partnerKeys.intent({}, ['light']);
+    if (this.inside >= LINGER_TICKS && isActionable(this.partner)) return this.partnerKeys.intent({}, ['light']);
     if (this.dist > 165 && isActionable(this.partner)) return this.partnerKeys.intent({ [toward]: true });
     return this.partnerKeys.intent();
   }

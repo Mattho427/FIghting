@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { emptyButtons, makeIntent } from '../src/core/input';
 import { createDrill } from '../src/drills/core';
 import { stars, type DrillId } from '../src/drills/types';
 import { scaleStyle } from '../src/sim/scale';
@@ -63,3 +64,20 @@ for (const [id, style] of CASES) {
     });
   });
 }
+
+test('inout: wer drin stehen bleibt, kassiert einen konter, wer sauber rein und raus geht, nicht', () => {
+  const d = make('inout', 'karate');
+  let prev = emptyButtons();
+  let hitAt = -1;
+  for (let i = 0; i < 600 && hitAt < 0; i++) {
+    const me = d.match.fighters[0];
+    const opp = d.match.fighters[1];
+    const now = { ...emptyButtons(), [opp.x >= me.x ? 'right' : 'left']: Math.abs(opp.x - me.x) > 100 };
+    d.step(makeIntent(prev, now));
+    prev = now;
+    if (me.action.kind === 'hitstun') hitAt = d.tick;
+  }
+  expect(hitAt, 'der partner muss kontern').toBeGreaterThan(0);
+  const r = runDrill(make('inout', 'karate'), perfectBot(), MAX);
+  expect(r.misses).toBe(0);
+});

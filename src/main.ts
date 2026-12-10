@@ -2,6 +2,9 @@ import { KeyboardInput } from './core/input';
 import { FixedLoop } from './core/loop';
 import { VIEW_H, VIEW_W } from './render/arena';
 import { runGallery } from './render/gallery';
+import { runGymPreview } from './render/gyms/preview';
+import { STYLES } from './sim/styles';
+import type { StyleId } from './sim/types';
 import { text } from './render/hud';
 import { FightScreen, SelectScreen, type Screen } from './ui/screens';
 
@@ -57,5 +60,8 @@ function start(): void {
   canvas.focus();
 }
 
-if (location.search.includes('gallery')) runGallery(canvas);
+const query = new URLSearchParams(location.search);
+const previewGym = query.get('gym');
+if (query.has('gallery')) runGallery(canvas);
+else if (previewGym && previewGym in STYLES) runGymPreview(canvas, previewGym as StyleId, query.has('t') ? Number(query.get('t')) : null);
 else start();

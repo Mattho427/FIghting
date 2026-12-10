@@ -86,9 +86,12 @@ export function perfectBot(): Bot {
       else if (inoutPhase === 'out') {
         if (dist < 140) hold[away] = true;
         else inoutPhase = 'set';
-      } else if (dist > 134) hold[toward] = true;
-      else if (dist < 130) hold[away] = true;
-      else if (isActionable(me)) press.push('light');
+      } else {
+        // rein, bis der J aus der Bewegung erreicht, dann schlagen
+        const j = me.style.moves.j;
+        if (dist - j.lunge > j.reach - 4) hold[toward] = true;
+        else if (isActionable(me)) press.push('light');
+      }
       return k.intent(hold, press);
     }
     const m = d.match;
