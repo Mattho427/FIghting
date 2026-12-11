@@ -1,5 +1,5 @@
 // Browser-Test Karriere: node tests/e2e/career.mjs [url] [screenshot-ordner]
-// Titel → Mein Kämpfer → Platz 1 → „Test“ (Boxen) → Viertel → No-Gi Lab → Übung 1 bis zum Ende → Ergebnis → Viertel;
+// Titel → Mein Kämpfer → Platz 1 → „Test“ (Boxen) → Morgenmeldung → Viertel → No-Gi Lab → Übung 1 bis zum Ende → Ergebnis → Viertel;
 // neu laden → Platz 1 zeigt „Test“ mit den EP aus der Übung; keine Konsolenfehler.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -65,7 +65,9 @@ await press('Enter');
 if ((await state()).step !== 'style') await fail('Name nicht angenommen');
 await press('Enter'); // Boxen
 for (let i = 0; i < 5; i++) await press('Enter'); // Haut, Haare, Oberteil, Unterteil, Farben
-await expectScreen('hub', 'Fertig');
+await expectScreen('morning', 'Fertig');
+await press('Enter');
+await expectScreen('hub', 'Morgenmeldung gelesen');
 await page.screenshot({ path: `${out}/career-hub.png` });
 for (let i = 0; i < 5; i++) await press('ArrowRight', 160); // Boxen → … → No-Gi Lab
 await page.waitForTimeout(500);
@@ -112,7 +114,9 @@ const re = await state();
 if (re.slot0 !== 'Test') await fail(`Platz 1 zeigt ${re.slot0}`);
 await page.screenshot({ path: `${out}/career-reload.png` });
 await press('Enter');
-await expectScreen('hub', 'Weiterspielen');
+await expectScreen('morning', 'Weiterspielen');
+await press('Enter');
+await expectScreen('hub', 'Morgenmeldung nach dem Neuladen');
 const xp = (await page.evaluate(() => window.__game.ctx.slots[0].ranks.bjj?.xp)) ?? 0;
 if (xp !== after.bjjXp) await fail(`EP nach dem Neuladen ${xp} statt ${after.bjjXp}`);
 if (errors.length) await fail('Konsolenfehler: ' + errors.join(' | '));

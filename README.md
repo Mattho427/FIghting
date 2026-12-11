@@ -30,6 +30,18 @@ Im Titelbild wählst du **Mein Kämpfer** (Karriere) oder **Schnellkampf** (wie 
 - **Underground:** dein Kämpfer gegen jeden Stil. Die Gegnerstärke ist wählbar: Neuling, Amateur, Profi oder Meister (55, 70, 85 oder 100 % der Stilwerte). Diese Kämpfe bringen noch keinen Fortschritt.
 - **Speichern:** In der veröffentlichten Seite privat pro Person in der Datenbank der Seite, sonst im Browser (`localStorage`). Dann weist das Spiel einmal darauf hin.
 
+## Etappe 3: Karriere
+
+Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Respekt**.
+
+- **Tage und Energie:** Eine Woche geht von Montag bis Sonntag. Ein Tag endet erst, wenn du **Zuhause** schläfst (Bett, Spind, Kalender; der Spind ist von der Straße dorthin umgezogen). Jeden Morgen gibt es eine Morgenmeldung mit Energie, Neuigkeiten und Angeboten. Training kostet Energie: Übung 30, Sparring 40, Schnelltraining 15, Trainingskampf 20. Unter 30 Energie bringt Training nur noch die Hälfte, bei 0 ein Viertel. Nach einem harten Kampf bist du nicht sofort wieder fit (nach KO oder Aufgabe zwei Tage nur 50 Energie).
+- **Veranstalter und Angebote:** Montags bis freitags bietet dir der Veranstalter im Underground einen Kampf für Samstag an, ab Bekanntheit 30 auch zwei zur Auswahl. Wie weit nach oben er dich schickt, hängt von deiner Bekanntheit ab (2, 3 oder 4 Plätze). Die ersten drei Plätze kämpfen nur gegen dich, wenn du genug Respekt hast (40, 55, 70). Als Außenseiter zusagen bringt Respekt, absagen kostet welchen; wer nicht erscheint, verliert ebenfalls Respekt.
+- **Kampfabend am Samstag:** Plakat mit Hauptkampf und den anderen Kämpfen, Gegenüberstellung mit einem Spruch des Gegners, dann der Kampf vor Publikum, das mit deiner Bekanntheit voller wird. Die anderen Kämpfe des Abends verschieben die Rangliste ebenfalls. Esc im Kampf heißt Aufgeben und zählt als Niederlage.
+- **Folgen:** Ein Sieg gegen einen besser Platzierten nimmt dessen Platz ein und bringt Respekt. Siege bringen Bekanntheit, vorzeitige mehr, Hauptkampf, Außenseiter und der Rivale noch mehr. Eine Niederlage kostet Bekanntheit und zwei Plätze, und die Revanche gibt es erst nach zwei Wochen und drei Trainingseinheiten: zurückfallen und vorher stärker werden. Wer zwei Wochen nicht kämpft, wird langsam vergessen.
+- **Zwölf Gegner mit Persönlichkeit:** jeder mit Namen, Spitznamen, Herkunft, eigenem Stil-Mix (zum Beispiel Kickboxen mit Double Leg), eigenem Aussehen samt Tattoos, Narben oder Bart, eigener Kampfweise der KI und eigenen Sprüchen vor und nach dem Kampf. Ganz oben steht Dragan Vukov „Der Eiserne“. **Jace Kowalski „Kralle“** hat am selben Tag wie du angefangen, ist dein Rivale und lässt dir montags ausrichten, was er von dir hält. Die Gegner werden jede Woche ein wenig stärker, der Rivale schneller. Leicht ist es nicht.
+- **Trainingskampf:** Der freie Kampf aus Etappe 2 (Stil und Stärke wählbar, kein Fortschritt) liegt jetzt im Underground und kostet 20 Energie.
+- **Speichern:** Spielstände aus Etappe 2 bleiben erhalten und starten mit einer neuen Karriere in Woche 1.
+
 ## Steuerung
 
 | Lage | Tasten |
@@ -51,8 +63,9 @@ npm run typecheck
 npm run build      # dist/index.html als eine einzige Datei
 node tests/e2e/smoke.mjs http://localhost:5173/    # Browser-Test Schnellkampf (Playwright)
 node tests/e2e/career.mjs http://localhost:5173/   # Browser-Test Karriere: anlegen, Gym, Übung, speichern, neu laden
+node tests/e2e/week.mjs http://localhost:5173/     # Browser-Test Woche: Angebot, fünf Nächte, Kampfabend, neu laden
 ```
 
 `?gym=boxing` (oder ein anderer Stil) zeigt die Kulisse eines Gyms, `&t=30` hält sie bei einem festen Zeitpunkt an.
 
-Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und Viertel auf Canvas, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1) und `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2).
+Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und Viertel auf Canvas, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2) und `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3).
