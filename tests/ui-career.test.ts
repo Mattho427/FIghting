@@ -235,3 +235,23 @@ test('samstag ohne zusage: rangliste mit hinweis', () => {
   expect(s.name).toBe('ranking');
   expect(textsOf(s)).toMatch(/nicht auf der Karte/);
 });
+
+test('kampfabend: neu laden mitten im kampf zählt beim nächsten besuch als aufgegeben', () => {
+  const { p, store, ctx, k, back } = setup();
+  beginDay(p);
+  acceptOffer(p, 0);
+  p.career.day = FIGHT_DAY;
+  let s: Screen = step(new FightNightScreen(ctx, back), k);
+  s = key(key(s, k, 'Enter'), k, 'Enter');
+  expect(s.name).toBe('fight');
+  // Der Kampf läuft: der Stand ist schon gespeichert, mit dem begonnenen Kampf
+  const saved = store.saves.at(-1)![1]!;
+  expect(saved.career.booked?.started).toBe(true);
+  // „Neu laden“: frischer Bildschirm mit dem gespeicherten Stand
+  ctx.slots[0] = saved;
+  s = step(new FightNightScreen(ctx, back), k);
+  expect((s as FightNightScreen).phase).toBe('result');
+  expect(textsOf(s)).toMatch(/AUFGEGEBEN/);
+  expect(saved.career.record.losses).toBe(1);
+  expect(saved.career.booked).toBeNull();
+});

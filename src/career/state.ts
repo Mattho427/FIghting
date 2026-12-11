@@ -13,6 +13,8 @@ export interface Offer {
   underdog: boolean;
   rival: boolean;
   rematch: boolean;
+  /** Der Kampf hat schon begonnen (wird beim Start gespeichert); endet er nie, zählt er als Aufgabe. */
+  started?: boolean;
 }
 
 export interface CareerState {
@@ -74,7 +76,8 @@ const known = (id: unknown): id is string => typeof id === 'string' && ROSTER.so
 
 function repairOffer(v: unknown): Offer | null {
   if (!isObj(v) || !known(v.opponent)) return null;
-  return { opponent: v.opponent, mainEvent: v.mainEvent === true, underdog: v.underdog === true, rival: v.rival === true, rematch: v.rematch === true };
+  return { opponent: v.opponent, mainEvent: v.mainEvent === true, underdog: v.underdog === true, rival: v.rival === true, rematch: v.rematch === true,
+    ...(v.started === true ? { started: true } : {}) };
 }
 
 /** Macht aus gespeicherten (evtl. kaputten) Karriere-Daten einen gültigen Stand; fehlt alles, eine frische Karriere. */

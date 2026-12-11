@@ -2,7 +2,7 @@ import { random, type Rng } from '../core/rng';
 import { applySession, canQuickTrain, type SessionKind, type SessionResult, type StatKey } from '../progress/training';
 import type { FighterProfile } from '../progress/types';
 import type { StyleId } from '../sim/types';
-import { boutText, resolveNight, rivalNews } from './night';
+import { boutText, resolveNight, rivalNews, settleAbandoned } from './night';
 import { opponentStyle, styleRating } from './opponent';
 import { opponentById } from './roster';
 import { FIGHT_DAY, PLAYER, placeOf, weekOf, weekdayOf, type CareerState, type Offer } from './state';
@@ -127,7 +127,10 @@ export function declineOffer(p: FighterProfile, i: number): void {
 export function sleep(p: FighterProfile): void {
   const c = p.career;
   const news: string[] = [];
-  if (weekdayOf(c) === FIGHT_DAY && c.nightDoneWeek < weekOf(c)) {
+  const abandoned = weekdayOf(c) === FIGHT_DAY ? settleAbandoned(p) : null;
+  if (abandoned) {
+    news.push('Dein abgebrochener Kampf zählt als Aufgabe.', ...abandoned.results.slice(0, 3).map(boutText));
+  } else if (weekdayOf(c) === FIGHT_DAY && c.nightDoneWeek < weekOf(c)) {
     if (c.booked) {
       const o = opponentById(c.booked.opponent);
       if (c.booked.underdog) c.respect = Math.max(0, c.respect - 3);

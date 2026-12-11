@@ -1,5 +1,5 @@
 import type { KeyboardInput } from '../core/input';
-import { applyFight, boutText, fightSetupData, nightCard, opponentLine, outcomeOf, type FightOutcome, type FightReport, type NightCard } from '../career/night';
+import { ABANDONED, applyFight, settleAbandoned, boutText, fightSetupData, nightCard, opponentLine, outcomeOf, type FightOutcome, type FightReport, type NightCard } from '../career/night';
 import { opponentById } from '../career/roster';
 import { PLAYER, hashSeed, placeOf, weekOf, type Offer } from '../career/state';
 import { buildStyle } from '../progress/profile';
@@ -33,6 +33,13 @@ export class FightNightScreen implements Screen {
     this.offer = p.career.booked;
     this.card = nightCard(p);
     this.preLine = this.offer ? opponentLine(p, this.offer.opponent, 'before') : '';
+    if (this.offer?.started) {
+      // Der Kampf wurde begonnen, aber nie beendet (neu geladen): zählt als Aufgabe.
+      this.outcome = ABANDONED;
+      this.report = settleAbandoned(p);
+      void ctx.save();
+      this._phase = 'result';
+    }
   }
 
   get phase(): NightPhase {
@@ -44,6 +51,8 @@ export class FightNightScreen implements Screen {
     const offer = this.offer!;
     const d = fightSetupData(p, offer);
     const opp = opponentById(offer.opponent)!;
+    offer.started = true;
+    void this.ctx.save();
     return new FightScreen({
       p1: buildStyle(p),
       p2: d.p2,

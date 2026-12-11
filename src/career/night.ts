@@ -115,8 +115,16 @@ export function boutText(b: Bout): string {
 }
 
 /** Ausgang eines Karriere-Kampfs aus Sicht des Spielers (Seite 0). Abbruch in der Pause zählt als Aufgabe. */
+/** Ausgang eines abgebrochenen Kampfes. */
+export const ABANDONED: FightOutcome = { winner: 'opponent', method: 'Aufgegeben', share: 0 };
+
+/** Ein begonnener, nie beendeter Kampf (Seite neu geladen, Tab geschlossen) zählt als Aufgabe. */
+export function settleAbandoned(p: FighterProfile): FightReport | null {
+  return p.career.booked?.started ? applyFight(p, ABANDONED) : null;
+}
+
 export function outcomeOf(m: Match): FightOutcome {
-  if (!m.result) return { winner: 'opponent', method: 'Aufgegeben', share: 0 };
+  if (!m.result) return ABANDONED;
   let mine = 0;
   let all = 0;
   for (const [a, b] of m.score) {

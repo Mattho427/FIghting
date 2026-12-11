@@ -223,3 +223,12 @@ test('schwierigkeit: frischer kämpfer (ki) verliert klar gegen den champion, ge
   expect(champWins).toBeGreaterThanOrEqual(5);
   expect(myWinsVsRival).toBeLessThanOrEqual(3);
 }, 60000);
+
+test('begonnener, nie beendeter kampf: schlafen am samstag zählt als aufgegeben, nicht als nicht erschienen', () => {
+  const p = fresh();
+  book(p, 'brandauer', { started: true });
+  sleep(p);
+  expect(p.career.record.losses).toBe(1);
+  expect(p.career.booked).toBeNull();
+  expect(p.career.news.join(' ')).not.toMatch(/nicht erschienen/);
+});

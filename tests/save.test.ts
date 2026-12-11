@@ -150,4 +150,14 @@ describe('spielstand version 2 mit karriere', () => {
     const [q] = await store.load();
     expect(q!.career).toEqual(p.career);
   });
+
+  test('begonnener kampf übersteht neu laden', async () => {
+    const st = new FakeStorage();
+    const store = new LocalStore(st);
+    const p = profile();
+    p.career.booked = { opponent: 'doyle', mainEvent: false, underdog: true, rival: false, rematch: false, started: true };
+    await store.saveSlot(0, p);
+    const [q] = await store.load();
+    expect(q!.career.booked?.started).toBe(true);
+  });
 });
