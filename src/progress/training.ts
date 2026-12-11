@@ -68,8 +68,8 @@ export function canQuickTrain(p: FighterProfile, gym: StyleId): boolean {
   return !p.quickUsed?.[gym];
 }
 
-/** Rechnet eine Trainingseinheit ins Profil ein (verändert p). quality 0..1. */
-export function applySession(p: FighterProfile, gym: StyleId, kind: SessionKind, quality: number, focus?: StatKey): SessionResult {
+/** Rechnet eine Trainingseinheit ins Profil ein (verändert p). quality 0..1; factor < 1 bei Müdigkeit. */
+export function applySession(p: FighterProfile, gym: StyleId, kind: SessionKind, quality: number, focus?: StatKey, factor = 1): SessionResult {
   const learned = visitGym(p, gym);
   const q = Math.max(0, Math.min(1, quality));
   if (kind === 'quick' && !canQuickTrain(p, gym)) return { xp: 0, gains: {}, rankUp: null, learned };
@@ -78,13 +78,14 @@ export function applySession(p: FighterProfile, gym: StyleId, kind: SessionKind,
   const rate = RATE[kind] * (kind === 'quick' && focus ? 2 : 1);
   for (const k of stats) {
     const room = statCap(p, k) - p.stats[k];
-    const g = Math.round(Math.max(0, room) * rate * q * 100) / 100;
+    const g = Math.round(Math.max(0, room) * rate * q * factor * 100) / 100;
     if (g > 0) {
       gains[k] = g;
       p.stats[k] = Math.min(100, Math.round((p.stats[k] + g) * 100) / 100);
     }
   }
-  const xp = kind === 'drill' ? Math.round(10 + 40 * q) : kind === 'sparring' ? Math.round(15 + 55 * q) : 20;
+  const raw = kind === 'drill' ? Math.round(10 + 40 * q) : kind === 'sparring' ? Math.round(15 + 55 * q) : 20;
+  const xp = Math.round(raw * factor);
   const prog = p.ranks[gym]!;
   prog.xp += xp;
   let rankUp: number | null = null;

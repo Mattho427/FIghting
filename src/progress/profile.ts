@@ -1,3 +1,4 @@
+import { createCareer, hashSeed } from '../career/state';
 import { STYLES } from '../sim/styles';
 import type { MoveDef, MoveSet, StyleDef, StyleId, StyleStats, SubFamily } from '../sim/types';
 import { MOVE_SLOTS, techniqueById, techniquesOf } from './techniques';
@@ -23,7 +24,7 @@ export function createProfile(name: string, baseStyle: StyleId, appearance: Appe
   const p: FighterProfile = {
     version: 1, id, name, baseStyle, appearance, stats,
     ranks: { [baseStyle]: { rank: 1, xp: 0 } },
-    known: techs.map((t) => t.id), loadout: {}, subs: [],
+    known: techs.map((t) => t.id), loadout: {}, subs: [], career: createCareer(hashSeed(id)),
   };
   fillLoadout(p, techs);
   return p;

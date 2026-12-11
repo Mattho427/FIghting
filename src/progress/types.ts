@@ -1,3 +1,4 @@
+import type { CareerState } from '../career/state';
 import type { BottomGarment, MoveDef, StyleId, StyleStats, SubFamily, TakedownDef, TopGarment } from '../sim/types';
 
 /** Tasten-Platz einer Technik (wie im Kampf). */
@@ -48,4 +49,6 @@ export interface FighterProfile {
   subs: SubFamily[];
   /** Gyms, in denen seit der letzten echten Einheit schon schnell trainiert wurde. */
   quickUsed?: Partial<Record<StyleId, boolean>>;
+  /** Karriere: Tage, Energie, Rangliste, Bekanntheit, Respekt. */
+  career: CareerState;
 }

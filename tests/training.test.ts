@@ -93,3 +93,13 @@ describe('training', () => {
     expect(availableSub(m.fighters[0], 'sideControl', true, false)).toBe('kimura');
   });
 });
+
+test('applySession mit factor 0.5 halbiert zuwachs und ep', () => {
+  const app = { skin: '#c68e63', hair: '#111', top: 'tee', bottom: 'shorts', topColor: '#333', bottomColor: '#333', accent: '#c00' } as Appearance;
+  const a = createProfile('A', 'boxing', app, 'a');
+  const b = createProfile('B', 'boxing', app, 'b');
+  const full = applySession(a, 'boxing', 'drill', 1);
+  const half = applySession(b, 'boxing', 'drill', 1, undefined, 0.5);
+  expect(half.xp).toBe(Math.round(full.xp * 0.5));
+  for (const [k, g] of Object.entries(full.gains)) expect(half.gains[k as keyof StyleStats]).toBeCloseTo(g! * 0.5, 1);
+});
