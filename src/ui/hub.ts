@@ -11,7 +11,8 @@ import { activeProfile, type GameContext } from './context';
 import { GymScreen } from './gym';
 import { HomeScreen } from './home';
 import type { Screen } from './screens';
-import { UndergroundScreen } from './underground';
+import { FightNightScreen } from './fightnight';
+import { RankingScreen } from './ranking';
 import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, footer, panel, wrap } from './widgets';
 
 const WALK = 14;
@@ -39,7 +40,7 @@ export class HubScreen implements Screen {
   private open(i: number): Screen | null {
     const e = HUB_ENTRIES[i];
     const here = () => new HubScreen(this.ctx, this.back, i);
-    if (e === 'underground') return new UndergroundScreen(this.ctx, here);
+    if (e === 'underground') return fightTonight(activeProfile(this.ctx).career) ? new FightNightScreen(this.ctx, here) : new RankingScreen(this.ctx, here);
     if (e === 'home') return new HomeScreen(this.ctx, here);
     return new GymScreen(this.ctx, e, here);
   }
@@ -78,7 +79,7 @@ export class HubScreen implements Screen {
   }
 
   private info(e: HubEntry): [string, string, string] {
-    if (e === 'underground') return ['UNDERGROUND', 'Kämpfe gegen Gegner aller Stile', 'Gegnerstärke wählbar: Neuling bis Meister'];
+    if (e === 'underground') return ['UNDERGROUND', 'Rangliste, Angebote des Veranstalters, Kampfabend am Samstag', 'Trainingskampf: freie Wahl von Stil und Stärke, kein Fortschritt'];
     if (e === 'home') return ['ZUHAUSE', 'Bett, Spind und Kalender', 'Schlafen beendet den Tag · im Spind legst du fest, was auf J, K, L liegt'];
     const g = GYMS[e];
     const p = activeProfile(this.ctx);

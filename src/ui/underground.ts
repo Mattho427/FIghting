@@ -1,4 +1,5 @@
 import type { KeyboardInput } from '../core/input';
+import { ENERGY_COST, spendEnergy } from '../career/week';
 import { buildStyle } from '../progress/profile';
 import { VIEW_H, VIEW_W, drawArena } from '../render/arena';
 import { text } from '../render/hud';
@@ -12,7 +13,7 @@ import { ACCENT, UI_FONT, appearanceLook, button, drawFighterIdle, footer, headi
 /** Gegnerstärke: Anteil der Stilwerte. */
 export const STRENGTHS: [string, number][] = [['Neuling', 0.55], ['Amateur', 0.7], ['Profi', 0.85], ['Meister', 1]];
 
-/** Underground: Gegner-Stil und Stärke wählen, dann ein Kampf wie im Schnellkampf – mit dem eigenen Kämpfer, ohne Fortschritt. */
+/** Trainingskampf: Gegner-Stil und Stärke wählen, dann ein Kampf mit dem eigenen Kämpfer – kostet Energie, kein Fortschritt. */
 export class UndergroundScreen implements Screen {
   readonly name = 'underground';
   private styleIndex = 0;
@@ -36,6 +37,8 @@ export class UndergroundScreen implements Screen {
 
   private start(): Screen {
     const p = activeProfile(this.ctx);
+    spendEnergy(p.career, ENERGY_COST.trainingFight);
+    void this.ctx.save();
     return new FightScreen({
       p1: buildStyle(p),
       p2: this.opponentStyle(),
@@ -107,7 +110,7 @@ export class UndergroundScreen implements Screen {
     drawArena(ctx, this.t, 0.4);
     ctx.fillStyle = 'rgba(8,6,10,0.55)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    heading(ctx, 'UNDERGROUND', 'Dein Kämpfer gegen jeden Stil · noch ohne Fortschritt');
+    heading(ctx, 'TRAININGSKAMPF', 'Dein Kämpfer gegen jeden Stil · kostet 20 Energie, kein Fortschritt');
 
     // Kämpfer links, Gegner rechts
     drawFighterIdle(ctx, appearanceLook(p.appearance), STYLES[p.baseStyle].stance, 210, 600, this.t, 1.25, 1);
@@ -142,6 +145,6 @@ export class UndergroundScreen implements Screen {
       ctx.fillRect(box.x + 270, y, (w * v) / 100, 10);
     });
     button(ctx, 'KÄMPFEN', this.fightButton(), true, 30);
-    footer(ctx, '↑/↓ Zeile · ←/→ ändern · Enter kämpfen · Esc zurück ins Viertel');
+    footer(ctx, '↑/↓ Zeile · ←/→ ändern · Enter kämpfen · Esc zurück');
   }
 }

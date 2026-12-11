@@ -139,3 +139,16 @@ describe('kampfablauf', () => {
     expect(m.tick).toBe(600);
   });
 });
+
+describe('farben im spiegelkampf', () => {
+  it('gleicher stil, gleiches outfit: spieler 2 bekommt ersatzfarben', () => {
+    const m = createMatchFromDefs(STYLES.boxing, STYLES.boxing, 1);
+    expect(m.fighters[1].colors).toEqual(STYLES.boxing.altColors);
+  });
+
+  it('gleicher stil, eigenes outfit: beide behalten ihre farben', () => {
+    const b = { ...STYLES.boxing, outfit: { ...STYLES.boxing.outfit, topColor: '#8e244d' } };
+    const m = createMatchFromDefs(STYLES.boxing, b, 1);
+    expect(m.fighters[1].colors.topColor).toBe('#8e244d');
+  });
+});

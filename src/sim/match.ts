@@ -23,7 +23,7 @@ export function createMatchFromDefs(a: StyleDef, b: StyleDef, seed: number, conf
     phase: 'distance',
     fighters: [
       createFighter(a, 0, START_X[0], false),
-      createFighter(b, 1, START_X[1], a.id === b.id),
+      createFighter(b, 1, START_X[1], a.outfit.topColor === b.outfit.topColor),
     ],
     clinch: null,
     ground: null,

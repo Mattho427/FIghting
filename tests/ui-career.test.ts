@@ -8,6 +8,9 @@ import { createContext } from '../src/ui/context';
 import { HomeScreen } from '../src/ui/home';
 import { HubScreen } from '../src/ui/hub';
 import { MorningScreen } from '../src/ui/morning';
+import { FightNightScreen } from '../src/ui/fightnight';
+import { RankingScreen } from '../src/ui/ranking';
+import { FightScreen } from '../src/ui/screens';
 import type { Screen } from '../src/ui/screens';
 import { fakeCtx } from './fakecanvas';
 import { FakeKeys, Marker, MemoryStore, key, step } from './uikeys';
@@ -111,4 +114,124 @@ test('viertel: tür zuhause öffnet das zuhause', () => {
   let s: Screen = step(new HubScreen(ctx, back, HUB_ENTRIES.indexOf('home')), k);
   s = key(s, k, 'Enter');
   expect(s.name).toBe('home');
+});
+
+/** Tickt, solange der Bildschirm noch derselbe ist (höchstens n Mal). */
+function until(s: Screen, k: FakeKeys, name: string, n = 9000): Screen {
+  let cur = s;
+  for (let i = 0; i < n && cur.name === name; i++) cur = step(cur, k);
+  return cur;
+}
+
+const UG = HUB_ENTRIES.indexOf('underground');
+
+test('rangliste: angebot zusagen bucht den kampf und speichert', () => {
+  const { p, store, ctx, k, back } = setup();
+  beginDay(p);
+  const offered = p.career.offers[0].opponent;
+  let s: Screen = step(new RankingScreen(ctx, back), k);
+  expect(s.name).toBe('ranking');
+  expect((s as RankingScreen).actions[0]).toBe('accept:0');
+  expect(textsOf(s)).toContain(`„${opponentById(offered)!.nickname}“`);
+  s = key(s, k, 'Enter');
+  expect(p.career.booked?.opponent).toBe(offered);
+  expect(store.saves.at(-1)![1]!.career.booked?.opponent).toBe(offered);
+  expect(textsOf(s)).toMatch(/Zugesagt/);
+});
+
+test('rangliste: absagen entfernt das angebot', () => {
+  const { p, ctx, k, back } = setup();
+  beginDay(p);
+  let s: Screen = step(new RankingScreen(ctx, back), k);
+  s = key(s, k, 'ArrowDown');
+  expect((s as RankingScreen).actions[(s as RankingScreen).selected]).toBe('decline:0');
+  s = key(s, k, 'Enter');
+  expect(p.career.offers).toHaveLength(0);
+  expect(p.career.booked).toBeNull();
+});
+
+test('rangliste: trainingskampf kostet 20 energie und ändert nichts an der karriere', () => {
+  const { p, ctx, k, back } = setup();
+  beginDay(p);
+  const before = structuredClone(p.career);
+  let s: Screen = step(new RankingScreen(ctx, back), k);
+  const r = s as RankingScreen;
+  while (r.actions[r.selected] !== 'training') s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('underground');
+  expect(textsOf(s)).toMatch(/TRAININGSKAMPF/);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('fight');
+  expect(p.career.energy).toBe(80);
+  expect({ ...p.career, energy: 100 }).toEqual(before);
+});
+
+test('rangliste: links/rechts blättert durch die kämpfer', () => {
+  const { p, ctx, k, back } = setup();
+  let s: Screen = step(new RankingScreen(ctx, back), k);
+  s = key(s, k, 'ArrowLeft');
+  const r = s as RankingScreen;
+  expect(r.view).toBe(p.career.ladder.length - 2);
+  expect(textsOf(s)).toContain(opponentById(p.career.ladder[r.view])!.origin.split(' ')[0]);
+});
+
+test('samstag mit zusage: tür führt zum kampfabend, über plakat und gegenüberstellung in den karriere-kampf', () => {
+  const { p, ctx, k, back } = setup();
+  beginDay(p);
+  acceptOffer(p, 0);
+  const opp = opponentById(p.career.booked!.opponent)!;
+  p.career.day = FIGHT_DAY;
+  p.career.energy = 45;
+  let s: Screen = step(new HubScreen(ctx, back, UG), k);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('fightnight');
+  expect((s as FightNightScreen).phase).toBe('card');
+  expect(textsOf(s)).toContain(`„${opp.nickname}“`);
+  s = key(s, k, 'Enter');
+  expect((s as FightNightScreen).phase).toBe('faceoff');
+  const all = textsOf(s);
+  expect(Object.values(opp.lines).flat().some((l) => all.includes(l))).toBe(true);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('fight');
+  const f = s as FightScreen;
+  expect(f.setup.mode).toBe('career');
+  expect(f.match.fighters[0].stamina).toBe(60);
+  expect(f.setup.names[1]).toBe(opp.name.toUpperCase());
+});
+
+test('kampfabend: ergebnis wird vor dem ergebnisbildschirm gespeichert, zweiter besuch zeigt „Kampfabend vorbei"', () => {
+  const { p, store, ctx, k, back } = setup();
+  beginDay(p);
+  acceptOffer(p, 0);
+  p.career.day = FIGHT_DAY;
+  let s: Screen = step(new FightNightScreen(ctx, back), k);
+  s = key(key(s, k, 'Enter'), k, 'Enter');
+  const f = s as FightScreen;
+  s = step(s, k, 111);
+  f.match.fighters[1].health = 0;
+  s = until(s, k, 'fight', 3000);
+  expect(s.name).toBe('fightnight');
+  expect((s as FightNightScreen).phase).toBe('result');
+  expect(p.career.record.wins).toBe(1);
+  expect(store.saves.at(-1)![1]!.career.record.wins).toBe(1);
+  expect(textsOf(s)).toMatch(/SIEG/);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('fightnight');
+  s = step(s, k, 25);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('hub');
+  s = step(new HubScreen(ctx, back, UG), k);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('ranking');
+  expect(textsOf(s)).toMatch(/Kampfabend vorbei/);
+  expect(p.career.record.wins).toBe(1);
+});
+
+test('samstag ohne zusage: rangliste mit hinweis', () => {
+  const { p, ctx, k, back } = setup();
+  p.career.day = FIGHT_DAY;
+  let s: Screen = step(new HubScreen(ctx, back, UG), k);
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('ranking');
+  expect(textsOf(s)).toMatch(/nicht auf der Karte/);
 });

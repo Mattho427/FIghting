@@ -11,6 +11,8 @@ import { LOCKER_SLOTS, LockerScreen } from '../src/ui/locker';
 import { FightScreen, SelectScreen, quickSetup, type Screen } from '../src/ui/screens';
 import { SparringResultScreen, sparringQuality, sparringSetup } from '../src/ui/sparring';
 import { UndergroundScreen } from '../src/ui/underground';
+import { FightNightScreen } from '../src/ui/fightnight';
+import { acceptOffer, beginDay } from '../src/career/week';
 import { fakeCtx } from './fakecanvas';
 import { drawArena } from '../src/render/arena';
 import { FakeKeys, Marker, MemoryStore, key, step } from './uikeys';
@@ -124,7 +126,9 @@ test('underground mit neuling-gegner nutzt 55 % der werte', () => {
   expect(f.match.fighters[0].style.name).toBe('Kim');
   expect(f.match.config.rounds).toBe(3);
   expect(f.match.config.damageScale).toBe(1);
-  // kein Fortschritt: Kampf zu Ende, Ergebnis, zurück ins Viertel
+  // kein Fortschritt außer der verbrauchten Energie: Kampf zu Ende, Ergebnis, zurück ins Viertel
+  expect(p.career.energy).toBe(80);
+  expect(store.saves).toHaveLength(1);
   const before = structuredClone(p);
   f.match.fighters[1].health = 0;
   s = until(s, k, 'fight', 400);
@@ -133,7 +137,7 @@ test('underground mit neuling-gegner nutzt 55 % der werte', () => {
   s = key(s, k, 'Enter');
   expect(s.name).toBe('hub');
   expect(p).toEqual(before);
-  expect(store.saves).toHaveLength(0);
+  expect(store.saves).toHaveLength(1);
 });
 
 test('spind: belegung ändern wirkt im nächsten kampf', () => {
@@ -268,4 +272,21 @@ test('sparring kostet 40 energie und zeigt müde-hinweis unter 30', () => {
   const fc = fakeCtx();
   step(s, k, 20).draw(fc.ctx);
   expect(fc.texts.join(' ')).toMatch(/halber Ertrag/);
+});
+
+test('karriere-kampf abbrechen zählt als niederlage', () => {
+  const { p, ctx, k, back } = setup('boxing');
+  beginDay(p);
+  acceptOffer(p, 0);
+  p.career.day = 5;
+  let s: Screen = new FightNightScreen(ctx, back);
+  s = key(key(s, k, 'Enter'), k, 'Enter');
+  expect(s.name).toBe('fight');
+  s = key(s, k, 'Escape');
+  s = key(s, k, 'KeyQ');
+  expect(s.name).toBe('fightnight');
+  expect(p.career.record.losses).toBe(1);
+  const fc = fakeCtx();
+  s.draw(fc.ctx);
+  expect(fc.texts.join(' ')).toMatch(/AUFGEGEBEN/);
 });
