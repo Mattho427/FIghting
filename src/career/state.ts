@@ -66,3 +66,52 @@ export function hashSeed(s: string): number {
   }
   return h >>> 0 || 1;
 }
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown, lo: number, hi: number, d: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d;
+const known = (id: unknown): id is string => typeof id === 'string' && ROSTER.some((o) => o.id === id);
+
+function repairOffer(v: unknown): Offer | null {
+  if (!isObj(v) || !known(v.opponent)) return null;
+  return { opponent: v.opponent, mainEvent: v.mainEvent === true, underdog: v.underdog === true, rival: v.rival === true, rematch: v.rematch === true };
+}
+
+/** Macht aus gespeicherten (evtl. kaputten) Karriere-Daten einen gültigen Stand; fehlt alles, eine frische Karriere. */
+export function repairCareer(raw: unknown, seed: number): CareerState {
+  const c = createCareer(seed);
+  if (!isObj(raw)) return c;
+  c.seed = num(raw.seed, 1, 0xffffffff, c.seed);
+  c.day = num(raw.day, 0, 1e6, 0);
+  c.energy = num(raw.energy, 0, 100, 100);
+  c.fame = num(raw.fame, 0, 100, 0);
+  c.respect = num(raw.respect, 0, 100, 0);
+  if (Array.isArray(raw.recovery)) c.recovery = raw.recovery.filter((v) => typeof v === 'number' && Number.isFinite(v)).map((v) => num(v, 0, 100, 100)).slice(0, 2);
+  if (Array.isArray(raw.ladder)) {
+    const seen: string[] = [];
+    for (const id of raw.ladder) if ((known(id) || id === PLAYER) && !seen.includes(id as string)) seen.push(id as string);
+    for (const id of c.ladder) if (id !== PLAYER && !seen.includes(id)) seen.push(id);
+    if (!seen.includes(PLAYER)) seen.push(PLAYER);
+    c.ladder = seen;
+  }
+  if (Array.isArray(raw.offers)) c.offers = raw.offers.map(repairOffer).filter((o): o is Offer => !!o).slice(0, 2);
+  c.booked = repairOffer(raw.booked);
+  c.offersWeek = num(raw.offersWeek, -1, 1e6, -1);
+  c.nightDoneWeek = num(raw.nightDoneWeek, -1, 1e6, -1);
+  c.lastFightWeek = num(raw.lastFightWeek, -1, 1e6, -1);
+  if (isObj(raw.record)) {
+    c.record = { wins: num(raw.record.wins, 0, 1e6, 0), losses: num(raw.record.losses, 0, 1e6, 0), draws: num(raw.record.draws, 0, 1e6, 0) };
+  }
+  if (isObj(raw.met)) {
+    for (const [id, v] of Object.entries(raw.met)) {
+      if (known(id) && isObj(v)) c.met[id] = { wins: num(v.wins, 0, 1e6, 0), losses: num(v.losses, 0, 1e6, 0) };
+    }
+  }
+  if (isObj(raw.blocks)) {
+    for (const [id, v] of Object.entries(raw.blocks)) {
+      if (known(id) && isObj(v)) c.blocks[id] = { untilDay: num(v.untilDay, 0, 1e6, 0), units: num(v.units, 0, 1e6, 0) };
+    }
+  }
+  if (Array.isArray(raw.news)) c.news = raw.news.filter((s): s is string => typeof s === 'string').slice(0, 12);
+  return c;
+}

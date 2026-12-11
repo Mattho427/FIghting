@@ -1,7 +1,7 @@
 import { STYLES, STYLE_ORDER } from '../src/sim/styles';
 import { createMatchFromDefs } from '../src/sim/match';
 import { techniqueById, techniquesOf } from '../src/progress/techniques';
-import { buildStyle, createProfile } from '../src/progress/profile';
+import { buildStyle, createProfile, defaultAppearance } from '../src/progress/profile';
 import type { Appearance } from '../src/progress/types';
 import { intent, run } from './helpers';
 
@@ -68,4 +68,11 @@ describe('kämpfer-profil', () => {
     expect(s.name).toBe('Max');
     expect(s.stance).toBe('karate');
   });
+});
+
+test('createProfile hat version 2 und eine karriere', () => {
+  const p = createProfile('Neu', 'judo', defaultAppearance('judo'), 'z9');
+  expect(p.version).toBe(2);
+  expect(p.career.ladder).toHaveLength(13);
+  expect(p.career.energy).toBe(100);
 });

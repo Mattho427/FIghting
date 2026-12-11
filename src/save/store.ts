@@ -1,3 +1,4 @@
+import { createCareer, hashSeed, repairCareer } from '../career/state';
 import { createProfile, defaultAppearance, fillLoadout } from '../progress/profile';
 import { techniqueById, techniquesOf } from '../progress/techniques';
 import type { Appearance, FighterProfile, SlotId } from '../progress/types';
@@ -62,6 +63,7 @@ export function repairProfile(raw: unknown): FighterProfile | null {
   }
   fillLoadout(p, p.known.map((t) => techniqueById(t)!).filter((t) => t.slot !== 'sub'));
   if (Array.isArray(raw.subs)) p.subs = raw.subs.filter((s): s is SubFamily => SUBS.includes(s as SubFamily));
+  p.career = raw.version === 1 ? createCareer(hashSeed(id)) : repairCareer(raw.career, hashSeed(id));
   if (isObj(raw.quickUsed)) {
     p.quickUsed = {};
     for (const [k, v] of Object.entries(raw.quickUsed)) if (isStyle(k) && v === true) p.quickUsed[k] = true;

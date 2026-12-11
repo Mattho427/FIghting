@@ -34,7 +34,7 @@ export interface GymProgress {
 }
 
 export interface FighterProfile {
-  version: 1;
+  version: 2;
   id: string;
   name: string;
   baseStyle: StyleId;

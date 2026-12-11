@@ -1,3 +1,5 @@
+import { RIVAL_ID, ROSTER } from '../src/career/roster';
+import { PLAYER, placeOf } from '../src/career/state';
 import { createProfile, defaultAppearance } from '../src/progress/profile';
 import { DbStore, LocalStore, openStore, repairProfile } from '../src/save/store';
 import type { DbNamespace, DocSnap } from '../src/save/claude';
@@ -89,5 +91,63 @@ describe('spielstand', () => {
     const st = new FakeStorage();
     st.failWrites = true;
     await expect(new LocalStore(st).saveSlot(0, profile())).resolves.toBeUndefined();
+  });
+});
+
+describe('spielstand version 2 mit karriere', () => {
+  test('alter spielstand (version 1) lädt mit frischer karriere auf platz 13, alles andere bleibt', () => {
+    const old = JSON.parse(JSON.stringify(profile())) as Record<string, unknown>;
+    old.version = 1;
+    delete old.career;
+    (old.stats as Record<string, number>).power = 77;
+    const p = repairProfile(old)!;
+    expect(p.version).toBe(2);
+    expect(p.stats.power).toBe(77);
+    expect(p.career.ladder).toHaveLength(13);
+    expect(placeOf(p.career, PLAYER)).toBe(13);
+    expect(p.career.day).toBe(0);
+  });
+
+  test('kaputte karriere wird repariert', () => {
+    const raw = JSON.parse(JSON.stringify(profile())) as Record<string, unknown>;
+    raw.career = {
+      seed: 'x', day: -3, energy: -50, fame: 'abc', respect: 250, recovery: [50, 'x', 300],
+      ladder: ['x', RIVAL_ID, RIVAL_ID],
+      offers: [{ opponent: 'niemand', mainEvent: true, underdog: true, rival: false, rematch: false }],
+      booked: { opponent: 'niemand' },
+      met: { niemand: { wins: 1, losses: 0 }, vukov: { wins: 'a', losses: 2 } },
+      blocks: { niemand: { untilDay: 3, units: 0 }, doyle: { untilDay: 20, units: 1 } },
+      news: ['hallo', 5],
+    };
+    const c = repairProfile(raw)!.career;
+    expect(c.ladder).toHaveLength(13);
+    expect(new Set(c.ladder).size).toBe(13);
+    expect(c.ladder.filter((id) => id === PLAYER)).toHaveLength(1);
+    expect(c.ladder[0]).toBe(RIVAL_ID);
+    for (const id of c.ladder) if (id !== PLAYER) expect(ROSTER.some((o) => o.id === id)).toBe(true);
+    expect(c.offers).toEqual([]);
+    expect(c.booked).toBeNull();
+    expect(c.energy).toBe(0);
+    expect(c.fame).toBe(0);
+    expect(c.respect).toBe(100);
+    expect(c.day).toBe(0);
+    expect(c.recovery).toEqual([50, 100]);
+    expect(c.met).toEqual({ vukov: { wins: 0, losses: 2 } });
+    expect(c.blocks).toEqual({ doyle: { untilDay: 20, units: 1 } });
+    expect(c.news).toEqual(['hallo']);
+    expect(Number.isFinite(c.seed) && c.seed > 0).toBe(true);
+  });
+
+  test('karriere übersteht speichern und laden', async () => {
+    const st = new FakeStorage();
+    const store = new LocalStore(st);
+    const p = profile();
+    p.career.day = 9;
+    p.career.fame = 22;
+    p.career.booked = { opponent: 'doyle', mainEvent: false, underdog: true, rival: false, rematch: false };
+    p.career.ladder = [...p.career.ladder].reverse();
+    await store.saveSlot(0, p);
+    const [q] = await store.load();
+    expect(q!.career).toEqual(p.career);
   });
 });

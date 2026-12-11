@@ -22,7 +22,7 @@ export function createProfile(name: string, baseStyle: StyleId, appearance: Appe
   for (const k of Object.keys(stats) as (keyof StyleStats)[]) stats[k] = Math.max(START_MIN, Math.round(base[k] * START_FACTOR));
   const techs = techniquesOf(baseStyle, 1);
   const p: FighterProfile = {
-    version: 1, id, name, baseStyle, appearance, stats,
+    version: 2, id, name, baseStyle, appearance, stats,
     ranks: { [baseStyle]: { rank: 1, xp: 0 } },
     known: techs.map((t) => t.id), loadout: {}, subs: [], career: createCareer(hashSeed(id)),
   };
