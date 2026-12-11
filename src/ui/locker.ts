@@ -26,12 +26,16 @@ export type LockerRow = `slot:${SlotId}` | `sub:${SubFamily}` | 'look' | 'back';
 
 const ROW_H = 30;
 const LIST: Rect = { x: 700, y: 132, w: 550, h: 0 };
+/** Darunter beginnt die Fußzeile. */
+const LIST_BOTTOM = 672;
 
 /** Spind: Werte mit Decken, Ränge aller Gyms, Belegung der Tasten-Plätze, Submissions an/aus und Aussehen. */
 export class LockerScreen implements Screen {
   readonly name = 'locker';
   private index: number;
   private t = 0;
+  /** Ungespeicherte Änderungen: gespeichert wird einmal beim Verlassen, nicht bei jedem ←/→. */
+  private dirty = false;
 
   constructor(private ctx: GameContext, private back: () => Screen, start = 0) {
     this.index = Math.max(0, Math.min(this.rows.length - 1, start));
@@ -68,18 +72,26 @@ export class LockerScreen implements Screen {
       if (opts.length < 2) return;
       const i = opts.indexOf(p.loadout[slot] ?? null);
       p.loadout[slot] = opts[i < 0 ? 0 : wrap(i, d, opts.length)];
-      void this.ctx.save();
+      this.dirty = true;
     } else if (row.startsWith('sub:')) {
       const sub = row.slice(4) as SubFamily;
       p.subs = p.subs.includes(sub) ? p.subs.filter((s) => s !== sub) : [...p.subs, sub];
-      void this.ctx.save();
+      this.dirty = true;
     }
+  }
+
+  private leave(): Screen {
+    if (this.dirty) void this.ctx.save();
+    this.dirty = false;
+    return this.back();
   }
 
   private activate(): Screen | null {
     const row = this.rows[this.index];
-    if (row === 'back') return this.back();
+    if (row === 'back') return this.leave();
     if (row === 'look') {
+      if (this.dirty) void this.ctx.save();
+      this.dirty = false;
       const here = this.index;
       return CreateScreen.editAppearance(this.ctx, activeProfile(this.ctx), () => new LockerScreen(this.ctx, this.back, here));
     }
@@ -98,12 +110,23 @@ export class LockerScreen implements Screen {
     if (keys.has('ArrowLeft')) this.change(this.rows[this.index], -1);
     if (keys.has('ArrowRight')) this.change(this.rows[this.index], 1);
     if (keys.has('Enter') || keys.has('Space') || keys.has('KeyJ')) return this.activate();
-    if (keys.has('Escape')) return this.back();
+    if (keys.has('Escape')) return this.leave();
     return null;
   }
 
+  /** Zeilenhöhe: 30, bei vielen Zeilen enger, damit die Liste über der Fußzeile endet. */
+  private get rowH(): number {
+    return Math.min(ROW_H, Math.floor((LIST_BOTTOM - LIST.y - 52) / this.rows.length));
+  }
+
   private rowRect(i: number): Rect {
-    return { x: LIST.x + 10, y: LIST.y + 40 + i * ROW_H, w: LIST.w - 20, h: ROW_H - 4 };
+    const h = this.rowH;
+    return { x: LIST.x + 10, y: LIST.y + 40 + i * h, w: LIST.w - 20, h: h - 4 };
+  }
+
+  /** Unterkante des Listen-Kastens. */
+  get listBottom(): number {
+    return LIST.y + 52 + this.rows.length * this.rowH;
   }
 
   click(x: number, y: number): Screen | null {
@@ -183,7 +206,7 @@ export class LockerScreen implements Screen {
 
   private drawList(ctx: CanvasRenderingContext2D): void {
     const rows = this.rows;
-    panel(ctx, { ...LIST, h: 52 + rows.length * ROW_H }, false, 0.82);
+    panel(ctx, { ...LIST, h: this.listBottom - LIST.y }, false, 0.82);
     text(ctx, 'TECHNIKEN', LIST.x + 16, LIST.y + 20, 20, ACCENT, 'left');
     text(ctx, '←/→ wechselt die Technik', LIST.x + LIST.w - 16, LIST.y + 20, 13, '#9e9e9e', 'right', UI_FONT, false);
     rows.forEach((row, i) => {

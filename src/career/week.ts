@@ -16,17 +16,19 @@ export function energyFactor(energy: number): number {
 
 export function spendEnergy(c: CareerState, n: number): void {
   c.energy = Math.max(0, c.energy - n);
+  c.fresh = false;
 }
 
 export type TrainResult = SessionResult & { factor: number };
 
-/** Eine Trainingseinheit mit Energie: kostet Energie, zählt für Revanche-Sperren, müde gibt es weniger Ertrag. */
+/** Eine Trainingseinheit mit Energie: kostet Energie, zählt (ab 30 Energie) für Revanche-Sperren, müde gibt es weniger Ertrag. */
 export function train(p: FighterProfile, gym: StyleId, kind: SessionKind, quality: number, focus?: StatKey): TrainResult {
   const c = p.career;
   if (kind === 'quick' && !canQuickTrain(p, gym)) return { ...applySession(p, gym, kind, quality, focus), factor: 1 };
   const factor = energyFactor(c.energy);
   spendEnergy(c, ENERGY_COST[kind]);
-  for (const b of Object.values(c.blocks)) b.units += 1;
+  // Nur echtes Training (nicht völlig erschöpft) zählt für die Revanche: vorher stärker werden.
+  if (factor === 1) for (const b of Object.values(c.blocks)) b.units += 1;
   return { ...applySession(p, gym, kind, quality, focus, factor), factor };
 }
 
@@ -154,5 +156,6 @@ export function sleep(p: FighterProfile): void {
     if (r) news.push(r);
   }
   c.news = news;
+  c.fresh = true;
   beginDay(p);
 }

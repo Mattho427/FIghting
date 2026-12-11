@@ -40,7 +40,8 @@ export class HomeScreen implements Screen {
 
   private choose(i: number): Screen | null {
     if (i === 0) {
-      if (fightTonight(activeProfile(this.ctx).career)) {
+      const c = activeProfile(this.ctx).career;
+      if (fightTonight(c) && !c.booked?.started) {
         this._confirming = true;
         return null;
       }
@@ -102,7 +103,8 @@ export class HomeScreen implements Screen {
       text(ctx, ITEMS[i], r.x + 18, r.y + 22, 24, sel ? '#ffffff' : '#cfcfcf', 'left');
       text(ctx, this.hint(i), r.x + 18, r.y + 44, 13, '#bdbdbd', 'left', UI_FONT, false);
     }
-    if (fightTonight(c)) text(ctx, 'Heute Abend ist dein Kampf – geh ins Underground!', VIEW_W / 2, 400, 22, '#ffca28');
+    if (fightTonight(c) && c.booked?.started) text(ctx, 'Dein abgebrochener Kampf zählt als Aufgabe.', VIEW_W / 2, 400, 22, '#ffb74d');
+    else if (fightTonight(c)) text(ctx, 'Heute Abend ist dein Kampf – geh ins Underground!', VIEW_W / 2, 400, 22, '#ffca28');
     footer(ctx, '↑/↓ wählen · Enter los · Esc zurück ins Viertel');
     if (this._confirming) confirmBox(ctx, 'Du verpasst deinen Kampf!', 'Trotzdem schlafen? Enter ja · Esc nein');
   }

@@ -5,7 +5,7 @@ import { VIEW_H, VIEW_W } from '../render/arena';
 import { text } from '../render/hud';
 import { SLOT_COUNT, type SlotIndex } from '../save/store';
 import { STYLES, STYLE_ORDER } from '../sim/styles';
-import type { Enter, GameContext } from './context';
+import { takeNotice, type Enter, type GameContext } from './context';
 import { CreateScreen } from './create';
 import type { Screen } from './screens';
 import {
@@ -22,8 +22,7 @@ export class SlotScreen implements Screen {
   private readonly notice: string | null;
 
   constructor(private ctx: GameContext, private enter: Enter, private back: () => Screen) {
-    this.notice = ctx.notice;
-    ctx.notice = null;
+    this.notice = takeNotice(ctx);
     const first = ctx.active ?? ctx.slots.findIndex((p) => p);
     this.index = first >= 0 ? first : 0;
   }

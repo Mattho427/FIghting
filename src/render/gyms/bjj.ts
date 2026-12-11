@@ -115,8 +115,8 @@ export function drawBjjGym(ctx: CanvasRenderingContext2D, t: number): void {
   const name = FLOW[stage];
   const next = FLOW[(stage + 1) % FLOW.length];
   const push = osc(t, 70) * 2;
-  shadow(ctx, 980, 556, 90, 0.3);
-  groundPair(ctx, name, next === 'closedGuard' ? name : next, next === 'closedGuard' ? 0 : k, 930 + push, 556, ROLL_A, ROLL_B, 0.72);
+  shadow(ctx, 1095, 556, 90, 0.3);
+  groundPair(ctx, name, next === 'closedGuard' ? name : next, next === 'closedGuard' ? 0 : k, 1045 + push, 556, ROLL_A, ROLL_B, 0.72);
 
   // Wasserflasche und Handtuch am Rand
   ctx.fillStyle = '#29b6f6';

@@ -63,3 +63,27 @@ test('laden schlägt fehl: spiel bleibt bedienbar mit leeren plätzen', async ()
   expect(ctx.loading).toBe(false);
   expect(ctx.slots).toEqual([null, null, null]);
 });
+
+test('lokaler speicher: nach dem neu laden kommt der hinweis nicht noch einmal', async () => {
+  const memory = new Map<string, string>();
+  const kv = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) };
+  const back = () => new Marker('title');
+  const ctx = createContext(new MemoryStore(), [null, null, null], kv);
+  await loadInto(ctx, Promise.resolve(new MemoryStore()));
+  expect(ctx.notice).not.toBeNull();
+  new SlotScreen(ctx, enter, back);
+  // Neu laden: frischer Zustand, derselbe Browser-Speicher
+  const again = createContext(new MemoryStore(), [null, null, null], kv);
+  await loadInto(again, Promise.resolve(new MemoryStore()));
+  expect(again.notice).toBeNull();
+});
+
+test('lokaler speicher: nur geladen, nie angezeigt – dann kommt der hinweis beim nächsten mal', async () => {
+  const memory = new Map<string, string>();
+  const kv = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) };
+  const ctx = createContext(new MemoryStore(), [null, null, null], kv);
+  await loadInto(ctx, Promise.resolve(new MemoryStore()));
+  const again = createContext(new MemoryStore(), [null, null, null], kv);
+  await loadInto(again, Promise.resolve(new MemoryStore()));
+  expect(again.notice).not.toBeNull();
+});

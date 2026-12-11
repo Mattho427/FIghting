@@ -197,3 +197,15 @@ test('deterministisch: gleicher samen, gleiche woche, gleiche angebote', () => {
   expect(a.career.offers).toEqual(b.career.offers);
   expect(opponentById(a.career.offers[0].opponent)).toBeDefined();
 });
+
+test('revanche-einheiten zählen nur mit genug energie (ab 30)', () => {
+  const p = fresh();
+  const c = p.career;
+  c.blocks = { brandauer: { untilDay: 14, units: 0 } };
+  c.energy = 10;
+  train(p, 'boxing', 'drill', 0.5);
+  expect(c.blocks.brandauer.units).toBe(0);
+  c.energy = 30;
+  train(p, 'boxing', 'drill', 0.5);
+  expect(c.blocks.brandauer.units).toBe(1);
+});

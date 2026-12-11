@@ -40,6 +40,8 @@ export interface CareerState {
   /** Revanche-Sperren: frühestens ab untilDay und nach 3 Einheiten. */
   blocks: Record<string, { untilDay: number; units: number }>;
   news: string[];
+  /** Der Tag ist noch frisch (gerade aufgewacht): noch nicht trainiert, nicht gekämpft. */
+  fresh: boolean;
 }
 
 export function createCareer(seed: number): CareerState {
@@ -47,7 +49,7 @@ export function createCareer(seed: number): CareerState {
     seed: seed >>> 0 || 1, day: 0, energy: 100, recovery: [], fame: 0, respect: 0,
     ladder: [...ROSTER].sort((a, b) => a.startPlace - b.startPlace).map((o) => o.id).concat(PLAYER),
     offers: [], offersWeek: -1, booked: null, nightDoneWeek: -1, lastFightWeek: -1,
-    record: { wins: 0, losses: 0, draws: 0 }, met: {}, blocks: {}, news: [],
+    record: { wins: 0, losses: 0, draws: 0 }, met: {}, blocks: {}, news: [], fresh: true,
   };
 }
 
@@ -115,6 +117,7 @@ export function repairCareer(raw: unknown, seed: number): CareerState {
       if (known(id) && isObj(v)) c.blocks[id] = { untilDay: num(v.untilDay, 0, 1e6, 0), units: num(v.units, 0, 1e6, 0) };
     }
   }
+  c.fresh = raw.fresh !== false;
   if (Array.isArray(raw.news)) c.news = raw.news.filter((s): s is string => typeof s === 'string').slice(0, 12);
   return c;
 }

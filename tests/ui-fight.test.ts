@@ -8,6 +8,7 @@ import type { StyleStats } from '../src/sim/types';
 import { createContext } from '../src/ui/context';
 import { GymScreen } from '../src/ui/gym';
 import { LOCKER_SLOTS, LockerScreen } from '../src/ui/locker';
+import { TECHNIQUES } from '../src/progress/techniques';
 import { FightScreen, SelectScreen, quickSetup, type Screen } from '../src/ui/screens';
 import { SparringResultScreen, sparringQuality, sparringSetup } from '../src/ui/sparring';
 import { UndergroundScreen } from '../src/ui/underground';
@@ -149,9 +150,9 @@ test('spind: belegung ändern wirkt im nächsten kampf', () => {
   for (let i = 0; i < LOCKER_SLOTS.indexOf('shoot'); i++) s = key(s, k, 'ArrowDown');
   s = key(s, k, 'ArrowRight');
   expect(p.loadout.shoot).toBe('wrestling.shoot');
-  expect(store.saves.at(-1)?.[1]?.loadout.shoot).toBe('wrestling.shoot');
   s = key(s, k, 'Escape');
   expect(s.name).toBe('hub');
+  expect(store.saves.at(-1)?.[1]?.loadout.shoot).toBe('wrestling.shoot');
   s = key(new UndergroundScreen(ctx, back), k, 'Enter');
   const f = s as FightScreen;
   expect(f.match.fighters[0].style.grappling.shoot).toEqual(STYLES.wrestling.grappling.shoot);
@@ -312,4 +313,32 @@ test('ton: gong zum kampfbeginn, danach geräusche aus dem kampf', () => {
   } finally {
     setSound(null);
   }
+});
+
+test('spind: blättern mit ←/→ speichert erst beim verlassen, dann einmal', () => {
+  const { p, store, ctx, k, back } = setup('boxing');
+  visitGym(p, 'wrestling');
+  let s: Screen = new LockerScreen(ctx, back);
+  for (let i = 0; i < LOCKER_SLOTS.indexOf('shoot'); i++) s = key(s, k, 'ArrowDown');
+  for (let i = 0; i < 5; i++) s = key(s, k, 'ArrowRight');
+  expect(store.saves).toHaveLength(0);
+  s = key(s, k, 'Escape');
+  expect(store.saves).toHaveLength(1);
+  expect(store.saves[0][1]!.loadout.shoot).toBe(p.loadout.shoot);
+});
+
+test('spind: ohne änderung wird beim verlassen nicht gespeichert', () => {
+  const { store, ctx, k, back } = setup('boxing');
+  let s: Screen = new LockerScreen(ctx, back);
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Escape');
+  expect(store.saves).toHaveLength(0);
+});
+
+test('spind: mit allen submissions bleibt die liste über der fußzeile', () => {
+  const { p, ctx, back } = setup('bjj');
+  p.known = TECHNIQUES.map((t) => t.id);
+  const s = new LockerScreen(ctx, back);
+  expect(s.rows.length).toBe(LOCKER_SLOTS.length + 4 + 2);
+  expect(s.listBottom).toBeLessThanOrEqual(672);
 });

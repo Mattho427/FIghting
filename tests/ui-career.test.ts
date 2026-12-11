@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { opponentById } from '../src/career/roster';
 import { FIGHT_DAY } from '../src/career/state';
-import { acceptOffer, beginDay } from '../src/career/week';
+import { acceptOffer, beginDay, sleep, train } from '../src/career/week';
+import { applyFight } from '../src/career/night';
 import { createProfile, defaultAppearance } from '../src/progress/profile';
 import { HUB_ENTRIES } from '../src/render/hubScene';
 import { createContext } from '../src/ui/context';
@@ -163,7 +164,7 @@ test('rangliste: trainingskampf kostet 20 energie und ändert nichts an der karr
   s = key(s, k, 'Enter');
   expect(s.name).toBe('fight');
   expect(p.career.energy).toBe(80);
-  expect({ ...p.career, energy: 100 }).toEqual(before);
+  expect({ ...p.career, energy: 100, fresh: true }).toEqual(before);
 });
 
 test('rangliste: links/rechts blättert durch die kämpfer', () => {
@@ -254,4 +255,53 @@ test('kampfabend: neu laden mitten im kampf zählt beim nächsten besuch als auf
   expect(textsOf(s)).toMatch(/AUFGEGEBEN/);
   expect(saved.career.record.losses).toBe(1);
   expect(saved.career.booked).toBeNull();
+});
+
+test('weiterspielen nach dem training: kein „guten morgen“, kein „erholt vom kampf“', () => {
+  const { p, ctx, k } = setup();
+  train(p, 'boxing', 'drill', 0.8);
+  const all = textsOf(step(new MorningScreen(ctx, () => new Marker('hub')), k));
+  expect(all).toMatch(/WEITER GEHT/);
+  expect(all).not.toMatch(/GUTEN MORGEN/);
+  expect(all).not.toMatch(/erholt/);
+});
+
+test('samstagabend nach dem kampf: guten abend, kampfabend vorbei', () => {
+  const { p, ctx, k } = setup();
+  beginDay(p);
+  acceptOffer(p, 0);
+  p.career.day = FIGHT_DAY;
+  applyFight(p, { winner: 'player', method: 'KO', share: 0.7 });
+  const all = textsOf(step(new MorningScreen(ctx, () => new Marker('hub')), k));
+  expect(all).toMatch(/GUTEN ABEND/);
+  expect(all).toMatch(/Kampfabend ist vorbei/);
+});
+
+test('nach dem schlafen wieder guten morgen, mit erholungs-hinweis nach hartem kampf', () => {
+  const { p, ctx, k } = setup();
+  beginDay(p);
+  acceptOffer(p, 0);
+  p.career.day = FIGHT_DAY;
+  applyFight(p, { winner: 'opponent', method: 'KO', share: 0.2 });
+  sleep(p);
+  const all = textsOf(step(new MorningScreen(ctx, () => new Marker('hub')), k));
+  expect(all).toMatch(/GUTEN MORGEN/);
+  expect(all).toMatch(/erholt/);
+});
+
+test('zuhause nach abgebrochenem kampf: keine „verpasst“-warnung, sondern der hinweis auf die aufgabe', () => {
+  const { p, ctx, k, back } = setup();
+  beginDay(p);
+  acceptOffer(p, 0);
+  p.career.day = FIGHT_DAY;
+  p.career.booked!.started = true;
+  let s: Screen = step(new HomeScreen(ctx, back), k);
+  let all = textsOf(s);
+  expect(all).toMatch(/zählt als Aufgabe/);
+  expect(all).not.toMatch(/Heute Abend ist dein Kampf/);
+  s = key(s, k, 'Enter');
+  all = textsOf(s);
+  expect(all).not.toMatch(/verpasst/);
+  expect(s.name).toBe('morning');
+  expect(p.career.record.losses).toBe(1);
 });

@@ -42,13 +42,15 @@ export class MorningScreen implements Screen {
     const r = { x: VIEW_W / 2 - 400, y: 70, w: 800, h: 560 };
     panel(ctx, r, true, 0.92);
     text(ctx, `WOCHE ${weekOf(c) + 1} · ${WEEKDAYS[weekdayOf(c)].toUpperCase()}`, VIEW_W / 2, r.y + 48, 40, '#ffffff');
-    text(ctx, 'GUTEN MORGEN', VIEW_W / 2, r.y + 86, 18, ACCENT);
+    const nightOver = weekdayOf(c) === FIGHT_DAY && c.nightDoneWeek >= weekOf(c) && !c.fresh;
+    text(ctx, nightOver ? 'GUTEN ABEND' : c.fresh ? 'GUTEN MORGEN' : 'WEITER GEHT’S', VIEW_W / 2, r.y + 86, 18, ACCENT);
     drawEnergy(ctx, VIEW_W / 2 - 150, r.y + 112, 300, c.energy);
-    if (c.energy < 100) text(ctx, 'Noch nicht ganz erholt vom letzten Kampf.', VIEW_W / 2, r.y + 150, 14, '#ffb74d', 'center', UI_FONT, false);
+    if (c.fresh && c.energy < 100) text(ctx, 'Noch nicht ganz erholt vom letzten Kampf.', VIEW_W / 2, r.y + 150, 14, '#ffb74d', 'center', UI_FONT, false);
 
     let y = r.y + 190;
     const lines: string[] = [];
-    for (const n of c.news.length ? c.news : ['Nichts Neues. Ein guter Tag zum Trainieren.']) {
+    const news = nightOver ? ['Der Kampfabend ist vorbei. Zeit, nach Hause zu gehen und zu schlafen.'] : c.news;
+    for (const n of news.length ? news : ['Nichts Neues. Ein guter Tag zum Trainieren.']) {
       lines.push(...wrapText(ctx, `• ${n}`, r.w - 80, `17px ${UI_FONT}`));
     }
     for (const l of lines.slice(0, 9)) {

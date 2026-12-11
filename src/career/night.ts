@@ -206,6 +206,7 @@ export function applyFight(p: FighterProfile, o: FightOutcome): FightReport {
   c.recovery = hardLoss ? [50, 50] : o.method === 'Entscheidung' || o.method === 'Unentschieden' ? [70] : [85];
   c.lastFightWeek = weekOf(c);
   c.booked = null;
+  c.fresh = false;
   const line = opponentLine(p, id, 'after', o);
   const results = resolveNight(p, card);
   return { placeBefore, placeAfter: placeOf(c, PLAYER), fame: c.fame - fame0, respect: c.respect - respect0, line, results };

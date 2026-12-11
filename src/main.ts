@@ -33,12 +33,6 @@ function start(): void {
   window.addEventListener('resize', fit);
   const ctx = canvas.getContext('2d')!;
   const input = new KeyboardInput(window);
-  // Spielstand im Hintergrund öffnen (Datenbank oder Browser); bis dahin wartet „Mein Kämpfer“.
-  const career = createContext(new LocalStore(null), [null, null, null]);
-  void loadInto(career, openStore());
-  const enter: Enter = (c) => new MorningScreen(c, () => new HubScreen(c, () => new TitleScreen(c, enter)));
-  let screen: Screen = new TitleScreen(career, enter);
-  // Ton: erst nach der ersten Taste oder dem ersten Klick (so wollen es die Browser). M schaltet laut/leise/aus.
   const storage: KeyValue | null = (() => {
     try {
       return window.localStorage;
@@ -46,6 +40,12 @@ function start(): void {
       return null;
     }
   })();
+  // Spielstand im Hintergrund öffnen (Datenbank oder Browser); bis dahin wartet „Mein Kämpfer“.
+  const career = createContext(new LocalStore(null), [null, null, null], storage);
+  void loadInto(career, openStore());
+  const enter: Enter = (c) => new MorningScreen(c, () => new HubScreen(c, () => new TitleScreen(c, enter)));
+  let screen: Screen = new TitleScreen(career, enter);
+  // Ton: erst nach der ersten Taste oder dem ersten Klick (so wollen es die Browser). M schaltet laut/leise/aus.
   const audio = new WebAudioSink(loadVolume(storage));
   setSound(audio);
   let toast = { text: '', until: 0 };
