@@ -14,11 +14,18 @@ export type Accessory =
   | 'greyHair'
   | 'beard'
   | 'ponytail'
-  | 'glasses';
+  | 'glasses'
+  | 'tattooArm'
+  | 'tattooChest'
+  | 'scar';
 
 export const ACCESSORIES: Accessory[] = [
   'flatCap', 'towel', 'headband', 'whistle', 'pads', 'thaiPads', 'bald', 'greyHair', 'beard', 'ponytail', 'glasses',
+  'tattooArm', 'tattooChest', 'scar',
 ];
+
+/** Zubehör, das Kämpfer tragen dürfen (keine Pratzen, kein Werkzeug der Trainer). */
+export const FIGHTER_ACCESSORIES: Accessory[] = ['bald', 'greyHair', 'beard', 'ponytail', 'headband', 'tattooArm', 'tattooChest', 'scar'];
 
 /**
  * Ebenen: 'back' nach dem hinteren Arm (hintere Pratze, Zopf hinter dem Kopf),
@@ -230,6 +237,57 @@ function whistle(ctx: CanvasRenderingContext2D, j: Joints): void {
   disc(ctx, add(chest, [fwd, 1]), 3, '#b0bec5');
 }
 
+// ---------------------------------------------------------------- Tattoos und Narben
+
+const INK = 'rgba(24,46,64,0.78)';
+
+/** Tattoo auf dem Unterarm: zwei Bänder und eine Raute dazwischen. */
+function armTattoo(ctx: CanvasRenderingContext2D, j: Joints, near: boolean): void {
+  const { elbow, hand } = fistOf(j, near);
+  const ink = near ? INK : 'rgba(24,46,64,0.55)';
+  const dx = hand.x - elbow.x;
+  const dy = hand.y - elbow.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const n = { x: -dy / len, y: dx / len };
+  for (const t of [0.22, 0.68]) {
+    const c = lerp(elbow, hand, t);
+    line(ctx, add(c, [n, 5]), add(c, [n, -5]), 2.2, ink, 'butt');
+  }
+  const a = lerp(elbow, hand, 0.32);
+  const b = lerp(elbow, hand, 0.58);
+  const m = lerp(a, b, 0.5);
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(m.x + n.x * 4, m.y + n.y * 4);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(m.x - n.x * 4, m.y - n.y * 4);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Motiv am Hals und oberen Brustrand, das über den Kragen schaut: zwei Schwingen. */
+function chestTattoo(ctx: CanvasRenderingContext2D, j: Joints): void {
+  const up = { x: 0, y: -1 };
+  const fwd = { x: j.mirror, y: 0 };
+  const base = add(j.neck, [up, 3]);
+  line(ctx, add(base, [fwd, -1]), add(base, [fwd, 7], [up, 6]), 2.4, INK);
+  line(ctx, add(base, [fwd, -1]), add(base, [fwd, -8], [up, 5]), 2.4, INK);
+  line(ctx, add(base, [up, -1]), add(base, [up, 9]), 1.8, INK);
+  disc(ctx, add(base, [up, 1]), 2.2, INK);
+}
+
+/** Helle Narbe quer über Braue und Wange. */
+function scar(ctx: CanvasRenderingContext2D, h: HeadFrame): void {
+  const a = add(h.c, [h.fwd, h.r - 9], [h.up, 8]);
+  const b = add(h.c, [h.fwd, h.r - 3], [h.down, 2]);
+  line(ctx, a, b, 2.2, 'rgba(240,205,190,0.95)');
+  for (const t of [0.3, 0.65]) {
+    const c = lerp(a, b, t);
+    line(ctx, add(c, [h.up, 2]), add(c, [h.down, 2]), 1.2, 'rgba(160,90,80,0.8)');
+  }
+}
+
 // ---------------------------------------------------------------- Einstieg
 
 export function drawAccessories(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook, layer: AccessoryLayer): void {
@@ -239,11 +297,13 @@ export function drawAccessories(ctx: CanvasRenderingContext2D, j: Joints, look: 
     if (has('ponytail')) ponytail(ctx, headFrame(j), look);
     if (has('pads')) mitt(ctx, j, false);
     if (has('thaiPads')) thaiPad(ctx, j, false);
+    if (has('tattooArm')) armTattoo(ctx, j, false);
     return;
   }
   if (layer === 'front') {
     if (has('pads')) mitt(ctx, j, true);
     if (has('thaiPads')) thaiPad(ctx, j, true);
+    if (has('tattooArm')) armTattoo(ctx, j, true);
     return;
   }
   const h = headFrame(j);
@@ -255,4 +315,6 @@ export function drawAccessories(ctx: CanvasRenderingContext2D, j: Joints, look: 
   if (has('headband')) headband(ctx, h, look);
   if (has('flatCap')) flatCap(ctx, h);
   if (has('glasses')) glasses(ctx, h);
+  if (has('tattooChest')) chestTattoo(ctx, j);
+  if (has('scar')) scar(ctx, h);
 }
