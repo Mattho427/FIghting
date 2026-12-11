@@ -12,6 +12,7 @@ import { FightScreen, SelectScreen, quickSetup, type Screen } from '../src/ui/sc
 import { SparringResultScreen, sparringQuality, sparringSetup } from '../src/ui/sparring';
 import { UndergroundScreen } from '../src/ui/underground';
 import { fakeCtx } from './fakecanvas';
+import { drawArena } from '../src/render/arena';
 import { FakeKeys, Marker, MemoryStore, key, step } from './uikeys';
 
 function setup(base: FighterProfile['baseStyle'] = 'boxing') {
@@ -215,4 +216,56 @@ test('pause im intro: kein rundentext unter dem pause-schild', () => {
   s.draw(fake.ctx);
   expect(fake.texts).toContain('PAUSE');
   expect(fake.texts).not.toContain('RUNDE 1');
+});
+
+test('karriere-kampf: startausdauer, ki-reaktion und zubehör kommen an', () => {
+  const { k } = setup('boxing');
+  const f = new FightScreen({
+    ...quickSetup('boxing', 'judo', 5), mode: 'career', p1Stamina: 60, aiReaction: 10, crowd: 0.4,
+    accessories: [[], ['tattooArm', 'scar']], onEnd: () => new Marker('done'),
+  });
+  expect(f.match.fighters[0].stamina).toBe(60);
+  expect(f.match.fighters[1].stamina).toBe(100);
+  expect(f.aiReaction).toBe(10);
+  const fc = fakeCtx();
+  f.draw(fc.ctx);
+  step(f, k, 3);
+  f.draw(fc.ctx);
+  expect(fc.draws()).toBeGreaterThan(0);
+});
+
+test('karriere-kampf geht nach dem ergebnis direkt zu onEnd', () => {
+  const { k } = setup('boxing');
+  let s: Screen = new FightScreen({ ...quickSetup('boxing', 'judo', 5), mode: 'career', onEnd: () => new Marker('done') });
+  s = step(s, k, 111);
+  const f = s as FightScreen;
+  f.match.fighters[1].health = 0;
+  f.match.roundTicks = f.match.config.roundTicks - 1;
+  f.match.round = f.match.config.rounds;
+  s = until(s, k, 'fight', 3000);
+  expect(f.match.result).not.toBeNull();
+  expect(s.name).toBe('done');
+});
+
+test('weniger zuschauer bei kleinem crowd-wert', () => {
+  const a = fakeCtx();
+  const b = fakeCtx();
+  drawArena(a.ctx, 10, 0, 1);
+  drawArena(b.ctx, 10, 0, 0.3);
+  expect(b.draws()).toBeLessThan(a.draws());
+});
+
+test('sparring kostet 40 energie und zeigt müde-hinweis unter 30', () => {
+  const { p, ctx, k, back } = setup('boxing');
+  p.career.energy = 20;
+  let s: Screen = new FightScreen(sparringSetup(ctx, 'boxing', back, 3));
+  s = step(s, k, 111);
+  const f = s as FightScreen;
+  f.match.roundTicks = f.match.config.roundTicks - 2;
+  s = until(s, k, 'fight');
+  expect(s.name).toBe('sparringResult');
+  expect(p.career.energy).toBe(0);
+  const fc = fakeCtx();
+  step(s, k, 20).draw(fc.ctx);
+  expect(fc.texts.join(' ')).toMatch(/halber Ertrag/);
 });

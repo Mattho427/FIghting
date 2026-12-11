@@ -27,6 +27,12 @@ export interface ResultSummary {
 }
 
 /** Ergebnis einer Trainingseinheit (Übung oder Sparring) mit Trainer und Sprechblase. phaseT zählt ab Anzeige. */
+/** Hinweis, wenn müde trainiert wurde (Ertrag gekürzt). */
+export function tiredNote(s: SessionResult & { factor?: number }): string | null {
+  if (s.factor === undefined || s.factor >= 1) return null;
+  return s.factor >= 0.5 ? 'Müde trainiert: nur halber Ertrag' : 'Völlig erschöpft: nur ein Viertel des Ertrags';
+}
+
 export function drawSessionResult(ctx: CanvasRenderingContext2D, gym: StyleId, s: SessionResult, sum: ResultSummary,
   phaseT: number, line: string): void {
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -46,6 +52,8 @@ export function drawSessionResult(ctx: CanvasRenderingContext2D, gym: StyleId, s
   }
   text(ctx, sum.detail, cx, box.y + 178, 18, '#e0e0e0', 'center', UI_FONT, false);
   text(ctx, `+${s.xp} EP`, cx, box.y + 224, 34, '#ffeb3b');
+  const tired = tiredNote(s);
+  if (tired) text(ctx, tired, cx, box.y + 250, 15, '#ffb74d', 'center', UI_FONT, false);
   const gains = Object.entries(s.gains) as [StatKey, number][];
   if (!gains.length) text(ctx, 'Kein Wertezuwachs – du bist an der Decke dieses Rangs.', cx, box.y + 270, 17, '#bdbdbd', 'center', UI_FONT, false);
   gains.forEach(([k, v], i) => {

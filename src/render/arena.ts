@@ -38,8 +38,11 @@ function makeCrowd(): Spectator[] {
   return out.sort((a, b) => a.y - b.y);
 }
 
-/** Lagerhallen-Hintergrund mit Zuschauern, Lampen und Matte. `t` in Ticks, `hype` 0..1 bewegt die Menge. */
-export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0): void {
+/**
+ * Lagerhallen-Hintergrund mit Zuschauern, Lampen und Matte. `t` in Ticks, `hype` 0..1 bewegt die Menge,
+ * `fill` 0..1 ist der Anteil der besetzten Plätze (Karriere: je bekannter, desto voller).
+ */
+export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fill = 1): void {
   // Wand
   const wall = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
   wall.addColorStop(0, '#0b0b0f');
@@ -116,7 +119,8 @@ export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0): v
 
   // Zuschauer
   if (!crowd) crowd = makeCrowd();
-  for (const c of crowd) {
+  for (const [i, c] of crowd.entries()) {
+    if (((i * 37) % 100) / 100 >= fill) continue;
     const bob = Math.sin(t * (0.08 + hype * 0.12) + c.phase) * (1.5 + hype * 4);
     const col = Math.round(255 * c.shade);
     ctx.fillStyle = `rgb(${col}, ${col - 2}, ${col + 3})`;

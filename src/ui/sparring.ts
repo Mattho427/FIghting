@@ -1,7 +1,8 @@
 import type { KeyboardInput } from '../core/input';
 import { GYMS } from '../gyms/data';
 import { buildStyle } from '../progress/profile';
-import { applySession, type SessionResult } from '../progress/training';
+import type { SessionResult } from '../progress/training';
+import { train } from '../career/week';
 import { VIEW_H, VIEW_W } from '../render/arena';
 import { drawGymScene } from '../render/gyms';
 import { scaleStyle } from '../sim/scale';
@@ -64,7 +65,7 @@ export class SparringResultScreen implements Screen {
 
   constructor(private ctx: GameContext, readonly gym: StyleId, readonly match: Match, private back: () => Screen) {
     this.quality = sparringQuality(match);
-    this.session = applySession(activeProfile(ctx), gym, 'sparring', this.quality);
+    this.session = train(activeProfile(ctx), gym, 'sparring', this.quality);
     void ctx.save();
     const lines = GYMS[gym].trainer.lines;
     this.line = this.quality >= 0.5 ? pick(lines.praise) : pick(lines.scold);

@@ -3,7 +3,8 @@ import { DRILL_INFO } from '../drills/info';
 import type { DrillId } from '../drills/types';
 import { GYMS } from '../gyms/data';
 import { STAT_LABELS } from '../progress/labels';
-import { MAX_RANK, RANK_XP, applySession, canQuickTrain, rankName, statCap, trainedStats, visitGym, type SessionResult, type StatKey } from '../progress/training';
+import { train, type TrainResult } from '../career/week';
+import { MAX_RANK, RANK_XP, canQuickTrain, rankName, statCap, trainedStats, visitGym, type StatKey } from '../progress/training';
 import { VIEW_H, VIEW_W } from '../render/arena';
 import { drawGymScene } from '../render/gyms';
 import { text } from '../render/hud';
@@ -15,6 +16,7 @@ import { STYLES } from '../sim/styles';
 import type { StyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { DrillScreen } from './drill';
+import { tiredNote } from './session';
 import { FightScreen, type Screen } from './screens';
 import { sparringSetup } from './sparring';
 import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, footer, inRect, panel, pick, speech, wrap, wrapText, type Rect } from './widgets';
@@ -29,7 +31,7 @@ export class GymScreen implements Screen {
   private focusIndex = 0;
   private t = 0;
   private line: string;
-  private quick: SessionResult | null = null;
+  private quick: TrainResult | null = null;
   private _mode: GymMode = 'menu';
 
   constructor(private ctx: GameContext, readonly gym: StyleId, private back: () => Screen) {
@@ -90,7 +92,7 @@ export class GymScreen implements Screen {
   private runQuick(): void {
     const p = activeProfile(this.ctx);
     const focus = this.focusList[this.focusIndex];
-    this.quick = applySession(p, this.gym, 'quick', 1, focus);
+    this.quick = train(p, this.gym, 'quick', 1, focus);
     void this.ctx.save();
     this.line = pick(GYMS[this.gym].trainer.lines.quick);
     this._mode = 'quickResult';
@@ -208,6 +210,8 @@ export class GymScreen implements Screen {
       if (!gains.length) text(ctx, 'Diesmal kein Zuwachs – du bist an der Decke.', r.x + r.w / 2, r.y + 90, 16, '#e0e0e0', 'center', UI_FONT, false);
       gains.forEach(([k, v], i) => text(ctx, `${STAT_LABELS[k]} +${v.toFixed(1)}`, r.x + r.w / 2, r.y + 84 + i * 30, 24, '#a5d6a7'));
       text(ctx, `+${this.quick.xp} EP`, r.x + r.w / 2, r.y + 150, 26, '#ffeb3b');
+      const tired = tiredNote(this.quick);
+      if (tired) text(ctx, tired, r.x + r.w / 2, r.y + 174, 14, '#ffb74d', 'center', UI_FONT, false);
       text(ctx, 'Enter weiter', r.x + r.w / 2, r.y + 194, 16, '#bdbdbd', 'center', UI_FONT, false);
     }
     footer(ctx, this._mode === 'menu' ? '↑/↓ wählen · Enter los · Esc zurück ins Viertel' : '↑/↓ wählen · Enter bestätigen · Esc zurück');

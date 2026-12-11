@@ -24,7 +24,7 @@ export class AiController {
   private breakClinch = false;
   private clinchStart = -1;
 
-  constructor(seed: number, private reaction = 14) {
+  constructor(seed: number, readonly reaction = 14) {
     this.rng = { seed: seed >>> 0 || 1 };
   }
 

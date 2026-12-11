@@ -2,6 +2,7 @@ import { AiController } from '../ai/ai';
 import type { Intent, KeyboardInput } from '../core/input';
 import { Animator } from '../render/animator';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
+import type { Accessory } from '../render/accessories';
 import { drawFigure } from '../render/figure';
 import { FONT, controlsHint, drawHud, newHudState, text, type HudState } from '../render/hud';
 import { STANCES } from '../render/poses';
@@ -20,7 +21,7 @@ export interface Screen {
   click?(x: number, y: number): Screen | null;
 }
 
-export type FightMode = 'quick' | 'underground' | 'sparring';
+export type FightMode = 'quick' | 'underground' | 'sparring' | 'career';
 
 /** Alles, was ein Kampf braucht: fertige Stildaten, Namen, Regeln, Kulisse und wohin es danach geht. */
 export interface FightSetup {
@@ -33,6 +34,14 @@ export interface FightSetup {
   /** Hintergrund statt der Underground-Halle (z. B. das Gym beim Sparring). */
   scene?: (ctx: CanvasRenderingContext2D, t: number) => void;
   mode: FightMode;
+  /** Ausdauer, mit der du (Seite 0) startest (Karriere: müde in den Kampf). */
+  p1Stamina?: number;
+  /** Reaktionszeit der KI in Ticks (Standard 14). */
+  aiReaction?: number;
+  /** Anteil der Zuschauer in der Halle 0..1 (Standard 1). */
+  crowd?: number;
+  /** Zubehör (Tattoos, Narben, …) je Seite. */
+  accessories?: [Accessory[], Accessory[]];
   /** Nächster Bildschirm nach dem Kampf; m.result ist null, wenn in der Pause abgebrochen wurde. */
   onEnd: (m: Match) => Screen;
 }
@@ -209,13 +218,18 @@ export class FightScreen implements Screen {
 
   constructor(readonly setup: FightSetup) {
     this.match = createMatchFromDefs(setup.p1, setup.p2, setup.seed, setup.config);
-    this.ai = new AiController(setup.seed * 31 + 7);
+    this.ai = new AiController(setup.seed * 31 + 7, setup.aiReaction ?? 14);
+    if (setup.p1Stamina !== undefined) this.match.fighters[0].stamina = Math.max(0, Math.min(100, setup.p1Stamina));
     this.hud = newHudState(setup.names);
     this.captureFigures();
   }
 
   get mode(): FightMode {
     return this.setup.mode;
+  }
+
+  get aiReaction(): number {
+    return this.ai.reaction;
   }
 
   /** Neuer Kampf mit denselben Einstellungen (Revanche). */
@@ -249,7 +263,7 @@ export class FightScreen implements Screen {
     this.updateEffects();
     if (m.result) {
       this.overTicks++;
-      if (this.overTicks > 150) return this.mode === 'sparring' ? this.setup.onEnd(m) : new ResultScreen(this);
+      if (this.overTicks > 150) return this.mode === 'sparring' || this.mode === 'career' ? this.setup.onEnd(m) : new ResultScreen(this);
     }
     return null;
   }
@@ -300,7 +314,7 @@ export class FightScreen implements Screen {
     ctx.save();
     if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
-    else drawArena(ctx, m.tick + this.intro, this.anim.hype);
+    else drawArena(ctx, m.tick + this.intro, this.anim.hype, this.setup.crowd ?? 1);
     const figs = this.figures;
     const xs = new Set<number>();
     for (const f of figs) {
@@ -310,7 +324,8 @@ export class FightScreen implements Screen {
     }
     for (const f of figs) {
       const fighter = m.fighters[f.side];
-      drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash }, f.part);
+      drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror),
+        { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side] }, f.part);
     }
     for (const s of this.sparks) {
       ctx.globalAlpha = Math.min(1, s.life / 12);

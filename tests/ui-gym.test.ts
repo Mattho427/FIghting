@@ -7,6 +7,7 @@ import type { DrillScreen } from '../src/ui/drill';
 import { GymScreen } from '../src/ui/gym';
 import { HubScreen } from '../src/ui/hub';
 import { perfectBot, runDrill } from './drillbot';
+import { fakeCtx } from './fakecanvas';
 import { FakeKeys, Marker, MemoryStore, key, step } from './uikeys';
 
 function setup(base: FighterProfile['baseStyle'] = 'boxing') {
@@ -89,4 +90,35 @@ test('esc in der übung bricht ohne fortschritt ab', () => {
   expect(s.name).toBe('gym');
   expect(p).toEqual(snap);
   expect(store.saves).toHaveLength(0);
+});
+
+test('schnelltraining kostet 15 energie', () => {
+  const p = createProfile('Kim', 'boxing', defaultAppearance('boxing'), 'k1');
+  const ctx = createContext(new MemoryStore([p, null, null]), [p, null, null]);
+  ctx.active = 0;
+  const k = new FakeKeys();
+  let s: ReturnType<typeof step> = new GymScreen(ctx, 'boxing', () => new Marker('hub'));
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  expect((s as GymScreen).mode).toBe('quick');
+  s = key(s, k, 'Enter');
+  expect((s as GymScreen).mode).toBe('quickResult');
+  expect(p.career.energy).toBe(85);
+});
+
+test('schnelltraining müde: hinweis auf halben ertrag', () => {
+  const p = createProfile('Kim', 'boxing', defaultAppearance('boxing'), 'k1');
+  p.career.energy = 10;
+  const ctx = createContext(new MemoryStore([p, null, null]), [p, null, null]);
+  ctx.active = 0;
+  const k = new FakeKeys();
+  let s: ReturnType<typeof step> = new GymScreen(ctx, 'boxing', () => new Marker('hub'));
+  for (let i = 0; i < 3; i++) s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  s = key(s, k, 'Enter');
+  const fc = fakeCtx();
+  s.draw(fc.ctx);
+  expect(fc.texts.join(' ')).toMatch(/halber Ertrag/);
 });

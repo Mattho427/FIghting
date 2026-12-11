@@ -5,7 +5,8 @@ import { DRILL_INFO, callKeys } from '../drills/info';
 import type { Drill, DrillCall, DrillId, DrillResult } from '../drills/types';
 import { GYMS } from '../gyms/data';
 import { buildStyle } from '../progress/profile';
-import { applySession, type SessionResult } from '../progress/training';
+import type { SessionResult } from '../progress/training';
+import { train } from '../career/week';
 import { Animator, type RenderFigure } from '../render/animator';
 import { VIEW_W, drawShadow } from '../render/arena';
 import { drawFigure, type FigureLook } from '../render/figure';
@@ -60,7 +61,7 @@ export class DrillScreen implements Screen {
   private finish(): void {
     const r = this.drill.result();
     this.result = r;
-    this.session = applySession(activeProfile(this.ctx), this.gym, 'drill', r.quality);
+    this.session = train(activeProfile(this.ctx), this.gym, 'drill', r.quality);
     void this.ctx.save();
     const lines = GYMS[this.gym].trainer.lines;
     this.line = r.stars >= 3 ? pick(lines.praise) : pick(lines.scold);
