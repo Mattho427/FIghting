@@ -134,7 +134,7 @@ export function sleep(p: FighterProfile): void {
       news.push(`Du bist nicht erschienen. ${o ? `„${o.nickname}“` : 'Dein Gegner'} erzählt jedem, du hättest gekniffen.`);
       c.booked = null;
     }
-    news.push(...resolveNight(p, null).slice(0, 3).map(boutText));
+    news.push(...resolveNight(p).slice(0, 3).map(boutText));
   }
   c.day += 1;
   c.energy = c.recovery.shift() ?? 100;
@@ -146,8 +146,10 @@ export function sleep(p: FighterProfile): void {
       news.push('Die Leute fragen sich, wo du steckst. Deine Bekanntheit sinkt.');
     }
   }
-  const r = rivalNews(p);
-  if (r) news.push(r);
+  if (weekdayOf(c) === 0) {
+    const r = rivalNews(p);
+    if (r) news.push(r);
+  }
   c.news = news;
   beginDay(p);
 }
