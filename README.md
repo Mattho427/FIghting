@@ -42,6 +42,14 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
 - **Trainingskampf:** Der freie Kampf aus Etappe 2 (Stil und Stärke wählbar, kein Fortschritt) liegt jetzt im Underground und kostet 20 Energie.
 - **Speichern:** Spielstände aus Etappe 2 bleiben erhalten und starten mit einer neuen Karriere in Woche 1.
 
+## Etappe 4: Ton und Feinschliff
+
+- **Ton ohne Audiodateien:** Alle Geräusche und die Musik entstehen im Browser (Web Audio), das Spiel bleibt eine einzige Datei. Schläge, Tritte, Blocks, Fehlschläge, Clinch, Takedowns und Würfe, Niederschläge, Abklopfen und die Ringglocke klingen verschieden; Treffer kommen von links oder rechts, je nachdem, wo sie landen. Auf die Pratzen im Gym klatscht es satt.
+- **Publikum:** In der Halle rauscht das Publikum, je bekannter du bist, desto lauter; es jubelt bei Kontern, Aufgaben und dem Ende eines Kampfes und raunt beim Niederschlag.
+- **Musik je Ort:** ruhige Fläche im Titelbild, ein schleppender Beat nachts im Viertel, eine leise Spieluhr zu Hause, Boom-Bap im Gym, treibend im Schnellkampf, große Trommeln am Kampfabend.
+- **Taste M:** Ton laut, leise oder aus; das Spiel merkt es sich. Ton gibt es erst nach dem ersten Tastendruck oder Klick (so wollen es die Browser).
+- **Feinschliff:** Der Spind speichert einmal beim Verlassen und passt auch mit allen Submissions auf den Bildschirm. Der Hinweis zum Speichern im Browser kommt nur einmal. Weiterspielen mitten am Tag zeigt „Weiter geht’s“ statt „Guten Morgen“, Samstagabend nach dem Kampf „Guten Abend“. Revanche-Einheiten zählen nur, wenn du mit mindestens 30 Energie trainierst.
+
 ## Steuerung
 
 | Lage | Tasten |
@@ -51,7 +59,7 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
 | Clinch | I Takedown/Wurf · ↓+I Guard ziehen (BJJ) · J/K/L kurze Schläge, Knie · vom Gegner weg halten: lösen |
 | Boden | I Pass/Sweep/Befreien (mit ←/→ Richtung) · L Submission · J/K Schläge · ↑+I aufstehen · Leertaste + gleiche Richtung wie der Gegner: abwehren |
 | Submission | J im Rhythmus drücken (Hämmern zählt kaum) |
-| Allgemein | Esc Pause |
+| Allgemein | Esc Pause · M Ton laut/leise/aus |
 
 ## Entwicklung
 
@@ -68,4 +76,4 @@ node tests/e2e/week.mjs http://localhost:5173/     # Browser-Test Woche: Angebot
 
 `?gym=boxing` (oder ein anderer Stil) zeigt die Kulisse eines Gyms, `&t=30` hält sie bei einem festen Zeitpunkt an.
 
-Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und Viertel auf Canvas, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2) und `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3).
+Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und Viertel auf Canvas, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2) und `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3).
