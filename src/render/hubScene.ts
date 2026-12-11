@@ -3,8 +3,8 @@ import { STYLE_ORDER } from '../sim/styles';
 import type { StyleId } from '../sim/types';
 import { VIEW_H, VIEW_W, box, disc, glow, label, line, osc, poly, seeded, vgrad } from './gyms/common';
 
-export type HubEntry = StyleId | 'underground' | 'locker';
-export const HUB_ENTRIES: HubEntry[] = [...STYLE_ORDER, 'underground', 'locker'];
+export type HubEntry = StyleId | 'underground' | 'home';
+export const HUB_ENTRIES: HubEntry[] = [...STYLE_ORDER, 'underground', 'home'];
 /** Abstand der Türen in der Straße. */
 export const DOOR_GAP = 300;
 export const STREET_Y = 600;
@@ -26,7 +26,7 @@ const FACADE: Record<HubEntry, { wall: string; trim: string; light: string }> = 
   bjj: { wall: '#3d4448', trim: '#66bb6a', light: '170, 240, 170' },
   karate: { wall: '#4b3d30', trim: '#8d6e4a', light: '255, 120, 110' },
   underground: { wall: '#1a1416', trim: '#3a1f22', light: '229, 57, 53' },
-  locker: { wall: '#2b3136', trim: '#546e7a', light: '200, 220, 255' },
+  home: { wall: '#3a3431', trim: '#6d5f57', light: '255, 214, 150' },
 };
 
 const STARS = (() => {
@@ -45,8 +45,8 @@ const SKYLINE = (() => {
 })();
 
 function sign(ctx: CanvasRenderingContext2D, e: HubEntry, x: number, t: number, i: number): void {
-  const text = e === 'underground' ? 'UNDERGROUND' : e === 'locker' ? 'SPIND' : GYMS[e].sign.text;
-  const color = e === 'underground' ? '#e53935' : e === 'locker' ? '#b0bec5' : GYMS[e].sign.color;
+  const text = e === 'underground' ? 'UNDERGROUND' : e === 'home' ? 'ZUHAUSE' : GYMS[e].sign.text;
+  const color = e === 'underground' ? '#e53935' : e === 'home' ? '#ffcc80' : GYMS[e].sign.color;
   const flick = e === 'underground' || e === 'kickboxing' ? (osc(t, 7, i) > 0.97 ? 0.3 : 1) : 1;
   const w = Math.min(250, 24 + text.length * 14);
   box(ctx, x - w / 2, 196, w, 44, '#0d0b0e');
@@ -86,13 +86,23 @@ function facade(ctx: CanvasRenderingContext2D, e: HubEntry, x: number, t: number
     glow(ctx, x, dy, 70, '229, 57, 53', 0.4);
     line(ctx, x - 80, dy + 10, x - 80, STREET_Y, 4, '#4a4a4a');
     line(ctx, x + 80, dy + 10, x + 80, STREET_Y, 4, '#4a4a4a');
-  } else if (e === 'locker') {
-    box(ctx, x - dw / 2, dy, dw, dh, '#37474f');
-    for (let k = 0; k < 3; k++) {
-      box(ctx, x - dw / 2 + 6 + k * 30, dy + 8, 26, dh - 16, '#546e7a');
-      for (let v = 0; v < 4; v++) box(ctx, x - dw / 2 + 12 + k * 30, dy + 18 + v * 6, 14, 2, '#263238');
-      disc(ctx, x - dw / 2 + 28 + k * 30, dy + 80, 2.5, '#cfd8dc');
+  } else if (e === 'home') {
+    // Hauseingang: Holztür mit Glaseinsatz, Klingelschilder, Briefkästen, warmes Treppenhauslicht
+    box(ctx, x - dw / 2 - 8, dy - 8, dw + 16, dh + 8, f.trim);
+    box(ctx, x - dw / 2, dy, dw, dh, '#4e342e');
+    vgrad(ctx, x - dw / 2 + 14, dy + 14, dw - 28, 70, [[0, `rgba(${f.light}, 0.7)`], [1, `rgba(${f.light}, 0.25)`]]);
+    line(ctx, x, dy + 14, x, dy + 84, 2, '#4e342e');
+    box(ctx, x - dw / 2 + 12, dy + 96, dw - 24, 6, '#3e2723');
+    disc(ctx, x + dw / 2 - 14, dy + dh / 2 + 10, 3.5, '#ffcc80');
+    box(ctx, x + dw / 2 + 14, dy + 40, 26, 54, '#cfd8dc');
+    for (let k = 0; k < 5; k++) {
+      box(ctx, x + dw / 2 + 17, dy + 44 + k * 10, 14, 6, '#eceff1');
+      disc(ctx, x + dw / 2 + 35, dy + 47 + k * 10, 2, '#455a64');
     }
+    box(ctx, x - dw / 2 - 44, dy + 60, 32, 40, '#455a64');
+    box(ctx, x - dw / 2 - 40, dy + 66, 24, 4, '#263238');
+    glow(ctx, x, dy - 14, 60, f.light, 0.5);
+    disc(ctx, x, dy - 14, 6, `rgba(${f.light}, 0.95)`);
   } else {
     box(ctx, x - dw / 2 - 6, dy - 6, dw + 12, dh + 6, f.trim);
     box(ctx, x - dw / 2, dy, dw, dh, '#120f12');
@@ -103,7 +113,7 @@ function facade(ctx: CanvasRenderingContext2D, e: HubEntry, x: number, t: number
   sign(ctx, e, x, t, i);
 }
 
-/** Das Viertel bei Nacht: Skyline, Straßenlaternen, sieben Gym-Eingänge, Underground und Spind. camX = linker Bildrand in der Straße. */
+/** Das Viertel bei Nacht: Skyline, Straßenlaternen, sieben Gym-Eingänge, Underground und Zuhause. camX = linker Bildrand in der Straße. */
 export function drawHubScene(ctx: CanvasRenderingContext2D, t: number, camX: number, selected: number): void {
   vgrad(ctx, 0, 0, VIEW_W, 420, [[0, '#06070f'], [0.6, '#151a33'], [1, '#2a2340']]);
   for (const s of STARS) {
@@ -140,7 +150,7 @@ export function drawHubScene(ctx: CanvasRenderingContext2D, t: number, camX: num
   HUB_ENTRIES.forEach((e, i) => {
     const x = doorX(i);
     if (x + DOOR_GAP < camX || x - DOOR_GAP > camX + VIEW_W) return;
-    const c = e === 'underground' ? '#e53935' : e === 'locker' ? '#b0bec5' : GYMS[e].sign.color;
+    const c = e === 'underground' ? '#e53935' : e === 'home' ? '#ffcc80' : GYMS[e].sign.color;
     ctx.globalAlpha = 0.18 + 0.05 * osc(t, 80, i);
     box(ctx, x - 60, STREET_Y + 50, 120, 6, c);
     box(ctx, x - 40, STREET_Y + 64, 80, 4, c);

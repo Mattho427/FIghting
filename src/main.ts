@@ -9,6 +9,7 @@ import { text } from './render/hud';
 import { LocalStore, openStore } from './save/store';
 import { createContext, loadInto, type Enter } from './ui/context';
 import { HubScreen } from './ui/hub';
+import { MorningScreen } from './ui/morning';
 import { FightScreen, type Screen } from './ui/screens';
 import { TitleScreen } from './ui/title';
 
@@ -31,7 +32,7 @@ function start(): void {
   // Spielstand im Hintergrund öffnen (Datenbank oder Browser); bis dahin wartet „Mein Kämpfer“.
   const career = createContext(new LocalStore(null), [null, null, null]);
   void loadInto(career, openStore());
-  const enter: Enter = (c) => new HubScreen(c, () => new TitleScreen(c, enter));
+  const enter: Enter = (c) => new MorningScreen(c, () => new HubScreen(c, () => new TitleScreen(c, enter)));
   let screen: Screen = new TitleScreen(career, enter);
   const game = { get screen() { return screen; }, ctx: career };
   (window as unknown as { __game: typeof game }).__game = game;

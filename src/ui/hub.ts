@@ -6,9 +6,10 @@ import { VIEW_H, VIEW_W } from '../render/arena';
 import { DOOR_GAP, HUB_ENTRIES, STREET_Y, doorX, drawHubScene, streetWidth, type HubEntry } from '../render/hubScene';
 import { text } from '../render/hud';
 import { STYLES } from '../sim/styles';
+import { dayLabel, drawEnergy, fightTonight } from './careerWidgets';
 import { activeProfile, type GameContext } from './context';
 import { GymScreen } from './gym';
-import { LockerScreen } from './locker';
+import { HomeScreen } from './home';
 import type { Screen } from './screens';
 import { UndergroundScreen } from './underground';
 import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, footer, panel, wrap } from './widgets';
@@ -39,7 +40,7 @@ export class HubScreen implements Screen {
     const e = HUB_ENTRIES[i];
     const here = () => new HubScreen(this.ctx, this.back, i);
     if (e === 'underground') return new UndergroundScreen(this.ctx, here);
-    if (e === 'locker') return new LockerScreen(this.ctx, here);
+    if (e === 'home') return new HomeScreen(this.ctx, here);
     return new GymScreen(this.ctx, e, here);
   }
 
@@ -78,7 +79,7 @@ export class HubScreen implements Screen {
 
   private info(e: HubEntry): [string, string, string] {
     if (e === 'underground') return ['UNDERGROUND', 'Kämpfe gegen Gegner aller Stile', 'Gegnerstärke wählbar: Neuling bis Meister'];
-    if (e === 'locker') return ['SPIND', 'Werte, Ränge, Techniken, Aussehen', 'Hier legst du fest, was auf J, K, L liegt'];
+    if (e === 'home') return ['ZUHAUSE', 'Bett, Spind und Kalender', 'Schlafen beendet den Tag · im Spind legst du fest, was auf J, K, L liegt'];
     const g = GYMS[e];
     const p = activeProfile(this.ctx);
     const r = p.ranks[e]?.rank ?? 0;
@@ -109,6 +110,10 @@ export class HubScreen implements Screen {
     text(ctx, more, VIEW_W / 2, r.y + 84, 15, '#bdbdbd', 'center', UI_FONT, false);
     text(ctx, p.name.toUpperCase(), 24, 30, 26, '#ffffff', 'left');
     text(ctx, `Grundstil ${STYLES[p.baseStyle].name}`, 24, 58, 16, '#bdbdbd', 'left', UI_FONT, false);
+    const c = p.career;
+    text(ctx, dayLabel(c), 24, 88, 18, '#ffffff', 'left', UI_FONT);
+    drawEnergy(ctx, 24, 110, 200, c.energy);
+    if (fightTonight(c)) text(ctx, 'Heute Kampfabend!', 24, 158, 22, '#ffca28', 'left');
     footer(ctx, '←/→ gehen · Enter hinein · Esc Titelbild');
   }
 }
