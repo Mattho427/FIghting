@@ -31,6 +31,7 @@ export function applyHit(m: Match, attacker: Side, move: MoveDef, mult: number, 
     side: attacker,
     x: def.x,
     strength: dmg,
+    strike: move.kind,
     text: o.counter && !o.blocked ? 'KONTER!' : undefined,
   });
   return dmg;

@@ -1,3 +1,5 @@
+import { cuesFor } from '../audio/cues';
+import { sound } from '../audio/sound';
 import { emptyButtons, makeIntent, type Buttons, type Intent } from '../core/input';
 import { random, type Rng } from '../core/rng';
 import { ARENA_LEFT, ARENA_RIGHT, CLINCH_DISTANCE } from '../sim/constants';
@@ -130,6 +132,8 @@ export abstract class DrillBase implements Drill {
       rng.seed = saved;
       random(rng);
     }
+    // In Übungen fängt der Trainer deine Schläge mit Pratzen ab: das soll satt klatschen, nicht nach Block klingen.
+    sound().cues(cuesFor(this.match.events.map((e) => (e.type === 'block' && e.side === 0 ? { ...e, type: 'hit' as const } : e))));
     this.update(pi, prev, this.match.events);
     this.keepSafe();
     if (this.trainerLine !== null && this.tick >= this.lineUntil) this.trainerLine = null;

@@ -237,6 +237,8 @@ export interface MatchEvent {
   text?: string;
   x?: number;
   strength?: number;
+  /** Schlagart bei Treffern und Blocks (für den Ton). */
+  strike?: StrikeKind;
 }
 
 export interface MatchConfig {

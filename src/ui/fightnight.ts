@@ -106,7 +106,7 @@ export class FightNightScreen implements Screen {
     return this.advance();
   }
 
-  private crowd(): number {
+  get crowdFill(): number {
     return 0.35 + 0.65 * (activeProfile(this.ctx).career.fame / 100);
   }
 
@@ -198,7 +198,7 @@ export class FightNightScreen implements Screen {
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
-    drawArena(ctx, this.t, this._phase === 'card' ? 0.2 : 0.6, this.crowd());
+    drawArena(ctx, this.t, this._phase === 'card' ? 0.2 : 0.6, this.crowdFill);
     if (!this.offer) return;
     if (this._phase === 'card') this.drawCard(ctx);
     else if (this._phase === 'faceoff') this.drawFaceoff(ctx);

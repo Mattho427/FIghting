@@ -1,3 +1,5 @@
+import { cuesFor } from '../audio/cues';
+import { sound } from '../audio/sound';
 import { AiController } from '../ai/ai';
 import type { Intent, KeyboardInput } from '../core/input';
 import { Animator } from '../render/animator';
@@ -253,6 +255,7 @@ export class FightScreen implements Screen {
     const player: Intent = input.sample();
     if (this.intro > 0) {
       this.intro--;
+      if (this.intro === 0) sound().cues([{ kind: 'bell', power: 1, pan: 0 }]);
       return null;
     }
     stepMatch(m, [player, this.ai.decide(m, 1)]);
@@ -268,7 +271,13 @@ export class FightScreen implements Screen {
     return null;
   }
 
+  /** Wie voll die Halle ist (0..1), für Publikum und Ton. */
+  get crowdFill(): number {
+    return this.setup.crowd ?? 1;
+  }
+
   private handleEvents(events: MatchEvent[]): void {
+    sound().cues(cuesFor(events));
     for (const e of events) {
       if ((e.type === 'hit' || e.type === 'counter') && e.side !== undefined) {
         const def = this.match.fighters[1 - e.side];
@@ -314,7 +323,7 @@ export class FightScreen implements Screen {
     ctx.save();
     if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
-    else drawArena(ctx, m.tick + this.intro, this.anim.hype, this.setup.crowd ?? 1);
+    else drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill);
     const figs = this.figures;
     const xs = new Set<number>();
     for (const f of figs) {

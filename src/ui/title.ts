@@ -58,6 +58,6 @@ export class TitleScreen implements Screen {
     text(ctx, 'FIGHT', VIEW_W / 2, 238, 80, '#ffffff');
     text(ctx, 'Trainiere in sieben Gyms. Kämpfe im Untergrund.', VIEW_W / 2, 292, 22, '#e0e0e0', 'center', UI_FONT, false);
     OPTIONS.forEach((o, i) => button(ctx, i === 0 && this.ctx.loading ? 'LADE SPIELSTAND …' : o, this.rect(i), i === this.index, 34));
-    footer(ctx, '↑/↓ wählen · Enter bestätigen · oder mit der Maus');
+    footer(ctx, '↑/↓ wählen · Enter bestätigen · M Ton laut/leise/aus · oder mit der Maus');
   }
 }

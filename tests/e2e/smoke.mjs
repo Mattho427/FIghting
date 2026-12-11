@@ -59,6 +59,19 @@ await page.screenshot({ path: `${out}/pause.png` });
 await page.keyboard.press('Escape');
 await page.waitForTimeout(3000);
 await page.screenshot({ path: `${out}/fight2.png` });
+// Ton: nach den Tasten läuft der Audio-Kontext, Musik ist eingeplant, der Kampf hat Geräusche ausgelöst
+const audio = await page.evaluate(() => {
+  const a = window.__game.audio;
+  return { state: a.state, cues: a.stats.cues, notes: a.stats.notes };
+});
+if (audio.state !== 'running') await fail(`Ton läuft nicht (${audio.state})`);
+if (!(audio.notes > 0)) await fail('keine Musik eingeplant');
+if (!(audio.cues > 0)) await fail('keine Kampfgeräusche');
+await page.keyboard.press('KeyM');
+await page.waitForTimeout(200);
+await page.screenshot({ path: `${out}/toast.png` });
+const vol = await page.evaluate(() => [window.__game.audio.volumeLevel, localStorage.getItem('underground-fight.audio')]);
+if (vol[0] !== 'leise' || vol[1] !== 'leise') await fail(`M schaltet nicht auf leise: ${vol}`);
 if (errors.length) await fail('Konsolenfehler: ' + errors.join(' | '));
-console.log('OK', JSON.stringify(await state()));
+console.log('OK', JSON.stringify({ ...(await state()), audio }));
 await browser.close();

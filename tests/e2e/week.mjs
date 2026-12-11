@@ -61,8 +61,11 @@ await press('Enter');
 await expectScreen('slots', 'Mein Kämpfer');
 await press('Enter');
 await expectScreen('create', 'Platz 1');
-await page.keyboard.type('Woche', { delay: 40 });
+await page.keyboard.type('Momo', { delay: 40 });
 await press('Enter');
+// Ein M im Namen schaltet den Ton nicht um
+const typed = await page.evaluate(() => [window.__game.audio.volumeLevel, window.__game.screen.name]);
+if (typed[0] !== 'laut') await fail(`M im Namen hat den Ton umgeschaltet: ${typed[0]}`);
 await press('Enter'); // Boxen
 for (let i = 0; i < 5; i++) await press('Enter');
 await expectScreen('morning', 'Erster Morgen');

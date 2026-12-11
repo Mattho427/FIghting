@@ -16,6 +16,7 @@ import { acceptOffer, beginDay } from '../src/career/week';
 import { fakeCtx } from './fakecanvas';
 import { drawArena } from '../src/render/arena';
 import { FakeKeys, Marker, MemoryStore, key, step } from './uikeys';
+import { RecordingSink, setSound } from '../src/audio/sound';
 
 function setup(base: FighterProfile['baseStyle'] = 'boxing') {
   const p = createProfile('Kim', base, defaultAppearance(base), 'k1');
@@ -289,4 +290,26 @@ test('karriere-kampf abbrechen zählt als niederlage', () => {
   const fc = fakeCtx();
   s.draw(fc.ctx);
   expect(fc.texts.join(' ')).toMatch(/AUFGEGEBEN/);
+});
+
+test('ton: gong zum kampfbeginn, danach geräusche aus dem kampf', () => {
+  const rec = new RecordingSink();
+  setSound(rec);
+  try {
+    const k = new FakeKeys();
+    let s: Screen = new FightScreen(quickSetup('boxing', 'muaythai', 7));
+    s = step(s, k, 109);
+    expect(rec.played).toEqual([]);
+    s = step(s, k, 2);
+    expect(rec.played).toEqual(['bell']);
+    // Beide gehen aufeinander los: irgendwann trifft, blockt oder verfehlt jemand
+    for (let i = 0; i < 600 && rec.played.length < 3; i++) {
+      k.press(i % 20 < 10 ? 'ArrowRight' : 'KeyJ');
+      s = step(s, k, 1);
+    }
+    expect(rec.played.length).toBeGreaterThan(1);
+    expect((s as FightScreen).crowdFill).toBe(1);
+  } finally {
+    setSound(null);
+  }
 });
