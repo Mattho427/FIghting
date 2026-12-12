@@ -4,6 +4,7 @@ import { AiController } from '../ai/ai';
 import type { Intent, KeyboardInput } from '../core/input';
 import { Animator, drawTurned } from '../render/animator';
 import { Camera, toScreen } from '../render/camera';
+import { Ropes } from '../render/ropes';
 import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
@@ -360,7 +361,10 @@ export class FightScreen implements Screen {
     const view = this.camera.at(renderAlpha());
     this.camera.apply(ctx, view);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
-    else drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill);
+    else {
+      drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill);
+      this.ropes.drawBack(ctx);
+    }
     const figs = this.history.at(renderAlpha());
     const xs = new Set<number>();
     for (const f of figs) {
@@ -373,6 +377,7 @@ export class FightScreen implements Screen {
       drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror),
         { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter) }, f.part));
     }
+    if (!this.setup.scene) this.ropes.drawFront(ctx);
     for (const s of this.sparks) {
       ctx.globalAlpha = Math.min(1, s.life / 12);
       ctx.fillStyle = s.color;
@@ -426,10 +431,18 @@ export class FightScreen implements Screen {
   private history = new FigureHistory();
   /** Folgt den Kämpfern und zoomt heran (nur die Welt, nicht Anzeige und Einblendungen). */
   readonly camera = new Camera();
+  /** Ringseile (nur in der Arena), schwingen, wenn jemand hineindrückt. */
+  readonly ropes = new Ropes();
+  private ropeTick = -1;
 
   /** Nach jedem Tick aufgerufen, damit draw() die aktuellen Figuren hat (gezeichnet als Zwischenbild). */
   captureFigures(): void {
     this.history.push(this.anim.update(this.match), this.match.tick);
+    if (this.match.tick !== this.ropeTick) {
+      this.ropeTick = this.match.tick;
+      const m = this.match;
+      this.ropes.update([m.fighters[0].x, m.fighters[1].x], [0, 1].map((i) => m.knockdown?.downed === i));
+    }
     this.camera.update(this.match);
   }
 }

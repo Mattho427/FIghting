@@ -140,6 +140,50 @@ function arenaFloor(ctx: CanvasRenderingContext2D): void {
     ctx.ellipse(x, y, rx, rx * 0.22, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Logo in der Mitte, flach in die Matte gemalt (abgerieben)
+  ctx.save();
+  ctx.translate(640, 652);
+  ctx.scale(1, 0.3);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 62px Impact, "Arial Black", sans-serif';
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillText('UNDERGROUND', 4, 10);
+  ctx.fillStyle = 'rgba(232, 214, 196, 0.15)';
+  ctx.fillText('UNDERGROUND', 0, 0);
+  ctx.strokeStyle = 'rgba(232, 214, 196, 0.12)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 250, 70, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  // Abrieb: helle Schleifspuren, wo am meisten gekämpft wird
+  const wear = rng(57);
+  for (let i = 0; i < 26; i++) {
+    const x = 300 + wear() * 680;
+    const y = 615 + wear() * 80;
+    ctx.fillStyle = `rgba(255, 220, 200, ${(0.02 + wear() * 0.03).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 10 + wear() * 40, 2 + wear() * 5, (wear() - 0.5) * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Klebeband über den Nähten der Mattenteile (in Perspektive)
+  for (let i = 1; i < 7; i++) {
+    const bx = 150 + (980 * i) / 7;
+    const fx = 60 + (1160 * i) / 7;
+    ctx.strokeStyle = 'rgba(200, 196, 186, 0.16)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(bx, 600);
+    ctx.lineTo(fx, 700);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(bx + 3, 600);
+    ctx.lineTo(fx + 3.5, 700);
+    ctx.stroke();
+  }
   ctx.restore();
   // Rand: abgewetztes Klebeband
   ctx.strokeStyle = 'rgba(230,230,220,0.35)';
@@ -149,8 +193,16 @@ function arenaFloor(ctx: CanvasRenderingContext2D): void {
   for (const [x, y] of mat.slice(1)) ctx.lineTo(x, y);
   ctx.closePath();
   ctx.stroke();
+  // Mattenrand: dicke Kante zum Betonboden
+  const apron = ctx.createLinearGradient(0, 700, 0, 712);
+  apron.addColorStop(0, '#4a1717');
+  apron.addColorStop(1, '#1c0909');
+  ctx.fillStyle = apron;
+  ctx.fillRect(60, 700, 1160, 12);
+  ctx.fillStyle = 'rgba(255, 200, 180, 0.18)';
+  ctx.fillRect(60, 700, 1160, 1.5);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(60, 700, 1160, 4);
+  ctx.fillRect(60, 712, 1160, 4);
 }
 
 /** Rückwand mit Lampen, Lichtkegeln, Licht auf der Wand, Rauch und Randabdunklung – einmal gezeichnet. */
