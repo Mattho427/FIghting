@@ -305,3 +305,16 @@ test('zuhause nach abgebrochenem kampf: keine „verpasst“-warnung, sondern de
   expect(s.name).toBe('morning');
   expect(p.career.record.losses).toBe(1);
 });
+
+test('zuhause und spind zeigen kraft, kondition und muskeln', async () => {
+  const { p, ctx, back } = setup();
+  p.fitness.muscle = 37.6;
+  const { LockerScreen } = await import('../src/ui/locker');
+  for (const s of [new HomeScreen(ctx, back), new LockerScreen(ctx, back)]) {
+    const all = textsOf(s);
+    expect(all, s.name).toContain('Muskeln');
+    expect(all, s.name).toContain('Schlagkraft');
+    expect(all, s.name).toContain('Kondition');
+    expect(all, s.name).toMatch(/\b38\b/);
+  }
+});

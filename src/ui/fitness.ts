@@ -220,25 +220,20 @@ export class FitnessScreen implements Screen {
     });
     const j = solvePose(pose, x, y, 1);
     drawFigure(ctx, j, look, 'all');
-    // Hantel von der Seite: Stange als kurzer Strich, Scheibe als Kreis
+    // Langhantel quer vor dem Körper: Stange mit Scheiben an beiden Enden
     const h = j.handN;
     ctx.strokeStyle = '#b0bec5';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(h.x - 30, h.y);
-    ctx.lineTo(h.x + 30, h.y);
+    ctx.moveTo(h.x - 120, h.y);
+    ctx.lineTo(h.x + 120, h.y);
     ctx.stroke();
-    ctx.fillStyle = '#212121';
-    ctx.beginPath();
-    ctx.arc(h.x, h.y, 30, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#546e7a';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = '#90a4ae';
-    ctx.beginPath();
-    ctx.arc(h.x, h.y, 6, 0, Math.PI * 2);
-    ctx.fill();
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#212121';
+      ctx.fillRect(h.x + side * 96 - 8, h.y - 30, 16, 60);
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(h.x + side * 112 - 5, h.y - 22, 10, 44);
+    }
   }
 
   /** Laufband und Läufer im Schritt (phase). */
@@ -315,7 +310,7 @@ export class FitnessScreen implements Screen {
     } else {
       this.drawRunner(ctx, 640, 620, this.runPhase, look);
     }
-    drawFigure(ctx, solvePose({ ...STANCES.wrestling, y: STANCES.wrestling.y + Math.sin(this.t / 25) * 1.5 }, 1000, 640, -1), BODO_LOOK);
+    drawFigure(ctx, solvePose({ ...STANCES.judo, y: STANCES.judo.y + Math.sin(this.t / 25) * 1.5 }, 1000, 640, -1), BODO_LOOK);
     this.drawLane(ctx, s);
     // Anzählen, „HOCH!“ und Rückmeldung
     if (s.tick < FITNESS_INTRO - 10) {
@@ -396,7 +391,7 @@ export class FitnessScreen implements Screen {
     if (this._mode === 'result' && this._session?.kind === 'run') this.drawRunner(ctx, 700, 620, 0, look);
     else if (this._mode === 'result') this.drawLifter(ctx, 700, 640, 0, look);
     else drawFigure(ctx, solvePose({ ...STANCES[STYLES[p.baseStyle].stance], y: STANCES[STYLES[p.baseStyle].stance].y + Math.sin(this.t / 22) * 2 }, 700, 640, 1), look);
-    drawFigure(ctx, solvePose({ ...STANCES.wrestling, y: STANCES.wrestling.y + Math.sin(this.t / 25) * 1.5 }, 1000, 640, -1), BODO_LOOK);
+    drawFigure(ctx, solvePose({ ...STANCES.judo, y: STANCES.judo.y + Math.sin(this.t / 25) * 1.5 }, 1000, 640, -1), BODO_LOOK);
     speech(ctx, this.line, 1000, 430);
 
     text(ctx, 'EISENWERK', 60, 62, 46, SIGN, 'left');

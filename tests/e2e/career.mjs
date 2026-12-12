@@ -131,6 +131,22 @@ await expectScreen('gym', 'zurück im Gym');
 await press('Escape');
 await expectScreen('hub', 'zurück in der Stadt');
 
+// Eisenwerk: Studio öffnen, Hantel anspielen, abbrechen (kein Ertrag), zurück in die Stadt
+await page.evaluate(() => window.__game.screen.placeAt('fitness'));
+await page.waitForTimeout(200);
+await press('Enter');
+await expectScreen('fitness', 'Eisenwerk');
+await page.screenshot({ path: `${out}/career-fitness.png` });
+await press('Enter', 1700);
+for (let i = 0; i < 4; i++) await press('KeyJ', 400);
+if ((await page.evaluate(() => window.__game.screen.mode)) !== 'lift') await fail('Krafttraining startet nicht');
+await page.screenshot({ path: `${out}/career-lift.png` });
+await press('Escape');
+if ((await page.evaluate(() => window.__game.screen.mode)) !== 'menu') await fail('Esc bricht das Krafttraining nicht ab');
+if ((await page.evaluate(() => window.__game.ctx.slots[0].fitness.muscle)) !== 0) await fail('Abbruch hat Muskeln gebracht');
+await press('Escape');
+await expectScreen('hub', 'zurück aus dem Eisenwerk');
+
 // Neu laden: der Kämpfer ist noch da
 const saved = await page.evaluate(() => localStorage.getItem('underground-fight.v1.slot0'));
 if (!saved || !saved.includes('"Test"')) await fail('nicht im Browser gespeichert');

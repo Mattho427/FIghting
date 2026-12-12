@@ -155,7 +155,7 @@ export class LockerScreen implements Screen {
     text(ctx, 'WERTE', r.x + 16, r.y + 20, 20, ACCENT, 'left');
     text(ctx, 'Wert / Decke', r.x + r.w - 16, r.y + 20, 13, '#9e9e9e', 'right', UI_FONT, false);
     (Object.keys(STAT_LABELS) as StatKey[]).forEach((k, i) => {
-      const y = r.y + 48 + i * 25;
+      const y = r.y + 48 + i * 23;
       const v = p.stats[k];
       const cap = statCap(p, k);
       text(ctx, STAT_LABELS[k], r.x + 16, y, 14, '#e0e0e0', 'left', UI_FONT, false);
@@ -171,6 +171,15 @@ export class LockerScreen implements Screen {
       ctx.fillRect(bx + (bw * cap) / 100 - 1, y - 8, 2, 16);
       text(ctx, `${Math.round(v)} / ${Math.round(cap)}`, r.x + r.w - 16, y, 13, '#bdbdbd', 'right', UI_FONT, false);
     });
+    // Muskeln aus dem Fitnessstudio (Eisenwerk)
+    const y = r.y + 48 + Object.keys(STAT_LABELS).length * 23;
+    const m = p.fitness.muscle;
+    text(ctx, 'Muskeln', r.x + 16, y, 14, '#ffcc80', 'left', UI_FONT, false);
+    ctx.fillStyle = '#2a2326';
+    ctx.fillRect(r.x + 168, y - 5, 150, 10);
+    ctx.fillStyle = '#ffb74d';
+    ctx.fillRect(r.x + 168, y - 5, (150 * m) / 100, 10);
+    text(ctx, `${Math.round(m)} / 100`, r.x + r.w - 16, y, 13, '#bdbdbd', 'right', UI_FONT, false);
   }
 
   private drawRanks(ctx: CanvasRenderingContext2D): void {

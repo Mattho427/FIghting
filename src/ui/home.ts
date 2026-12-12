@@ -7,6 +7,7 @@ import { STYLES } from '../sim/styles';
 import { dayLabel, drawCalendar, drawEnergy, fightTonight } from './careerWidgets';
 import { activeProfile, type GameContext } from './context';
 import { LockerScreen } from './locker';
+import { STAT_LABELS } from '../progress/labels';
 import { MorningScreen } from './morning';
 import type { Screen } from './screens';
 import { ACCENT, UI_FONT, playerLook, confirmBox, drawFighterIdle, footer, inRect, panel, wrap, type Rect } from './widgets';
@@ -86,6 +87,26 @@ export class HomeScreen implements Screen {
     return 'Raus auf die Straße';
   }
 
+  /** Kleine Übersicht: was das Fitnessstudio aufbaut. */
+  private drawFitness(ctx: CanvasRenderingContext2D, r: Rect): void {
+    const p = activeProfile(this.ctx);
+    panel(ctx, r, false, 0.94);
+    const rows: [string, number, string][] = [
+      [STAT_LABELS.power, p.stats.power, '#ef5350'],
+      [STAT_LABELS.cardio, p.stats.cardio, '#66bb6a'],
+      ['Muskeln', p.fitness.muscle, '#ffb74d'],
+    ];
+    rows.forEach(([label, v, color], i) => {
+      const y = r.y + 22 + i * 26;
+      text(ctx, label, r.x + 16, y, 14, '#e0e0e0', 'left', UI_FONT, false);
+      ctx.fillStyle = '#2a2326';
+      ctx.fillRect(r.x + 130, y - 5, 200, 10);
+      ctx.fillStyle = color;
+      ctx.fillRect(r.x + 130, y - 5, 2 * Math.max(0, Math.min(100, v)), 10);
+      text(ctx, String(Math.round(v)), r.x + r.w - 16, y, 14, '#ffffff', 'right', UI_FONT, false);
+    });
+  }
+
   draw(ctx: CanvasRenderingContext2D): void {
     const p = activeProfile(this.ctx);
     const c = p.career;
@@ -103,6 +124,7 @@ export class HomeScreen implements Screen {
       text(ctx, ITEMS[i], r.x + 18, r.y + 22, 24, sel ? '#ffffff' : '#cfcfcf', 'left');
       text(ctx, this.hint(i), r.x + 18, r.y + 44, 13, '#bdbdbd', 'left', UI_FONT, false);
     }
+    this.drawFitness(ctx, { x: 60, y: 452, w: 400, h: 96 });
     if (fightTonight(c) && c.booked?.started) text(ctx, 'Dein abgebrochener Kampf zählt als Aufgabe.', VIEW_W / 2, 400, 22, '#ffb74d');
     else if (fightTonight(c)) text(ctx, 'Heute Abend ist dein Kampf – geh ins Underground!', VIEW_W / 2, 400, 22, '#ffca28');
     footer(ctx, '↑/↓ wählen · Enter los · Esc zurück in die Stadt');

@@ -87,6 +87,18 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
 - **Hinweisleiste:** Unten im Kampf zeigt eine Leiste höchstens vier Tasten mit dem, was sie gerade tun, z. B. welche Submission L gerade ansetzt.
 - **Alte Kombos:** ↓+I, ↑+I und ↓+K/L funktionieren weiter, stehen aber nicht mehr im Hinweis. Nur Guard ziehen (BJJ) bleibt ↓+I im Clinch.
 
+## Etappe 7: Fitnessstudio
+
+- **Eisenwerk:** Bodos Studio steht im Industriegebiet, gleich neben dem Sportpark. Jede Einheit kostet 25 Energie.
+- **Krafttraining (Hantel):** 12 Wiederholungen, J im Takt von „HOCH!“. Das Tempo zieht an. Bringt Schlagkraft und Muskeln.
+- **Kardio (Laufband):** etwa 20 Sekunden lang ← und → abwechselnd im Takt. Bringt Kondition.
+- **Ertrag nach Sternen:** Das Studio bringt Schlagkraft und Kondition bis 85. Wer einfach hämmert, bekommt höchstens 2 Sterne. Esc bricht ab, ohne Ertrag und ohne Energie zu kosten.
+- **Muskeln (0–100):**
+  - Sie machen deinen Kämpfer sichtbar breiter: Schultern, Oberarme und Oberschenkel bis +35 %. Das gilt im Kampf, in der Stadt und überall sonst.
+  - Im Kampf schlägst du bis zu 10 % härter, verbrauchst aber bis zu 20 % mehr Ausdauer.
+  - Nach 7 Tagen ohne Krafttraining bauen sie langsam ab.
+- **Anzeige:** Zuhause und im Spind siehst du Schlagkraft, Kondition und Muskeln.
+
 ## Steuerung
 
 | Lage | Tasten |
@@ -114,4 +126,4 @@ node tests/e2e/week.mjs http://localhost:5173/     # Browser-Test Woche: Angebot
 
 `?gym=boxing` (oder ein anderer Stil) zeigt die Kulisse eines Gyms, `&t=30` hält sie bei einem festen Zeitpunkt an.
 
-Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und die Stadt (`townScene`, `townFigure`) auf Canvas, `src/town` die Stadt als Daten (Gebäude, Hindernisse, Treffpunkte), Laufen mit Kollision und wer wo steht, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2), `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3) `docs/superpowers/specs/2026-12-12-stadt-design.md` (Etappe 5) und `docs/superpowers/specs/2026-12-12-steuerung-design.md` (Etappe 6).
+Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und die Stadt (`townScene`, `townFigure`) auf Canvas, `src/town` die Stadt als Daten (Gebäude, Hindernisse, Treffpunkte), Laufen mit Kollision und wer wo steht, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/fitness` Fitnessstudio (Taktspiele, Ertrag, Muskeln), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2), `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3) `docs/superpowers/specs/2026-12-12-stadt-design.md` (Etappe 5) `docs/superpowers/specs/2026-12-12-steuerung-design.md` (Etappe 6) und `docs/superpowers/specs/2026-12-12-fitness-design.md` (Etappe 7).
