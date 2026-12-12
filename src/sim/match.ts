@@ -1,5 +1,6 @@
 import type { Intent } from '../core/input';
 import { BREAK_TICKS, DAZE_DECAY, ROUNDS, ROUND_TICKS, START_X } from './constants';
+import { tickDelayed } from './damage';
 import { createFighter } from './fighter';
 import { stepClinch } from './grapple';
 import { stepGround } from './ground';
@@ -70,6 +71,7 @@ export function stepMatch(m: Match, intents: [Intent, Intent]): void {
     default:
       break;
   }
+  tickDelayed(m);
   checkFinish(m);
   if (m.result) return;
   m.roundTicks++;

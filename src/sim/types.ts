@@ -160,6 +160,18 @@ export interface Fighter {
   duckTicks: number;
   /** Ticks, die vom Gegner weg gedrückt wird (Clinch lösen). */
   awayTicks: number;
+  /** 0..100: Beinschaden aus Lowkicks (langsamer, hinkt, Bein knickt weg). */
+  leg: number;
+  /** 0..100: Körperschaden (weniger Ausdauer, Lebertreffer). */
+  body: number;
+  /** 0..100: Schwellung im Gesicht (stärker benommen). */
+  swell: number;
+  /** Rechts- oder Linksauslage. */
+  stance: 'ortho' | 'south';
+  /** Bis zu diesem Tick ist die Deckung nach einer Finte offen (−1: nie). */
+  openUntil: number;
+  /** Tick, an dem ein Lebertreffer umwirft (−1: keiner). */
+  liverAt: number;
 }
 
 export type Phase = 'distance' | 'clinch' | 'ground' | 'submission' | 'knockdown' | 'roundBreak' | 'over';
@@ -240,6 +252,7 @@ export type MatchEventType =
   | 'knockdown' | 'followDown' | 'getUp'
   | 'groundAction' | 'defended' | 'position' | 'sweep' | 'escape' | 'standup' | 'refStandup' | 'groundHit'
   | 'subStart' | 'tap' | 'subEscape'
+  | 'legBuckle' | 'liverShot' | 'feinted' | 'pivot' | 'stanceSwitch'
   | 'roundEnd' | 'roundStart' | 'ko' | 'tko' | 'decision';
 
 export interface MatchEvent {
@@ -250,6 +263,8 @@ export interface MatchEvent {
   strength?: number;
   /** Schlagart bei Treffern und Blocks (für den Ton). */
   strike?: StrikeKind;
+  /** Treffer nur mit der Spitze (gestreift). */
+  glancing?: boolean;
 }
 
 export interface MatchConfig {

@@ -1,4 +1,5 @@
 import { LOW_STAMINA } from './constants';
+import { maxStamina } from './zones';
 import type { Dir, Fighter, Side, StyleDef } from './types';
 
 export function createFighter(style: StyleDef, side: Side, x: number, alt: boolean): Fighter {
@@ -21,6 +22,12 @@ export function createFighter(style: StyleDef, side: Side, x: number, alt: boole
     defendLockout: 0,
     duckTicks: 0,
     awayTicks: 0,
+    leg: 0,
+    body: 0,
+    swell: 0,
+    stance: 'ortho',
+    openUntil: -1,
+    liverAt: -1,
   };
 }
 
@@ -36,8 +43,12 @@ export function spendStamina(f: Fighter, n: number): void {
   f.stamina = Math.max(0, f.stamina - n * efficiency * bulk);
 }
 
+/** Erholung; Körperschaden bremst sie und begrenzt die erreichbare Ausdauer. */
 export function regenStamina(f: Fighter, mult = 1): void {
-  f.stamina = Math.min(100, f.stamina + (0.1 + (f.style.stats.cardio / 100) * 0.12) * mult);
+  const cap = maxStamina(f);
+  if (f.stamina >= cap) return;
+  const k = mult * (1 - f.body / 200);
+  f.stamina = Math.min(cap, f.stamina + (0.1 + (f.style.stats.cardio / 100) * 0.12) * k);
 }
 
 export function powerMult(f: Fighter): number {

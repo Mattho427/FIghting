@@ -5,6 +5,7 @@ import { enterGround } from './ground';
 import { addPoints, decide } from './scoring';
 import { applyStance, separate } from './standup';
 import type { Dir, Match, ResultMethod, Side } from './types';
+import { ZONE_RECOVERY, maxStamina } from './zones';
 
 export function endMatch(m: Match, winner: Side | null, method: ResultMethod, detail: string): void {
   if (m.result) return;
@@ -75,6 +76,7 @@ export function stepKnockdown(m: Match, intents: [Intent, Intent]): void {
 }
 
 export function endRound(m: Match): void {
+  for (const f of m.fighters) f.liverAt = -1;
   m.clinch = null;
   m.ground = null;
   m.submission = null;
@@ -99,7 +101,9 @@ export function stepRoundBreak(m: Match): void {
   for (const f of m.fighters) {
     f.x = START_X[f.side];
     f.facing = (f.side === 0 ? 1 : -1) as Dir;
-    f.stamina = Math.min(100, f.stamina + 60);
+    f.stamina = Math.min(maxStamina(f), f.stamina + 60);
+    f.leg = Math.max(0, f.leg - ZONE_RECOVERY);
+    f.body = Math.max(0, f.body - ZONE_RECOVERY);
     f.daze = 0;
     f.health = Math.min(100, f.health + 8);
     f.duckTicks = 0;

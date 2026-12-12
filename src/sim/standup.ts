@@ -5,8 +5,14 @@ import { frames, powerMult, regenStamina, setAction, spendStamina } from './figh
 import { tickGrappleDistance, tryStartGrappleFromDistance } from './grapple';
 import type { Dir, Fighter, Match, MoveDef } from './types';
 
+/** Gehtempo; Beinschaden macht bis zu 35 % langsamer. */
 export function walkSpeed(f: Fighter): number {
-  return 1.6 + (f.style.stats.footwork / 100) * 1.6;
+  return (1.6 + (f.style.stats.footwork / 100) * 1.6) * (1 - (0.35 * f.leg) / 100);
+}
+
+/** Steht `f` mit dem Rücken nah an der Arenagrenze, der Gegner vor ihm? */
+export function atRopes(f: Fighter, opp: Fighter): boolean {
+  return (opp.x > f.x && f.x - ARENA_LEFT <= 14) || (opp.x < f.x && ARENA_RIGHT - f.x <= 14);
 }
 
 export function duckFrames(f: Fighter): number {
@@ -117,7 +123,8 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   }
   const blocked = defender.action.kind === 'block' || defender.action.kind === 'blockstun';
   const counter = !blocked && isVulnerable(defender);
-  applyHit(m, attacker.side, a.move, powerMult(attacker) * extraMult, { blocked, counter, ducking });
+  const stand = inClinch ? {} : { dist, ropes: atRopes(defender, attacker) };
+  applyHit(m, attacker.side, a.move, powerMult(attacker) * extraMult, { blocked, counter, ducking, ...stand });
   if (blocked) {
     setAction(defender, { kind: 'blockstun', frames: a.move.blockstun });
     spendStamina(defender, a.move.stamina * 0.4);
@@ -180,8 +187,10 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
   // Ausdauer
   for (const f of fs) {
     const k = f.action.kind;
-    if (k === 'idle' || k === 'walk') regenStamina(f);
-    else if (k === 'block' || k === 'duck' || k === 'blockstun') regenStamina(f, 0.4);
+    // in den Seilen erholt man sich nur halb so schnell
+    const ropes = atRopes(f, fs[1 - f.side]) ? 0.5 : 1;
+    if (k === 'idle' || k === 'walk') regenStamina(f, ropes);
+    else if (k === 'block' || k === 'duck' || k === 'blockstun') regenStamina(f, 0.4 * ropes);
   }
   separate(m);
 }
