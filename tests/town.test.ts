@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
+import { createCareer } from '../src/career/state';
+import { ROSTER } from '../src/career/roster';
 import { random } from '../src/core/rng';
-import { BUILDINGS, DISTRICTS, HUB_ENTRIES, WORLD_H, WORLD_W, buildingOf, type Rect } from '../src/town/map';
+import { BUBBLE_RANGE, catAt, crowdAt, hangouts, nearHangout, pedestrianAt, streetLine, type Hangout } from '../src/town/people';
+import { BUILDINGS, CAT_SPOTS, DISTRICTS, HUB_ENTRIES, PATHS, SPOTS, WORLD_H, WORLD_W, buildingOf, type Rect } from '../src/town/map';
 import {
   DOOR_REACH, MAX_SPEED, WALKER_R, blocked, districtAt, doorAt, facingOf, reachable, spawnFor, stepWalker,
   type Dirs, type Walker,
@@ -111,4 +114,70 @@ test('tür-bereich nur vor der tür, nicht dahinter oder weit weg', () => {
   expect(doorAt(d.x, d.y + 30)).toBe('judo');
   expect(doorAt(d.x, d.y + DOOR_REACH + 40)).toBeNull();
   expect(doorAt(d.x + DOOR_REACH + 40, d.y + 30)).toBeNull();
+});
+
+test('gegner unterwegs: gleicher tag → gleiche gegner am gleichen ort, anderer tag kann anders sein', () => {
+  const c = createCareer(77);
+  expect(hangouts(structuredClone(c))).toEqual(hangouts(c));
+  const days = Array.from({ length: 30 }, (_, d) => JSON.stringify(hangouts({ ...c, day: d })));
+  expect(new Set(days).size).toBeGreaterThan(10);
+  for (let d = 0; d < 30; d++) {
+    const n = hangouts({ ...c, day: d }).length;
+    expect(n === 1 || n === 2).toBe(true);
+  }
+});
+
+test('kralle ist unterwegs häufiger zu sehen als ein durchschnittlicher gegner', () => {
+  let total = 0, kralle = 0;
+  for (const seed of [1, 2, 3, 4, 5]) for (let d = 0; d < 400; d++) {
+    for (const h of hangouts({ ...createCareer(seed), day: d })) {
+      total++;
+      if (h.id === 'kowalski') kralle++;
+    }
+  }
+  expect(kralle).toBeGreaterThan(1.8 * (total / ROSTER.length));
+});
+
+test('zwei gegner nie am selben treffpunkt, kein treffpunkt in einem tür-bereich', () => {
+  for (const s of Object.values(SPOTS)) expect(doorAt(s.x, s.y)).toBeNull();
+  for (let d = 0; d < 200; d++) {
+    const hs = hangouts({ ...createCareer(5), day: d });
+    expect(new Set(hs.map((h) => h.spot)).size).toBe(hs.length);
+    expect(new Set(hs.map((h) => h.id)).size).toBe(hs.length);
+    for (const h of hs) expect(h).toMatchObject(SPOTS[h.spot]);
+  }
+});
+
+test('sprechblase nur in der nähe', () => {
+  const hs: Hangout[] = [{ id: 'kowalski', spot: 'kiosk', x: 1000, y: 1000 }];
+  expect(nearHangout(hs, 1000 + BUBBLE_RANGE - 5, 1000)?.id).toBe('kowalski');
+  expect(nearHangout(hs, 1000 + BUBBLE_RANGE + 5, 1000)).toBeNull();
+});
+
+test('spruch unterwegs: gebuchter gegner sagt einen vor-kampf-spruch, sonst einen unterwegs-spruch', () => {
+  const c = createCareer(9);
+  const o = ROSTER.find((r) => r.id === 'vukov')!;
+  expect(o.lines.street).toContain(streetLine(c, 'vukov'));
+  c.booked = { opponent: 'vukov', mainEvent: false, underdog: true, rival: false, rematch: false };
+  expect(o.lines.pre).toContain(streetLine(c, 'vukov'));
+});
+
+test('passanten laufen ihre runde ohne sprung, samstag mehr leute am underground', () => {
+  for (let i = 0; i < PATHS.length; i++) {
+    for (let t = 0; t < 3000; t++) {
+      const a = pedestrianAt(i, t), b = pedestrianAt(i, t + 1);
+      expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThanOrEqual(1.5);
+      if (blocked(a.x, a.y)) throw new Error(`Pfad ${i}, Tick ${t}: im Hindernis bei ${a.x},${a.y}`);
+    }
+  }
+  expect(crowdAt(true).length).toBeGreaterThan(crowdAt(false).length);
+  for (const p of crowdAt(true)) expect(doorAt(p.x, p.y)).toBeNull();
+  const u = spawnFor('underground');
+  expect(Math.hypot(SPOTS.underground.x - u.x, SPOTS.underground.y - u.y)).toBeLessThanOrEqual(150);
+});
+
+test('die katze sitzt an einem ihrer plätze, gleicher tag gleicher platz', () => {
+  const c = createCareer(3);
+  expect(CAT_SPOTS).toContainEqual(catAt(c));
+  expect(catAt(structuredClone(c))).toEqual(catAt(c));
 });

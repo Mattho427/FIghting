@@ -94,3 +94,11 @@ test('gegner nutzen alle techniken ihres grundstils (boxer hat den haken)', () =
   expect(opponentStyle(doyle, 0).moves.downL?.name).toBe(STYLES.boxing.moves.downL?.name);
   expect(opponentStyle(opponentById('arata')!, 0).submissions).toEqual([]);
 });
+
+test('jeder gegner hat zwei bis drei eigene sprüche für unterwegs', () => {
+  const all = ROSTER.flatMap((o) => o.lines.street);
+  for (const o of ROSTER) expect(o.lines.street.length, o.id).toBeGreaterThanOrEqual(2);
+  for (const o of ROSTER) expect(o.lines.street.length, o.id).toBeLessThanOrEqual(3);
+  expect(new Set(all).size).toBe(all.length);
+  for (const l of all) expect(l.toLowerCase()).not.toContain('ehre');
+});

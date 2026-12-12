@@ -2,8 +2,8 @@ import type { Appearance, SlotId } from '../progress/types';
 import type { Accessory } from '../render/accessories';
 import type { AiProfile, StyleId, StyleStats, SubFamily } from '../sim/types';
 
-/** Anlass eines Spruchs: vor dem Kampf, nach seinem Sieg/seiner Niederlage, Revanche, Respekt, Geringschätzung. */
-export type LineKind = 'pre' | 'win' | 'loss' | 'rematch' | 'respect' | 'dismiss';
+/** Anlass eines Spruchs: vor dem Kampf, nach seinem Sieg/seiner Niederlage, Revanche, Respekt, Geringschätzung, unterwegs in der Stadt. */
+export type LineKind = 'pre' | 'win' | 'loss' | 'rematch' | 'respect' | 'dismiss' | 'street';
 
 export interface OpponentDef {
   id: string;
@@ -45,6 +45,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Diesmal weiß ich, wer du bist.', 'Du hast mir etwas genommen. Ich hole es zurück.'],
       respect: ['Ich habe deine Kämpfe gesehen. Respekt.', 'Du hast dir diesen Abend verdient.'],
       dismiss: ['Wer hat dich hier reingelassen?', 'Komm wieder, wenn dich jemand kennt.'],
+      street: ['Ich laufe jede Nacht diese Runde. Du auch?', 'Der Hafen ist ruhig um diese Zeit. Ich mag das.', 'Schlaf genug. Wer müde kämpft, verliert.'],
     },
   },
   {
@@ -63,6 +64,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Ich habe jede Sekunde von damals studiert.', 'Revanche. Diesmal im Dunkeln.'],
       respect: ['Du kämpfst klug. Das gefällt mir.', 'Endlich jemand, der nachdenkt.'],
       dismiss: ['Keine Zeit für Weißgurte.', 'Trainier erst mal auf der Matte.'],
+      street: ['Ich hab dich vom Kai aus gesehen. Du läufst wie ein Weißgurt.', 'Die Stadt schläft. Ich trainiere.'],
     },
   },
   {
@@ -81,6 +83,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Ich habe meditiert. Über dich.', 'Diesmal warte ich länger.'],
       respect: ['Dein Weg ist ehrlich.', 'Ich kämpfe gern gegen dich.'],
       dismiss: ['Du bist laut. Ich höre dich nicht.', 'Komm wieder, wenn du still sein kannst.'],
+      street: ['…', 'Der Brunnen ist still. Lern von ihm.', 'Wer rennt, verschwendet Atem.'],
     },
   },
   {
@@ -99,6 +102,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Neue Runde, alter Ellbogen.', 'Ich habe deinen Clinch geübt. Jeden Tag.'],
       respect: ['Du kämpfst wie ein Nak Muay.', 'Guter Kämpfer. Ich verbeuge mich.'],
       dismiss: ['Kinder schlage ich nicht.', 'Erst hundert Kämpfe, dann reden wir.'],
+      street: ['Probier die Suppe da drüben. Danach trainierst du besser.', 'Zehn Runden am Sandsack, dann essen. Jeden Tag.'],
     },
   },
   {
@@ -117,6 +121,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Ich hab nicht vergessen, wie sich das angefühlt hat.', 'Zweite Runde, Kumpel. Diesmal richtig.'],
       respect: ['Du hast Mumm. Das mag ich.', 'Einer, der zurückschlägt. Endlich.'],
       dismiss: ['Wer bist du nochmal?', 'Einmal treffe ich, dann ist Feierabend.'],
+      street: ['Na, Kleiner? Noch unterwegs um die Zeit?', 'Ich hab Kalle früher die Pratzen gehalten. Lange her.', 'Geh nach Hause. Morgen wird hart.'],
     },
   },
   {
@@ -135,6 +140,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Ich habe meine Takedowns geschärft. Für dich.', 'Diesmal komme ich tiefer.'],
       respect: ['Du kannst kämpfen. Das wird ein guter Abend.', 'Ich freue mich auf diesen Kampf.'],
       dismiss: ['Leichtes Training heute.', 'Ich brauche nur einen Takedown.'],
+      street: ['Ich hab heute schon zweihundert Takedowns gemacht. Und du?', 'Geh mir nicht im Weg rum.'],
     },
   },
   {
@@ -153,6 +159,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Odin hat mir eine zweite Chance gegeben.', 'Diesmal bleibt der Kopf, wo er soll.'],
       respect: ['Ein würdiger Gegner.', 'Mit dir lohnt sich der Kampf.'],
       dismiss: ['Ich trete höher, als du springst.', 'Hol mich, wenn du gewachsen bist.'],
+      street: ['Im Norden ist es kälter. Hier lässt sich gut laufen.', 'Ich trete Laternen um, wenn mir langweilig ist. Nur Spaß.'],
     },
   },
   {
@@ -171,6 +178,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Ich häute mich und komme zurück.', 'Diesmal kein Rasseln, nur der Biss.'],
       respect: ['Du bist schwer zu greifen. Gut.', 'Dein Gleichgewicht ist echt.'],
       dismiss: ['Leichte Beute.', 'Ich werfe dich, bevor du grüßt.'],
+      street: ['Du gehst zu breitbeinig. Ein Wurf, und du liegst.', 'Ich warte auf jemanden. Nicht auf dich.'],
     },
   },
   {
@@ -189,6 +197,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Die Katze erinnert sich.', 'Revancha. Diesmal kratze ich.'],
       respect: ['Du bist ein echter Kämpfer, hermano.', 'Mit dir wird es ein Tanz.'],
       dismiss: ['Zu langsam für mich.', 'Du triffst mich nicht mal im Spiegel.'],
+      street: ['Schöne Nacht, oder? Fast zu schön zum Boxen.', 'Ich hab dich trainieren sehen. Nicht schlecht. Nicht gut.', 'Wer ist schneller zum Kiosk? Nur Spaß, ich gewinne.'],
     },
   },
   {
@@ -207,6 +216,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Der Bär ist aufgewacht.', 'Diesmal ist die Umarmung fester.'],
       respect: ['Du hast Kraft. Echte Kraft.', 'Gute Familie, gute Schule.'],
       dismiss: ['Du bist ein Hase.', 'Ich esse Hasen zum Frühstück.'],
+      street: ['Ich trage meinen Kühlschrank zu Fuß nach Hause. Training.', 'Hast du Hunger? Ich immer.'],
     },
   },
   {
@@ -225,6 +235,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Ich habe ein neues Netz gewebt.', 'Diesmal reißt kein Faden.'],
       respect: ['Du hast Technik. Das schätze ich.', 'Ein guter Puzzle-Gegner.'],
       dismiss: ['Fliege.', 'Du bist schon im Netz, du weißt es nur nicht.'],
+      street: ['Psst. Siehst du die Katze? Die bewegt sich wie ich.', 'Ich kenne jede Gasse hier. Du nicht.'],
     },
   },
   {
@@ -243,6 +254,7 @@ export const ROSTER: OpponentDef[] = [
       rematch: ['Revanche! Diesmal gibt es keine Ausreden.', 'Ich hab für diesen Tag gelebt.'],
       respect: ['Okay. Du bist gut. Aber ich werde besser.', 'Ich hasse es, aber: Respekt.'],
       dismiss: ['Du bist doch nur mein Aufwärmen.', 'Ich lach mich tot. Du gegen mich?'],
+      street: ['Na, auch noch wach? Ich trainier doppelt, seit du da bist.', 'Glotz nicht so. Wir sehen uns im Underground.', 'Ich wohn um die Ecke. Lauf mir nicht ständig über den Weg.'],
     },
   },
 ];
