@@ -138,6 +138,7 @@ export const SOLIDS: Rect[] = [
   { x: 2950, y: 1700, w: 80, h: 60 },
   { x: 2950, y: 1780, w: 80, h: 60 },
   { x: 2400, y: 2060, w: 1300, h: 14 },
+  { x: 3640, y: 1660, w: 170, h: 70 },
 ];
 
 export type DecorKind = 'lamp' | 'tree' | 'bench' | 'crate' | 'stall' | 'container' | 'fountain' | 'crane' | 'floodlight' | 'lights';
@@ -170,7 +171,6 @@ export const DECOR: { kind: DecorKind; x: number; y: number }[] = [
   { kind: 'floodlight', x: 1580, y: 2060 },
   { kind: 'floodlight', x: 2100, y: 2060 },
   // Industrie
-  { kind: 'container', x: 3700, y: 1700 },
   { kind: 'crate', x: 2900, y: 1990 },
 ];
 
