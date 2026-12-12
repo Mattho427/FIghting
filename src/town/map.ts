@@ -3,8 +3,8 @@ import { STYLE_ORDER } from '../sim/styles';
 import type { StyleId } from '../sim/types';
 
 /** Ein Ort in der Stadt, vor dem man stehen und den man betreten kann. */
-export type HubEntry = StyleId | 'underground' | 'home';
-export const HUB_ENTRIES: HubEntry[] = [...STYLE_ORDER, 'underground', 'home'];
+export type HubEntry = StyleId | 'underground' | 'home' | 'fitness';
+export const HUB_ENTRIES: HubEntry[] = [...STYLE_ORDER, 'underground', 'home', 'fitness'];
 
 /** Weltfläche in Pixeln (drei Bildschirme breit, drei hoch inkl. Straßen). */
 export const WORLD_W = 3840;
@@ -74,11 +74,13 @@ const FACADE: Record<HubEntry, Facade> = {
   karate: { wall: '#4b3d30', trim: '#8d6e4a', light: '255, 120, 110' },
   underground: { wall: '#1a1416', trim: '#3a1f22', light: '229, 57, 53' },
   home: { wall: '#3a3431', trim: '#6d5f57', light: '255, 214, 150' },
+  fitness: { wall: '#2b3035', trim: '#90a4ae', light: '120, 220, 255' },
 };
 
 function signOf(e: HubEntry): { text: string; color: string } {
   if (e === 'underground') return { text: 'UNDERGROUND', color: '#e53935' };
   if (e === 'home') return { text: 'ZUHAUSE', color: '#ffcc80' };
+  if (e === 'fitness') return { text: 'EISENWERK', color: '#4fc3f7' };
   return { text: GYMS[e].sign.text, color: GYMS[e].sign.color };
 }
 
@@ -112,8 +114,8 @@ export const BUILDINGS: Building[] = [
   // Sportpark
   door('wrestling', 260, 1710, 480, 300, 190),
   door('bjj', 1000, 1700, 380, 260, 170),
-  // Industrie
-  house(2420, 1730, 420, 250, 210, '#2b2e33', '#474c54'),
+  // Industrie (gleich neben dem Sportpark)
+  door('fitness', 2420, 1730, 420, 250, 210),
   door('underground', 3080, 1710, 460, 280, 190),
 ];
 

@@ -67,7 +67,7 @@ test('enter vor jeder tür öffnet das richtige ziel; zurück steht man vor ders
     step(h, k);
     h.placeAt(e);
     let s: Screen = key(h, k, 'Enter');
-    const want = e === 'home' ? 'home' : e === 'underground' ? 'ranking' : 'gym';
+    const want = e === 'home' ? 'home' : e === 'underground' ? 'ranking' : e === 'fitness' ? 'fitness' : 'gym';
     expect(s.name, e).toBe(want);
     s = key(s, k, 'Escape');
     expect(s.name, e).toBe('hub');
@@ -75,6 +75,18 @@ test('enter vor jeder tür öffnet das richtige ziel; zurück steht man vor ders
     expect(back2.near, e).toBe(e);
     expect(back2.pos, e).toEqual({ x: spawnFor(e).x, y: spawnFor(e).y });
   }
+});
+
+test('vor dem eisenwerk: enter öffnet das fitnessstudio', () => {
+  const { ctx, k, back } = setup();
+  const h = new HubScreen(ctx, back);
+  step(h, k);
+  h.placeAt('fitness');
+  let s: Screen = key(h, k, 'Enter');
+  expect(s.name).toBe('fitness');
+  s = key(s, k, 'Escape');
+  expect(s.name).toBe('hub');
+  expect((s as HubScreen).near).toBe('fitness');
 });
 
 test('samstag mit zusage: die underground-tür führt zum kampfabend', () => {

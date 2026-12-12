@@ -16,7 +16,7 @@ const speed = (w: Walker) => Math.hypot(w.vx, w.vy);
 /** Freie Fläche im Park des Wohnviertels (in den Daten ohne Hindernis). */
 const PARK = { x: 1850, y: 1080 };
 
-test('neun türen, jede einmal, tür an der unterkante des gebäudes', () => {
+test('zehn türen, jede einmal, tür an der unterkante des gebäudes', () => {
   const doors = BUILDINGS.filter((b) => b.entry);
   expect(doors.map((b) => b.entry).sort()).toEqual([...HUB_ENTRIES].sort());
   for (const b of doors) expect(b.door!.y).toBe(b.rect.y + b.rect.h);
@@ -102,6 +102,14 @@ test('nie in ein hindernis, nie aus der welt (zufällige eingaben)', () => {
       if (blocked(w.x, w.y)) throw new Error(`Lauf ${run}, Tick ${t}: im Hindernis bei ${w.x},${w.y}`);
     }
   }
+});
+
+test('eisenwerk steht neben dem sportpark (industriegebiet) und seine tür ist erreichbar', () => {
+  const b = buildingOf('fitness');
+  expect(b.rect).toEqual({ x: 2420, y: 1730, w: 420, h: 250 });
+  expect(b.sign?.text).toBe('EISENWERK');
+  expect(districtAt(b.door!.x, b.door!.y + 20)).toBe('industrie');
+  expect(reachable(spawnFor('home'), spawnFor('fitness'))).toBe(true);
 });
 
 test('jede tür ist von der haustür aus erreichbar', () => {

@@ -16,6 +16,7 @@ import { districtAt, doorAt, facingOf, spawnFor, stepWalker, type Walker } from 
 import { dayLabel, drawEnergy, fightTonight } from './careerWidgets';
 import { activeProfile, type GameContext } from './context';
 import { FightNightScreen } from './fightnight';
+import { FitnessScreen } from './fitness';
 import { GymScreen } from './gym';
 import { HomeScreen } from './home';
 import { RankingScreen } from './ranking';
@@ -95,6 +96,7 @@ export class HubScreen implements Screen {
     const here = () => new HubScreen(this.ctx, this.back, e);
     if (e === 'underground') return fightTonight(activeProfile(this.ctx).career) ? new FightNightScreen(this.ctx, here) : new RankingScreen(this.ctx, here);
     if (e === 'home') return new HomeScreen(this.ctx, here);
+    if (e === 'fitness') return new FitnessScreen(this.ctx, here);
     return new GymScreen(this.ctx, e, here);
   }
 
@@ -146,6 +148,7 @@ export class HubScreen implements Screen {
 
   private info(e: HubEntry): [string, string, string] {
     if (e === 'underground') return ['UNDERGROUND', 'Rangliste, Angebote des Veranstalters, Kampfabend am Samstag', 'Trainingskampf: freie Wahl von Stil und Stärke, kein Fortschritt'];
+    if (e === 'fitness') return ['EISENWERK', 'Bodo · Fitnessstudio', 'Krafttraining: Kraft und Muskeln · Kardio: Kondition · je 25 Energie'];
     if (e === 'home') return ['ZUHAUSE', 'Bett, Spind und Kalender', 'Schlafen beendet den Tag · im Spind legst du fest, was auf J, K, L liegt'];
     const g = GYMS[e];
     const p = activeProfile(this.ctx);
