@@ -1,11 +1,11 @@
 import type { Buttons, Intent } from '../core/input';
 import { frames } from '../sim/fighter';
 import { sprawlWindow } from '../sim/grapple';
-import { ACTION_NAMES } from '../sim/ground';
+import { ACTION_NAMES, defenseZoneStart } from '../sim/ground';
 import { isActionable } from '../sim/standup';
 import { SUBMISSIONS } from '../sim/submission';
 import type {
-  Fighter, FighterAction, GroundActionKind, GroundPosition, MatchEvent, MoveDef, Side, SideKey, StyleDef, SubFamily, SubmissionId,
+  Fighter, FighterAction, GroundActionKind, GroundPosition, MatchEvent, MoveDef, Side, StyleDef, SubFamily, SubmissionId,
 } from '../sim/types';
 import { DrillBase, INTRO_TICKS, isPlayerHit, type DrillFactory, type Roll } from './base';
 import type { DrillId, PressKey, TrainerLines } from './types';
@@ -24,15 +24,6 @@ function startedGrapple(f: Fighter, prev: FighterAction): Extract<FighterAction,
   return f.action !== prev && f.action.kind === 'grapple' ? f.action : null;
 }
 
-function sideKeyOf(i: Intent): SideKey | 'none' {
-  if (i.held.left && !i.held.right) return 'left';
-  if (i.held.right && !i.held.left) return 'right';
-  return 'none';
-}
-
-function arrow(k: SideKey): string {
-  return k === 'right' ? '→' : '←';
-}
 
 // ---------------------------------------------------------------- Clinch-Knie
 
@@ -268,7 +259,7 @@ class ShootTimingDrill extends DrillBase {
     // Ansage: Ausholen sichtbar machen
     if (this.jabAt >= 0 && !this.call && !this.answered && this.tick >= this.jabAt - JAB_TELL) {
       const startup = frames(this.partner, this.partner.style.moves.j.startup);
-      this.call = { text: 'Jab!', key: 'grab', down: true, opensAt: this.tick, closesAt: this.jabAt + Math.max(1, startup - 4) };
+      this.call = { text: 'Jab!', key: 'grab', toward: true, opensAt: this.tick, closesAt: this.jabAt + Math.max(1, startup - 4) };
     }
     const c = this.call;
     const g = startedGrapple(this.me, prev);
@@ -445,7 +436,7 @@ const POSITIONS_OFFENSE: GroundItem[] = [
 const OWN_WINDOW = 40;
 
 /**
- * BJJ-Positions-Drill: 8 Angriffe des Partners lesen und abwehren (Leertaste + Richtung),
+ * BJJ-Positions-Drill: 8 Angriffe des Partners abwehren (Leertaste in der Abwehrzone),
  * dann 6 eigene Aktionen auf Ansage. Judo-Osaekomi: oben in Side Control 12 Befreiungen abwehren.
  */
 class GroundDrill extends DrillBase {
@@ -480,8 +471,10 @@ class GroundDrill extends DrillBase {
     const p = g?.pending;
     if (!g || !p || p.frame + 1 < p.window) return null;
     if (p.by === 1) {
-      const def = p.defense ?? (pi.pressed.block && this.me.defendLockout <= 1 ? sideKeyOf(pi) : null);
-      return def === p.dirKey ? 'high' : 'low';
+      // Wie in der Simulation: Leertaste in der Zone wehrt ab, davor ist sie zu früh
+      const def = p.defense ?? (pi.pressed.block && this.me.defendLockout <= 1
+        ? (p.frame >= defenseZoneStart(p.window) ? 'ok' : 'early') : null);
+      return def === 'ok' ? 'high' : 'low';
     }
     return this.attemptInWindow ? 'low' : 'high';
   }
@@ -491,8 +484,7 @@ class GroundDrill extends DrillBase {
     if (this.item.own || !g || this.actAt < 0 || this.tick < this.actAt) return this.partnerKeys.intent();
     if (g.pending || g.strike || g.cooldown[1] > 0) return this.partnerKeys.intent();
     this.actAt = -1;
-    const dir: keyof Buttons = this.r() < 0.5 ? 'left' : 'right';
-    return this.partnerKeys.intent({ [dir]: true }, ['grab']);
+    return this.partnerKeys.intent({}, ['grab']);
   }
 
   /** Nächster Punkt: neu aufstellen (Osaekomi nur, wenn der Partner rausgekommen ist). */
@@ -516,10 +508,12 @@ class GroundDrill extends DrillBase {
     if (g) g.idleTicks = 0;
     const it = this.item;
     this.stripped = it.own ? ['light', 'heavy', 'kick'] : ['light', 'heavy', 'kick', 'grab'];
-    // Partner greift an: Ansage mit Richtung
+    // Partner greift an: Ansage; das Fenster ist die Abwehrzone (Frame f der Aktion wird im Übungsschritt base + f geprüft)
     if (g?.pending && g.pending.by === 1 && !this.partnerPending) {
       this.partnerPending = true;
-      this.call = { text: `${ACTION_NAMES[g.pending.kind]} ${arrow(g.pending.dirKey)}`, key: 'block', opensAt: this.tick, closesAt: this.tick + g.pending.window - 1 };
+      const p = g.pending;
+      const base = this.tick - p.frame;
+      this.call = { text: `${ACTION_NAMES[p.kind]}!`, key: 'block', opensAt: base + defenseZoneStart(p.window), closesAt: base + p.window - 1 };
     }
     if (pi.pressed.block && !(g?.pending && g.pending.by === 1 && this.partnerPending && this.call)) this.extras++;
     // Eigene Aktion

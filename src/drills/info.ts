@@ -15,12 +15,12 @@ export const DRILL_INFO: Record<DrillId, DrillInfo> = {
   counter: { name: 'Distanz', pads: false, howto: 'Weich dem Angriff aus (↓ oder raus) und konter sofort mit J, solange die Ansage leuchtet.' },
   thaiPads: { name: 'Thai-Pads', pads: true, howto: 'Kicks, Ellbogen und Teep auf Ansage, genau im Takt. ↓ dazu halten, wenn ↓ dasteht.' },
   clinchKnees: { name: 'Clinch-Knie', pads: false, howto: 'Im Clinch bleiben. Bei „Knie!“ sofort die angesagte Taste – nur dann öffnet er die Deckung.' },
-  shootTiming: { name: 'Shoot unter dem Schlag', pads: false, howto: 'Der Partner jabbt. Sobald er ausholt: ↓ halten und I – unter dem Schlag zum Takedown.' },
+  shootTiming: { name: 'Shoot unter dem Schlag', pads: false, howto: 'Der Partner jabbt. Sobald er ausholt: auf ihn zu laufen und I – unter dem Schlag zum Takedown.' },
   sprawl: { name: 'Sprawl', pads: false, howto: 'Der Partner schießt auf deine Beine. Bei „Sprawl!“ sofort Leertaste. Zu früh ist auch falsch.' },
   throws: { name: 'Würfe', pads: false, howto: 'Im Clinch auf das „Jetzt!“ des Sensei warten und dann I – der Wurf gelingt nur im richtigen Moment.' },
-  osaekomi: { name: 'Osaekomi', pads: false, howto: 'Oben halten. Lies den Befreiungsversuch: Richtung (←/→) halten und Leertaste.' },
-  positions: { name: 'Positions-Drill', pads: false, howto: 'Angriff des Partners lesen: Richtung halten + Leertaste. Bei „Pass!“, „Sweep!“, „Befreien!“ selbst mit I.' },
-  subChain: { name: 'Submission-Kette', pads: false, howto: 'Bei der Ansage mit L (↓L) ansetzen, dann J im ruhigen Rhythmus drücken – nicht hämmern.' },
+  osaekomi: { name: 'Osaekomi', pads: false, howto: 'Oben halten. Will der Partner raus: Leertaste, sobald der Balken die gelbe Zone erreicht – nicht früher.' },
+  positions: { name: 'Positions-Drill', pads: false, howto: 'Angriffe des Partners: Leertaste in der gelben Zone. Bei „Pass!“, „Sweep!“, „Befreien!“ selbst mit I.' },
+  subChain: { name: 'Submission-Kette', pads: false, howto: 'Bei der Ansage mit L (↓L) ansetzen, dann im Takt des Rings drücken – nicht hämmern.' },
   inout: { name: 'Ein- und Ausstieg', pads: false, howto: 'Aus der Distanz rein, mit J treffen und sofort wieder raus. Wer drin stehen bleibt, kassiert.' },
   counterKick: { name: 'Konter-Kick', pads: false, howto: 'Weich dem Angriff aus und konter sofort mit L (Kick), solange die Ansage leuchtet.' },
 };
@@ -29,5 +29,5 @@ const KEY_LABEL: Record<PressKey, string> = { light: 'J', heavy: 'K', kick: 'L',
 
 /** Tastenhinweis zu einer Ansage, z. B. „↓ + L“. */
 export function callKeys(c: DrillCall): string {
-  return `${c.down ? '↓ + ' : ''}${KEY_LABEL[c.key]}`;
+  return `${c.down ? '↓ + ' : c.toward ? '→ + ' : ''}${KEY_LABEL[c.key]}`;
 }

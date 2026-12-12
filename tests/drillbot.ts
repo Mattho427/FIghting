@@ -1,5 +1,6 @@
 import { emptyButtons, makeIntent, type Buttons, type Intent } from '../src/core/input';
 import type { Drill, DrillCall, DrillResult, TrainerLines } from '../src/drills/types';
+import { defenseZoneStart } from '../src/sim/ground';
 import { isActionable } from '../src/sim/standup';
 import type { Fighter, MoveDef } from '../src/sim/types';
 
@@ -103,11 +104,10 @@ export function perfectBot(): Bot {
       }
       return k.intent(hold, press);
     }
-    // Bodenangriff des Partners lesen: Leertaste mit seiner Richtung
+    // Bodenangriff des Partners: Leertaste, sobald die Abwehrzone erreicht ist
     const pend = m.ground?.pending;
     if (pend && pend.by === 1 && pend.defense === null) {
-      hold[pend.dirKey] = true;
-      press.push('block');
+      if (pend.frame >= defenseZoneStart(pend.window)) press.push('block');
       return k.intent(hold, press);
     }
     const c = d.call;
@@ -122,6 +122,7 @@ export function perfectBot(): Bot {
         else if (d.tick >= mid) {
           press.push(c.key);
           if (c.down) hold.down = true;
+          if (c.toward) hold[toward] = true;
           answered = c.opensAt;
         }
       }

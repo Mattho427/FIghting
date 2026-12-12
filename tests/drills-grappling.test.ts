@@ -98,3 +98,16 @@ test('shootTiming: clinch statt shoot ist ein fehlversuch, jeder jab zählt', ()
   expect(r.hits).toBe(0);
   expect(r.misses).toBe(10);
 });
+
+test('positions: leertaste vor der zone zählt nicht', () => {
+  const d = make('positions', 'bjj', 7);
+  let last = -1;
+  const r = runDrill(d, (dd) => {
+    const p = dd.match.ground?.pending;
+    const press = !!p && p.by === 1 && p.frame === 1 && last !== dd.tick - 1;
+    if (press) last = dd.tick;
+    const b = { left: false, right: false, up: false, down: false, light: false, heavy: false, kick: false, block: press, grab: false };
+    return { held: b, pressed: b };
+  }, MAX);
+  expect(r.stars).toBeLessThanOrEqual(2);
+});

@@ -30,13 +30,15 @@ export interface TrainerLines {
 }
 
 /**
- * Ansage des Trainers: welche Taste (mit ↓?) im Fenster [opensAt, closesAt] (Übungs-Ticks).
+ * Ansage des Trainers: welche Taste (mit ↓ oder zum Gegner?) im Fenster [opensAt, closesAt] (Übungs-Ticks).
  * `key: 'block'` ist eine Abwehr-Ansage: mit `down` ducken, sonst rausgehen oder blocken.
  */
 export interface DrillCall {
   text: string;
   key: PressKey;
   down?: boolean;
+  /** Dabei auf den Gegner zu laufen (Shoot). In Übungen steht der Partner rechts. */
+  toward?: boolean;
   opensAt: number;
   closesAt: number;
 }
