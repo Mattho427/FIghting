@@ -83,6 +83,22 @@ test('sprechblase erscheint mit dem spruch über dem sprecher', () => {
   const f = fakeCtx();
   const s = spawnFor('home');
   const look = townLook(defaultAppearance('boxing'));
-  drawTown(f.ctx, view(clampCam(s.x, s.y), { actors: [{ x: s.x + 80, y: s.y, look, dir: 'left', phase: 0, bubble: 'Na, auch noch wach?' }] }));
+  drawTown(f.ctx, view(clampCam(s.x, s.y), { actors: [{ x: s.x + 80, y: s.y, look, dir: 'left', phase: 0, bubble: 'Na, auch noch wach?', who: '„Kralle“' }] }));
   expect(f.texts.join(' ')).toContain('Na, auch noch wach?');
+  expect(f.texts).toContain('„Kralle“');
+});
+
+test('wer hinter einem gebäude steht, wird blass darüber gezeichnet (geist), sonst nicht', () => {
+  const look = townLook(defaultAppearance('boxing'));
+  const b = buildingOf('boxing');
+  const behind = { x: b.rect.x + b.rect.w / 2, y: b.rect.y - 30 };
+  const cam = clampCam(behind.x, behind.y);
+  const draws = (ghost: boolean, at: { x: number; y: number }) => {
+    const f = fakeCtx();
+    drawTown(f.ctx, view(cam, { actors: [{ ...at, look, dir: 'down', phase: 0, ghost }] }));
+    return f.draws();
+  };
+  expect(draws(true, behind)).toBeGreaterThan(draws(false, behind));
+  const front = { x: b.door!.x + 150, y: b.door!.y + 40 };
+  expect(draws(true, front)).toBe(draws(false, front));
 });

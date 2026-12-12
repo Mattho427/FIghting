@@ -88,9 +88,9 @@ export function pedestrianAt(i: number, t: number): { x: number; y: number; vx: 
   return { x: a.x, y: a.y, vx: 0, vy: 0 };
 }
 
-const CROWD_WEEKDAY: Point[] = [{ x: 3160, y: 1950 }, { x: 3200, y: 2010 }, { x: 3490, y: 2020 }];
+const CROWD_WEEKDAY: Point[] = [{ x: 3150, y: 2030 }, { x: 3205, y: 2050 }, { x: 3500, y: 2040 }];
 const CROWD_SATURDAY: Point[] = [
-  { x: 3120, y: 2000 }, { x: 3250, y: 1990 }, { x: 3290, y: 2035 }, { x: 3375, y: 2025 }, { x: 3520, y: 1955 }, { x: 3565, y: 2010 },
+  { x: 3105, y: 2052 }, { x: 3236, y: 2012 }, { x: 3392, y: 2054 }, { x: 3548, y: 2018 }, { x: 3590, y: 2052 }, { x: 3060, y: 2036 },
 ];
 
 /** Leute, die vor dem Underground warten (am Samstag mit Kampfabend mehr). */

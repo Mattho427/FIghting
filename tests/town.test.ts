@@ -3,7 +3,7 @@ import { createCareer } from '../src/career/state';
 import { ROSTER } from '../src/career/roster';
 import { random } from '../src/core/rng';
 import { BUBBLE_RANGE, catAt, crowdAt, hangouts, nearHangout, pedestrianAt, streetLine, type Hangout } from '../src/town/people';
-import { BUILDINGS, CAT_SPOTS, DISTRICTS, HUB_ENTRIES, PATHS, SPOTS, WORLD_H, WORLD_W, buildingOf, type Rect } from '../src/town/map';
+import { BUILDINGS, CAT_SPOTS, DISTRICTS, HUB_ENTRIES, PATHS, SOLIDS, SPOTS, STREETS, WORLD_H, WORLD_W, buildingOf, type Rect } from '../src/town/map';
 import {
   DOOR_REACH, MAX_SPEED, WALKER_R, blocked, districtAt, doorAt, facingOf, reachable, spawnFor, stepWalker,
   type Dirs, type Walker,
@@ -180,4 +180,14 @@ test('die katze sitzt an einem ihrer plätze, gleicher tag gleicher platz', () =
   const c = createCareer(3);
   expect(CAT_SPOTS).toContainEqual(catAt(c));
   expect(catAt(structuredClone(c))).toEqual(catAt(c));
+});
+
+test('kein dach liegt auf einer straße oder auf dem wasser (gezeichnete fläche der gebäude)', () => {
+  const water = SOLIDS[0];
+  const hit = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  for (const b of BUILDINGS) {
+    const drawn = { x: b.rect.x, y: b.rect.y - b.height, w: b.rect.w, h: b.rect.h + b.height };
+    for (const s of STREETS) expect(hit(drawn, s), `${b.entry ?? b.sign?.text ?? b.rect.x}`).toBe(false);
+    expect(hit(drawn, water), `${b.entry ?? b.rect.x}`).toBe(false);
+  }
 });

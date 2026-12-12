@@ -93,28 +93,28 @@ function house(x: number, y: number, w: number, h: number, height: number, wall:
 
 export const BUILDINGS: Building[] = [
   // Hafen
-  door('boxing', 700, 280, 360, 240, 170),
-  door('kickboxing', 1400, 260, 440, 260, 200),
-  house(1900, 300, 200, 200, 150, '#33302d', '#56504a'),
+  door('boxing', 700, 360, 360, 220, 170),
+  door('kickboxing', 1400, 340, 440, 240, 150),
+  house(1900, 360, 200, 200, 150, '#33302d', '#56504a'),
   // Altstadt
   door('judo', 2420, 160, 380, 300, 170),
   door('karate', 3300, 260, 380, 260, 180),
   house(2880, 90, 340, 180, 150, '#4a3a2e', '#6d5848'),
   house(3420, 40, 300, 130, 120, '#4f4033', '#7a644e'),
   // Wohnviertel
-  door('home', 300, 880, 320, 260, 170),
-  house(700, 900, 260, 220, 190, '#3d3a44', '#5c5866'),
-  house(1000, 900, 260, 220, 160, '#44393a', '#665557'),
+  door('home', 300, 980, 320, 260, 170),
+  house(700, 1000, 260, 220, 190, '#3d3a44', '#5c5866'),
+  house(1000, 980, 260, 220, 160, '#44393a', '#665557'),
   house(1340, 960, 160, 120, 110, '#2e3b46', '#4a6070', { text: 'KIOSK', color: '#ffd54f' }),
   // Thai-Markt
-  door('muaythai', 3200, 860, 440, 280, 180),
+  door('muaythai', 3200, 980, 440, 280, 180),
   house(2400, 1200, 300, 120, 130, '#4a3a2a', '#7a5a3a'),
   // Sportpark
-  door('wrestling', 260, 1600, 480, 300, 190),
-  door('bjj', 1000, 1640, 380, 260, 170),
+  door('wrestling', 260, 1710, 480, 300, 190),
+  door('bjj', 1000, 1700, 380, 260, 170),
   // Industrie
-  house(2420, 1600, 420, 260, 210, '#2b2e33', '#474c54'),
-  door('underground', 3080, 1580, 460, 300, 190),
+  house(2420, 1730, 420, 250, 210, '#2b2e33', '#474c54'),
+  door('underground', 3080, 1710, 460, 280, 190),
 ];
 
 /** Feste Hindernisse außer Gebäuden. */
@@ -137,7 +137,7 @@ export const SOLIDS: Rect[] = [
   // Paletten und Zaun im Industriegebiet
   { x: 2950, y: 1700, w: 80, h: 60 },
   { x: 2950, y: 1780, w: 80, h: 60 },
-  { x: 2400, y: 2060, w: 1300, h: 14 },
+  { x: 2400, y: 2146, w: 1300, h: 14 },
   { x: 3640, y: 1660, w: 170, h: 70 },
 ];
 
@@ -182,7 +182,7 @@ export const SPOTS: Record<SpotId, Point> = {
   brunnen: { x: 3030, y: 500 },
   garkueche: { x: 2690, y: 1020 },
   kai: { x: 1250, y: 225 },
-  underground: { x: 3420, y: 1960 },
+  underground: { x: 3430, y: 2032 },
   sportpark: { x: 1840, y: 1760 },
 };
 

@@ -172,9 +172,9 @@ export class HubScreen implements Screen {
       const o = ROSTER.find((r) => r.id === h.id);
       if (!o) continue;
       out.push({ x: h.x, y: h.y, look: townLook(o.appearance, o.accessories), dir: facingOf(w.x - h.x, w.y - h.y, 'down'), phase: 0,
-        bubble: talking === h ? streetLine(c, h.id) : undefined });
+        bubble: talking === h ? streetLine(c, h.id) : undefined, who: `„${o.nickname}“` });
     }
-    out.push({ x: w.x, y: w.y, look: townLook(p.appearance), dir: w.dir, phase: w.phase });
+    out.push({ x: w.x, y: w.y, look: townLook(p.appearance), dir: w.dir, phase: w.phase, ghost: true });
     return out;
   }
 
@@ -193,7 +193,9 @@ export class HubScreen implements Screen {
 
     if (near && !this.map) {
       const [title, sub, more] = this.info(near);
-      const r = { x: VIEW_W / 2 - 360, y: VIEW_H - 150, w: 720, h: 100 };
+      // Steht die Figur unten im Bild (Türen am Stadtrand), rückt die Info nach oben, damit sie die Figur nicht verdeckt.
+      const low = this.w.y - this.cam.camY > VIEW_H - 220;
+      const r = { x: VIEW_W / 2 - 360, y: low ? 120 : VIEW_H - 150, w: 720, h: 100 };
       panel(ctx, r, false, 0.82);
       text(ctx, title, VIEW_W / 2, r.y + 28, 32, ACCENT);
       text(ctx, sub, VIEW_W / 2, r.y + 60, 19, '#ffffff', 'center', UI_FONT, false);
@@ -202,7 +204,7 @@ export class HubScreen implements Screen {
     if (this.bannerT > 0 && !this.map) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, this.bannerT / 30);
-      text(ctx, nameOf(this.where), VIEW_W / 2, 200, 46, '#ffffff');
+      text(ctx, nameOf(this.where), VIEW_W / 2, 74, 44, '#ffffff');
       ctx.restore();
     }
     drawMiniMap(ctx, this.w.x, this.w.y, this.w.dir);

@@ -36,15 +36,15 @@ export function drawTownFigure(ctx: CanvasRenderingContext2D, look: TownLook, x:
   const side = dir === 'left' || dir === 'right';
   const face = dir === 'right' ? 1 : dir === 'left' ? -1 : 0;
   const hair = has('greyHair') ? '#c9c9c9' : look.hair;
-  const skinDark = shade(look.skin, -0.18);
+  const skinDark = shade(look.skin, 0.82);
 
   ellipse(ctx, x, y, 13, 4.5, 'rgba(0,0,0,0.4)');
 
   // Beine
-  const legC = shade(look.bottom, -0.05);
+  const legC = shade(look.bottom, 0.95);
   if (side) {
     const s = swing * 5;
-    rrect(ctx, x - 3 + s, y - 16, 6, 16, 2, shade(legC, -0.15));
+    rrect(ctx, x - 3 + s, y - 16, 6, 16, 2, shade(legC, 0.85));
     rrect(ctx, x - 3 - s, y - 16, 6, 16, 2, legC);
     disc(ctx, x + s + face * 2, y - 1, 2.6, '#1b1b1b');
     disc(ctx, x - s + face * 2, y - 1, 2.6, '#1b1b1b');
@@ -59,7 +59,7 @@ export function drawTownFigure(ctx: CanvasRenderingContext2D, look: TownLook, x:
   const by = y - 14 - bob;
   // Arme hinter dem Körper (seitlich: hinterer Arm)
   const armSwing = swing * (side ? 6 : 3);
-  if (side) rrect(ctx, x - 3 - armSwing * 0.8, by - 18, 6, 15, 3, shade(look.skin, -0.25));
+  if (side) rrect(ctx, x - 3 - armSwing * 0.8, by - 18, 6, 15, 3, shade(look.skin, 0.75));
   // Oberkörper
   rrect(ctx, x - (side ? 7 : 10), by - 20, side ? 14 : 20, 20, 5, look.top);
   ctx.fillStyle = look.accent;
@@ -115,7 +115,7 @@ export function drawTownFigure(ctx: CanvasRenderingContext2D, look: TownLook, x:
     ctx.fillRect(hx - 1, hy + 6, 2, 2);
   }
   if (has('ponytail') && dir === 'up') {
-    disc(ctx, hx, hy + 6, 4, shade(hair, -0.1));
+    disc(ctx, hx, hy + 6, 4, shade(hair, 0.9));
     ctx.fillStyle = hair;
     ctx.fillRect(hx - 2, hy + 6, 4, 10);
   }

@@ -3,6 +3,7 @@ import { RecordingSink, setSound } from '../src/audio/sound';
 import { FIGHT_DAY } from '../src/career/state';
 import { acceptOffer, beginDay } from '../src/career/week';
 import { createProfile, defaultAppearance } from '../src/progress/profile';
+import { VIEW_H } from '../src/render/arena';
 import { clampCam } from '../src/render/townScene';
 import { HUB_ENTRIES, SPOTS, buildingOf } from '../src/town/map';
 import { hangouts, streetLine } from '../src/town/people';
@@ -212,4 +213,28 @@ test('gegner unterwegs: sprechblase nur in der nähe', () => {
   h.placeAt('home');
   step(h, k);
   expect(textsOf(h).join(' ')).not.toContain(line.split(' ').at(-1)!);
+});
+
+test('steht die figur unten im bild, rückt die tür-info nach oben (verdeckt die figur nicht)', () => {
+  const { ctx, k, back } = setup();
+  const ys = (s: HubScreen, word: string): number[] => {
+    const f = fakeCtx();
+    const out: number[] = [];
+    const c = new Proxy(f.ctx, {
+      get(t, key) {
+        if (key === 'fillText') return (str: string, _x: number, y: number) => { if (str === word) out.push(y); };
+        return Reflect.get(t, key);
+      },
+    });
+    s.draw(c);
+    return out;
+  };
+  const low = new HubScreen(ctx, back, 'underground');
+  step(low, k);
+  const lowScreenY = low.pos.y - low.camera.camY;
+  expect(lowScreenY).toBeGreaterThan(VIEW_H - 220);
+  expect(Math.max(...ys(low, 'UNDERGROUND'))).toBeLessThan(lowScreenY - 80);
+  const mid = new HubScreen(ctx, back, 'home');
+  step(mid, k);
+  expect(Math.max(...ys(mid, 'ZUHAUSE'))).toBeGreaterThan(VIEW_H - 160);
 });

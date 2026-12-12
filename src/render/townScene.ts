@@ -11,6 +11,10 @@ export interface Actor {
   dir: Facing;
   phase: number;
   bubble?: string;
+  /** Wer spricht (steht oben in der Sprechblase). */
+  who?: string;
+  /** Verdeckt ein Gebäude die Figur, wird sie blass darüber gezeichnet (für die eigene Figur). */
+  ghost?: boolean;
 }
 
 export interface TownView {
@@ -224,7 +228,7 @@ function windows(ctx: CanvasRenderingContext2D, b: Building, idx: number, t: num
       const on = lit && osc(t, 1400, idx * 7 + k + y) > -0.6;
       box(ctx, wx, y, 36, 26, on ? `rgba(${b.facade.light}, 0.42)` : '#121016');
       box(ctx, wx + 17, y, 2, 26, 'rgba(0,0,0,0.45)');
-      box(ctx, wx - 2, y + 26, 40, 3, shade(b.facade.trim, -0.2));
+      box(ctx, wx - 2, y + 26, 40, 3, shade(b.facade.trim, 0.8));
     }
   }
 }
@@ -269,20 +273,20 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, idx: number, t
   // Schatten nach rechts
   poly(ctx, [[x + w, ft + 16], [x + w + 22, ft + 30], [x + w + 22, fy + 8], [x + w, fy]], 'rgba(0,0,0,0.35)');
   // Dach (Grundfläche nach oben versetzt)
-  box(ctx, x, y - H, w, h, shade(f.wall, -0.42));
-  box(ctx, x, y - H, w, 6, shade(f.trim, -0.1));
+  box(ctx, x, y - H, w, h, shade(f.wall, 0.58));
+  box(ctx, x, y - H, w, 6, shade(f.trim, 0.9));
   box(ctx, x, ft - 8, w, 8, f.trim);
   const r = seeded(11 + idx * 17);
   for (let k = 0; k < 3; k++) {
     const vx = x + 20 + r() * (w - 70), vy = y - H + 18 + r() * Math.max(10, h - 70);
-    box(ctx, vx, vy, 34, 22, shade(f.wall, -0.25));
-    box(ctx, vx, vy + 22, 34, 6, shade(f.wall, -0.55));
+    box(ctx, vx, vy, 34, 22, shade(f.wall, 0.75));
+    box(ctx, vx, vy + 22, 34, 6, shade(f.wall, 0.45));
   }
-  if (b.entry === 'home') box(ctx, x + w - 60, y - H - 30, 24, 50, shade(f.trim, -0.3));
+  if (b.entry === 'home') box(ctx, x + w - 60, y - H - 30, 24, 50, shade(f.trim, 0.7));
   // Front
-  vgrad(ctx, x, ft, w, H, [[0, f.wall], [1, shade(f.wall, -0.45)]]);
+  vgrad(ctx, x, ft, w, H, [[0, f.wall], [1, shade(f.wall, 0.55)]]);
   box(ctx, x, ft, w, 5, f.trim);
-  box(ctx, x, fy - 6, w, 6, shade(f.trim, -0.35));
+  box(ctx, x, fy - 6, w, 6, shade(f.trim, 0.65));
   if (b.door) {
     windows(ctx, b, idx, t, ft + 14, fy - 134, null);
     windows(ctx, b, idx + 50, t, fy - 80, fy - 30, b.door.x);
@@ -309,9 +313,9 @@ function drawSolid(ctx: CanvasRenderingContext2D, r: Rect, kind: SolidKind, i: n
   const fy = r.y + r.h;
   if (kind === 'container') {
     const c = CONTAINER_COLORS[i % CONTAINER_COLORS.length];
-    box(ctx, r.x, r.y - rise, r.w, r.h, shade(c, 0.1));
-    box(ctx, r.x, fy - rise, r.w, rise, shade(c, -0.25));
-    for (let x = r.x + 6; x < r.x + r.w - 4; x += 10) box(ctx, x, fy - rise + 4, 3, rise - 8, shade(c, -0.45));
+    box(ctx, r.x, r.y - rise, r.w, r.h, shade(c, 1.1));
+    box(ctx, r.x, fy - rise, r.w, rise, shade(c, 0.75));
+    for (let x = r.x + 6; x < r.x + r.w - 4; x += 10) box(ctx, x, fy - rise + 4, 3, rise - 8, shade(c, 0.55));
   } else if (kind === 'fountain') {
     const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
     ellipse(ctx, cx, cy + 4, r.w / 2 + 10, r.h / 2 + 6, '#5f5a52');
@@ -438,20 +442,27 @@ function wrapLines(s: string, max = 30): string[] {
   return out;
 }
 
-function drawBubble(ctx: CanvasRenderingContext2D, x: number, y: number, s: string): void {
+function drawBubble(ctx: CanvasRenderingContext2D, x: number, y: number, s: string, who?: string): void {
   const lines = wrapLines(s);
   ctx.font = '15px system-ui, sans-serif';
+  const head = who ? 18 : 0;
   const w = Math.max(60, ...lines.map((l) => ctx.measureText(l).width)) + 24;
-  const h = lines.length * 19 + 14;
+  const h = lines.length * 19 + 14 + head;
   const top = y - 66 - h;
   ctx.fillStyle = 'rgba(245,242,235,0.95)';
   ctx.beginPath();
   ctx.roundRect(x - w / 2, top, w, h, 10);
   ctx.fill();
   poly(ctx, [[x - 8, top + h - 1], [x + 8, top + h - 1], [x, top + h + 10]], 'rgba(245,242,235,0.95)');
-  ctx.fillStyle = '#1a1a1a';
   ctx.textAlign = 'center';
-  lines.forEach((l, k) => ctx.fillText(l, x, top + 22 + k * 19));
+  if (who) {
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillStyle = '#b71c1c';
+    ctx.fillText(who, x, top + 19);
+    ctx.font = '15px system-ui, sans-serif';
+  }
+  ctx.fillStyle = '#1a1a1a';
+  lines.forEach((l, k) => ctx.fillText(l, x, top + 22 + head + k * 19));
 }
 
 // ---------- Lichter ----------
@@ -488,6 +499,11 @@ function drawLights(ctx: CanvasRenderingContext2D, v: Rect, t: number): void {
 }
 
 // ---------- Stadt ----------
+
+/** Steht jemand bei (x, y) hinter einem Gebäude, das ihn in der Zeichnung verdeckt? */
+function hidden(x: number, y: number): boolean {
+  return BUILDINGS.some((b) => b.rect.y + b.rect.h > y && x > b.rect.x - 6 && x < b.rect.x + b.rect.w + 6 && y - 30 > b.rect.y - b.height);
+}
 
 export function drawTown(ctx: CanvasRenderingContext2D, view: TownView): void {
   const { camX, camY, t } = view;
@@ -531,9 +547,16 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: TownView): void {
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.draw();
 
+  for (const a of view.actors) {
+    if (!a.ghost || !hidden(a.x, a.y)) continue;
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    drawTownFigure(ctx, a.look, a.x, a.y, a.dir, a.phase, t);
+    ctx.restore();
+  }
   if (visible) drawLights(ctx, v, t);
   for (const a of view.actors) {
-    if (a.bubble && meets({ x: a.x - 200, y: a.y - 200, w: 400, h: 210 }, v)) drawBubble(ctx, a.x, a.y, a.bubble);
+    if (a.bubble && meets({ x: a.x - 200, y: a.y - 200, w: 400, h: 210 }, v)) drawBubble(ctx, a.x, a.y, a.bubble, a.who);
   }
   ctx.restore();
   if (visible) vignette(ctx, 0.45);
@@ -553,10 +576,10 @@ function drawMap(ctx: CanvasRenderingContext2D, r: Rect, px: number, py: number,
   const sx = r.w / WORLD_W, sy = r.h / WORLD_H;
   const X = (x: number) => r.x + x * sx, Y = (y: number) => r.y + y * sy;
   box(ctx, r.x - 4, r.y - 4, r.w + 8, r.h + 8, 'rgba(8,8,12,0.88)');
-  for (const d of DISTRICTS) box(ctx, X(d.rect.x), Y(d.rect.y), d.rect.w * sx, d.rect.h * sy, shade(d.ground, 0.25));
+  for (const d of DISTRICTS) box(ctx, X(d.rect.x), Y(d.rect.y), d.rect.w * sx, d.rect.h * sy, shade(d.ground, 1.25));
   box(ctx, X(WATER.x), Y(WATER.y), WATER.w * sx, WATER.h * sy, '#173a5c');
   for (const s of STREETS) box(ctx, X(s.x), Y(s.y), s.w * sx, s.h * sy, '#55555f');
-  for (const b of BUILDINGS) box(ctx, X(b.rect.x), Y(b.rect.y), b.rect.w * sx, b.rect.h * sy, b.entry ? shade(b.facade.wall, 0.35) : '#3c3a40');
+  for (const b of BUILDINGS) box(ctx, X(b.rect.x), Y(b.rect.y), b.rect.w * sx, b.rect.h * sy, b.entry ? shade(b.facade.wall, 1.35) : '#3c3a40');
   ctx.strokeStyle = 'rgba(255,255,255,0.25)';
   ctx.lineWidth = 1;
   ctx.strokeRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
