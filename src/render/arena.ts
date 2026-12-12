@@ -14,6 +14,10 @@ interface Spectator {
   phase: number;
   arms: boolean;
   phone: boolean;
+  /** 0 = vorne, 2 = hinten. */
+  row: number;
+  /** Helligkeitsstufe innerhalb der Reihe (0 oder 1), damit die Menge nicht einfarbig wirkt. */
+  tone: number;
 }
 
 let crowd: Spectator[] | null = null;
@@ -33,6 +37,8 @@ function makeCrowd(): Spectator[] {
         phase: random(r) * Math.PI * 2,
         arms: random(r) < 0.25,
         phone: random(r) < 0.08,
+        row,
+        tone: i % 2,
       });
     }
   }
@@ -147,89 +153,12 @@ function arenaFloor(ctx: CanvasRenderingContext2D): void {
   ctx.fillRect(60, 700, 1160, 4);
 }
 
-/** Zuschauer: Kopf mit Haaren, Schultern, Randlicht von der nächsten Lampe. */
-function drawSpectator(ctx: CanvasRenderingContext2D, c: Spectator, t: number, hype: number, lamps: number): void {
-  const bob = Math.sin(t * (0.08 + hype * 0.12) + c.phase) * (1.5 + hype * 4);
-  const col = Math.round(255 * c.shade);
-  const body = `rgb(${col}, ${col - 2}, ${col + 3})`;
-  const s = c.s;
-  const hx = c.x;
-  const hy = c.y - 70 * s + bob;
-  // Licht kommt von der nächsten Lampe: Randlicht auf dieser Seite
-  const lamp = LAMPS.reduce((a, b) => (Math.abs(b - hx) < Math.abs(a - hx) ? b : a));
-  const side = lamp < hx ? -1 : 1;
-  const near = Math.max(0, 1 - Math.abs(lamp - hx) / 420);
-  const rim = `rgba(255, 205, 140, ${(0.1 + near * 0.32) * lamps})`;
-  ctx.fillStyle = body;
-  // Rumpf und Schultern
-  ctx.beginPath();
-  ctx.moveTo(hx - 24 * s, hy + 110 * s);
-  ctx.lineTo(hx - 23 * s, hy + 40 * s);
-  ctx.quadraticCurveTo(hx - 22 * s, hy + 18 * s, hx - 8 * s, hy + 16 * s);
-  ctx.lineTo(hx + 8 * s, hy + 16 * s);
-  ctx.quadraticCurveTo(hx + 22 * s, hy + 18 * s, hx + 23 * s, hy + 40 * s);
-  ctx.lineTo(hx + 24 * s, hy + 110 * s);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillRect(hx - 24 * s, hy + 100 * s, 48 * s, 60);
-  // Hals und Kopf
-  ctx.fillRect(hx - 4 * s, hy + 6 * s, 8 * s, 12 * s);
-  ctx.beginPath();
-  ctx.ellipse(hx, hy, 10 * s, 11.5 * s, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Haare / Mütze etwas dunkler
-  ctx.fillStyle = `rgb(${col - 14}, ${col - 15}, ${col - 12})`;
-  ctx.beginPath();
-  ctx.ellipse(hx, hy - 4 * s, 10.5 * s, 8 * s, 0, Math.PI, 0);
-  ctx.fill();
-  // Randlicht
-  ctx.strokeStyle = rim;
-  ctx.lineWidth = 2 * s;
-  ctx.beginPath();
-  ctx.ellipse(hx, hy, 10 * s, 11.5 * s, 0, side > 0 ? -1.3 : Math.PI + 0.1, side > 0 ? -0.1 : Math.PI + 1.3);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(hx + side * 8 * s, hy + 17 * s);
-  ctx.quadraticCurveTo(hx + side * 22 * s, hy + 18 * s, hx + side * 23 * s, hy + 40 * s);
-  ctx.stroke();
-  if (c.arms || hype > 0.6) {
-    ctx.strokeStyle = body;
-    ctx.lineWidth = 7 * s;
-    ctx.lineCap = 'round';
-    const up = Math.sin(t * 0.15 + c.phase) * 8;
-    ctx.beginPath();
-    ctx.moveTo(hx - 16 * s, hy + 30 * s);
-    ctx.lineTo(hx - 24 * s, hy - 18 * s + up);
-    ctx.moveTo(hx + 16 * s, hy + 30 * s);
-    ctx.lineTo(hx + 22 * s, hy - 14 * s - up);
-    ctx.stroke();
-  }
-  if (c.phone) {
-    ctx.fillStyle = 'rgba(170, 210, 255, 0.85)';
-    ctx.fillRect(hx + 18 * s, hy - 22 * s, 7 * s, 11 * s);
-    ctx.fillStyle = 'rgba(170, 210, 255, 0.12)';
-    ctx.beginPath();
-    ctx.arc(hx + 21 * s, hy - 16 * s, 14 * s, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-/**
- * Lagerhallen-Hintergrund mit Zuschauern, Lampen und Matte. `t` in Ticks, `hype` 0..1 bewegt die Menge,
- * `fill` 0..1 ist der Anteil der besetzten Plätze (Karriere: je bekannter, desto voller).
- */
-export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fill = 1): void {
-  cachedLayer(ctx, 'arena-wall', 0, 0, VIEW_W, 560, arenaWall);
-  ctx.fillStyle = '#0c0b0e';
-  ctx.fillRect(0, 560, VIEW_W, VIEW_H - 560);
-
-  // Lampen und Lichtkegel
-  let lampLight = 0;
+/** Rückwand mit Lampen, Lichtkegeln, Licht auf der Wand, Rauch und Randabdunklung – einmal gezeichnet. */
+function arenaBack(ctx: CanvasRenderingContext2D): void {
+  arenaWall(ctx);
   for (const lx of LAMPS) {
-    const flicker = 0.9 + 0.1 * Math.sin(t * 0.21 + lx) * (Math.sin(t * 0.037 + lx) > 0.97 ? 1 : 0.1);
-    lampLight += flicker / LAMPS.length;
     const cone = ctx.createRadialGradient(lx, 60, 10, lx, 420, 420);
-    cone.addColorStop(0, `rgba(255, 214, 150, ${0.28 * flicker})`);
+    cone.addColorStop(0, 'rgba(255, 214, 150, 0.27)');
     cone.addColorStop(1, 'rgba(255, 214, 150, 0)');
     ctx.fillStyle = cone;
     ctx.beginPath();
@@ -239,8 +168,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fi
     ctx.lineTo(lx - 330, FLOOR_Y + 40);
     ctx.closePath();
     ctx.fill();
-    // Wand im Licht
-    lightPool(ctx, lx, 150, 260, 170, '255, 200, 140', 0.1 * flicker);
+    lightPool(ctx, lx, 150, 260, 170, '255, 200, 140', 0.095);
     ctx.strokeStyle = '#2a2a2a';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -262,40 +190,167 @@ export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fi
     ctx.moveTo(lx - 12, 47);
     ctx.lineTo(lx - 25, 61);
     ctx.stroke();
+    lightPool(ctx, lx, 66, 46, 16, '255, 235, 190', 0.48);
+  }
+  haze(ctx, 70, 330, VIEW_W, '150, 140, 130', 0.07);
+  vignette(ctx, VIEW_W, VIEW_H, 0.45);
+}
+
+/** Boden mit Licht der Lampen, Staub und Randabdunklung – einmal gezeichnet. */
+function arenaFront(ctx: CanvasRenderingContext2D): void {
+  arenaFloor(ctx);
+  for (const lx of LAMPS) lightPool(ctx, lx, FLOOR_Y + 5, 320, 60, '255, 210, 150', 0.19);
+  haze(ctx, 540, 660, VIEW_W, '180, 160, 140', 0.035);
+  vignette(ctx, VIEW_W, VIEW_H, 0.45);
+}
+
+/**
+ * Zuschauer, gebündelt: je Reihe und Helligkeitsstufe ein Pfad für Körper, Haare, Arme, Randlicht.
+ * So bleiben es wenige Zeichenaufrufe, auch bei voller Halle.
+ */
+function drawCrowd(ctx: CanvasRenderingContext2D, t: number, hype: number, fill: number, lamps: number): void {
+  if (!crowd) crowd = makeCrowd();
+  const shown = crowd.filter((_, i) => ((i * 37) % 100) / 100 < fill);
+  const armsUp = hype > 0.6;
+  const phones: { hx: number; hy: number; s: number }[] = [];
+  for (const row of [2, 1, 0]) {
+    const inRow = shown.filter((c) => c.row === row);
+    const pos = inRow.map((c) => {
+      const bob = Math.sin(t * (0.08 + hype * 0.12) + c.phase) * (1.5 + hype * 4);
+      return { c, hx: c.x, hy: c.y - 70 * c.s + bob, s: c.s };
+    });
+    for (const tone of [0, 1]) {
+      const group = pos.filter((p) => p.c.tone === tone);
+      if (group.length === 0) continue;
+      const col = Math.round(255 * (0.15 - row * 0.025 + tone * 0.025));
+      const body = `rgb(${col}, ${col - 2}, ${col + 3})`;
+      // Rumpf, Schultern, Hals, Kopf
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      for (const { hx, hy, s } of group) {
+        ctx.moveTo(hx - 24 * s, hy + 170 * s);
+        ctx.lineTo(hx - 23 * s, hy + 40 * s);
+        ctx.quadraticCurveTo(hx - 22 * s, hy + 18 * s, hx - 8 * s, hy + 16 * s);
+        ctx.lineTo(hx - 4 * s, hy + 16 * s);
+        ctx.lineTo(hx - 4 * s, hy + 6 * s);
+        ctx.lineTo(hx + 4 * s, hy + 6 * s);
+        ctx.lineTo(hx + 4 * s, hy + 16 * s);
+        ctx.lineTo(hx + 8 * s, hy + 16 * s);
+        ctx.quadraticCurveTo(hx + 22 * s, hy + 18 * s, hx + 23 * s, hy + 40 * s);
+        ctx.lineTo(hx + 24 * s, hy + 170 * s);
+        ctx.closePath();
+        ctx.moveTo(hx + 10 * s, hy);
+        ctx.ellipse(hx, hy, 10 * s, 11.5 * s, 0, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      // Haare / Mützen
+      ctx.fillStyle = `rgb(${col - 14}, ${col - 15}, ${col - 12})`;
+      ctx.beginPath();
+      for (const { hx, hy, s } of group) {
+        ctx.moveTo(hx - 10.5 * s, hy - 4 * s);
+        ctx.ellipse(hx, hy - 4 * s, 10.5 * s, 8 * s, 0, Math.PI, 0);
+      }
+      ctx.fill();
+      // Arme hoch
+      const up = group.filter((p) => p.c.arms || armsUp);
+      if (up.length > 0) {
+        ctx.strokeStyle = body;
+        ctx.lineWidth = 7 * (1 - row * 0.12);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (const { c, hx, hy, s } of up) {
+          const lift = Math.sin(t * 0.15 + c.phase) * 8;
+          ctx.moveTo(hx - 16 * s, hy + 30 * s);
+          ctx.lineTo(hx - 24 * s, hy - 18 * s + lift);
+          ctx.moveTo(hx + 16 * s, hy + 30 * s);
+          ctx.lineTo(hx + 22 * s, hy - 14 * s - lift);
+        }
+        ctx.stroke();
+      }
+    }
+    // Randlicht von der nächsten Lampe: drei Stufen nach Abstand
+    ctx.lineWidth = 2 * (1 - row * 0.12);
+    for (let band = 0; band < 3; band++) {
+      ctx.strokeStyle = `rgba(255, 205, 140, ${(0.1 + band * 0.14) * lamps})`;
+      ctx.beginPath();
+      for (const { hx, hy, s } of pos) {
+        const lamp = LAMPS.reduce((a, b) => (Math.abs(b - hx) < Math.abs(a - hx) ? b : a));
+        const near = Math.max(0, 1 - Math.abs(lamp - hx) / 420);
+        if (Math.min(2, Math.floor(near * 3)) !== band) continue;
+        const side = lamp < hx ? -1 : 1;
+        const a0 = side > 0 ? -1.3 : Math.PI + 0.1;
+        ctx.moveTo(hx + Math.cos(a0) * 10 * s, hy + Math.sin(a0) * 11.5 * s);
+        ctx.ellipse(hx, hy, 10 * s, 11.5 * s, 0, a0, a0 + 1.2);
+        ctx.moveTo(hx + side * 8 * s, hy + 17 * s);
+        ctx.quadraticCurveTo(hx + side * 22 * s, hy + 18 * s, hx + side * 23 * s, hy + 40 * s);
+      }
+      ctx.stroke();
+    }
+    for (const p of pos) if (p.c.phone) phones.push(p);
+  }
+  // Handys: Display und Schein
+  ctx.fillStyle = 'rgba(170, 210, 255, 0.12)';
+  ctx.beginPath();
+  for (const { hx, hy, s } of phones) {
+    ctx.moveTo(hx + 35 * s, hy - 16 * s);
+    ctx.arc(hx + 21 * s, hy - 16 * s, 14 * s, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.fillStyle = 'rgba(170, 210, 255, 0.85)';
+  ctx.beginPath();
+  for (const { hx, hy, s } of phones) ctx.rect(hx + 18 * s, hy - 22 * s, 7 * s, 11 * s);
+  ctx.fill();
+  // Ränder der Menge abdunkeln (passend zur Randabdunklung der Wand)
+  for (const [x0, x1] of [[0, 220], [VIEW_W, VIEW_W - 220]]) {
+    const g = ctx.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.4)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(Math.min(x0, x1), 420, 220, 140);
+  }
+}
+
+/**
+ * Lagerhallen-Hintergrund mit Zuschauern, Lampen und Matte. `t` in Ticks, `hype` 0..1 bewegt die Menge,
+ * `fill` 0..1 ist der Anteil der besetzten Plätze (Karriere: je bekannter, desto voller).
+ */
+export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fill = 1): void {
+  cachedLayer(ctx, 'arena-back', 0, 0, VIEW_W, 560, arenaBack);
+  // Lampen: Birne flackert; kurze Aussetzer dunkeln den Kegel ab
+  let lampLight = 0;
+  for (const lx of LAMPS) {
+    const flicker = 0.9 + 0.1 * Math.sin(t * 0.21 + lx) * (Math.sin(t * 0.037 + lx) > 0.97 ? 1 : 0.1);
+    lampLight += flicker / LAMPS.length;
+    if (flicker < 0.96) {
+      ctx.fillStyle = `rgba(8, 7, 9, ${((0.96 - flicker) * 2.2).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(lx - 20, 60);
+      ctx.lineTo(lx + 20, 60);
+      ctx.lineTo(lx + 330, 560);
+      ctx.lineTo(lx - 330, 560);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.fillStyle = `rgba(255, 230, 180, ${flicker})`;
     ctx.beginPath();
     ctx.ellipse(lx, 63, 14, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    lightPool(ctx, lx, 66, 46, 16, '255, 235, 190', 0.5 * flicker);
   }
-  // Rauch unter der Decke
-  haze(ctx, 70, 330, VIEW_W, '150, 140, 130', 0.07);
 
-  // Zuschauer
-  if (!crowd) crowd = makeCrowd();
-  for (const [i, c] of crowd.entries()) {
-    if (((i * 37) % 100) / 100 >= fill) continue;
-    drawSpectator(ctx, c, t, hype, lampLight);
-  }
+  drawCrowd(ctx, t, hype, fill, lampLight);
   // Absperrung: Holzbohlen auf Böcken
   ctx.fillStyle = '#2e2116';
   ctx.fillRect(0, 548, VIEW_W, 14);
   ctx.fillStyle = 'rgba(255, 210, 150, 0.12)';
   ctx.fillRect(0, 548, VIEW_W, 2);
+  ctx.fillStyle = '#20170f';
+  ctx.beginPath();
+  for (let x = 40; x < VIEW_W; x += 200) ctx.rect(x, 540, 10, 24);
+  ctx.fill();
+
+  cachedLayer(ctx, 'arena-floor', 0, 560, VIEW_W, VIEW_H - 560, arenaFront);
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.fillRect(0, 560, VIEW_W, 3);
-  for (let x = 40; x < VIEW_W; x += 200) {
-    ctx.fillStyle = '#20170f';
-    ctx.fillRect(x, 540, 10, 24);
-  }
-
-  // Boden
-  cachedLayer(ctx, 'arena-floor', 0, 560, VIEW_W, VIEW_H - 560, arenaFloor);
-  // Licht auf der Matte
-  for (const lx of LAMPS) lightPool(ctx, lx, FLOOR_Y + 5, 320, 60, '255, 210, 150', 0.2 * lampLight);
-  // Staub über dem Boden
-  haze(ctx, 470, 640, VIEW_W, '180, 160, 140', 0.035 + hype * 0.03);
-  vignette(ctx, VIEW_W, VIEW_H, 0.45);
 }
 
 /** Schatten unter einem Kämpfer. */
