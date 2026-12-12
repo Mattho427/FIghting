@@ -15,7 +15,7 @@ const PULL_GUARD_STARTUP = 12;
 const SEPARATE_AFTER_BREAK = 112;
 
 export function sprawlWindow(def: Fighter): number {
-  return 14 + (def.style.stats.tdDefense / 100) * 8;
+  return 18 + (def.style.stats.tdDefense / 100) * 10;
 }
 
 /** Erfolgschance eines Takedowns. */
@@ -96,10 +96,14 @@ function exitToDistance(m: Match, spread: number): void {
   }
 }
 
-/** Verarbeitet ↓+I / I im Stand. Gibt true zurück, wenn ein Griff gestartet wurde. */
+/**
+ * I im Stand: wer dabei auf den Gegner zuläuft, schießt (Takedown), sonst greift man zum Clinch.
+ * ↓+I bleibt als Zweitweg für den Shoot. Gibt true zurück, wenn ein Griff gestartet wurde.
+ */
 export function tryStartGrappleFromDistance(f: Fighter, i: Intent): boolean {
   if (!i.pressed.grab) return false;
-  startGrapple(f, i.held.down ? 'shoot' : 'clinchEntry');
+  const toward = f.facing === 1 ? i.held.right && !i.held.left : i.held.left && !i.held.right;
+  startGrapple(f, i.held.down || toward ? 'shoot' : 'clinchEntry');
   return true;
 }
 
@@ -193,8 +197,9 @@ export function stepClinch(m: Match, intents: [Intent, Intent]): void {
     if (i.held.block) {
       if (f.action.kind !== 'block') setAction(f, { kind: 'block' });
     } else if (f.action.kind !== 'idle') setAction(f, { kind: 'idle' });
+    // Lösen: ↑ halten oder vom Gegner weg halten
     const away = f.facing === 1 ? i.held.left && !i.held.right : i.held.right && !i.held.left;
-    f.awayTicks = away ? f.awayTicks + 1 : 0;
+    f.awayTicks = away || i.held.up ? f.awayTicks + 1 : 0;
     if (f.awayTicks >= clinchBreakHold(f, m.fighters[1 - f.side])) {
       spendStamina(f, 6);
       exitToDistance(m, SEPARATE_AFTER_BREAK);

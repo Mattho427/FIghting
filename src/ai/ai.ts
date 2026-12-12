@@ -104,7 +104,7 @@ export class AiController {
         const canAct = me.action.kind === 'idle' || me.action.kind === 'walk' || me.action.kind === 'block';
         if (canAct && oa.move.height === 'high' && dist <= me.style.grappling.shoot.range && me.stamina >= 30
           && this.r() < p.grappleBias * 0.5) {
-          hold.down = true;
+          hold[toward] = true;
           press.push('grab');
           return;
         }
@@ -147,7 +147,7 @@ export class AiController {
     if (dist < 130 && this.r() < p.grappleBias * 0.02 && !tired) {
       const shootShare = st.takedown / Math.max(1, st.takedown + st.throws);
       if (dist <= me.style.grappling.shoot.range + 10 && this.r() < shootShare) {
-        hold.down = true;
+        hold[toward] = true;
         press.push('grab');
         return;
       }

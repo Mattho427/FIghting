@@ -124,4 +124,19 @@ describe('computergegner', () => {
       stepMatch(m, [i, other.decide(m, 1)]);
     }
   });
+  test('ki schießt mit zum gegner + I, nie mit ↓', () => {
+    const shots: boolean[] = [];
+    for (let seed = 1; seed <= 4; seed++) {
+      const m = createMatch('wrestling', 'wrestling', seed);
+      const ais = [new AiController(seed * 7 + 1), new AiController(seed * 13 + 5)];
+      for (let t = 0; t < 3000 && !m.result; t++) {
+        const phase = m.phase;
+        const ins: [ReturnType<AiController['decide']>, ReturnType<AiController['decide']>] = [ais[0].decide(m, 0), ais[1].decide(m, 1)];
+        if (phase === 'distance') for (const i of ins) if (i.pressed.grab) shots.push(i.held.down);
+        stepMatch(m, ins);
+      }
+    }
+    expect(shots.length).toBeGreaterThan(0);
+    expect(shots.filter((d) => d)).toEqual([]);
+  });
 });

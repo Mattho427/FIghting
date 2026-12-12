@@ -1,6 +1,7 @@
 import { createMatch } from '../src/sim/match';
+import { clinchBreakHold, sprawlWindow } from '../src/sim/grapple';
 import { ARENA_LEFT, ARENA_RIGHT } from '../src/sim/constants';
-import type { Match } from '../src/sim/types';
+import type { Fighter, Match } from '../src/sim/types';
 import { IDLE, intent, place, run, seedWhere, tap } from './helpers';
 
 function intoClinch(m: Match) {
@@ -148,5 +149,39 @@ describe('takedown und clinch', () => {
     const ev = run(m, 30, tap({ grab: true }), tap({ grab: true }));
     expect(m.phase).toBe('clinch');
     expect(ev.filter((e) => e.type === 'clinch').length).toBe(1);
+  });
+  test('zum gegner laufen + I startet den shoot', () => {
+    const m = createMatch('wrestling', 'boxing', 1);
+    place(m, 560, 640);
+    run(m, 1, tap({ grab: true }, { right: true }));
+    expect(m.fighters[0].action).toMatchObject({ kind: 'grapple', grapple: 'shoot' });
+  });
+
+  test('I ohne laufen greift zum clinch', () => {
+    const m = createMatch('wrestling', 'boxing', 1);
+    place(m, 560, 640);
+    run(m, 1, tap({ grab: true }));
+    expect(m.fighters[0].action).toMatchObject({ kind: 'grapple', grapple: 'clinchEntry' });
+  });
+
+  test('rückwärts laufen + I greift zum clinch, kein shoot', () => {
+    const m = createMatch('wrestling', 'boxing', 1);
+    place(m, 560, 640);
+    run(m, 1, tap({ grab: true }, { left: true }));
+    expect(m.fighters[0].action).toMatchObject({ kind: 'grapple', grapple: 'clinchEntry' });
+  });
+
+  test('sprawl-fenster: 18 ticks ohne, 28 mit voller takedown-abwehr', () => {
+    const base = createMatch('boxing', 'boxing', 1).fighters[1];
+    const withTd = (td: number): Fighter => ({ ...base, style: { ...base.style, stats: { ...base.style.stats, tdDefense: td } } });
+    expect(sprawlWindow(withTd(0))).toBe(18);
+    expect(sprawlWindow(withTd(100))).toBe(28);
+  });
+
+  test('↑ halten löst den clinch', () => {
+    const m = createMatch('boxing', 'bjj', 1);
+    intoClinch(m);
+    run(m, clinchBreakHold(m.fighters[0], m.fighters[1]) + 2, intent({ up: true }));
+    expect(m.phase).toBe('distance');
   });
 });
