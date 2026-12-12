@@ -207,7 +207,12 @@ export interface SubmissionState {
   progress: number;
   ticks: number;
   lastPress: [number, number];
+  /** Urteil über den letzten Druck je Seite (null: erster Druck in diesem Griff). */
+  lastQuality: [PressQuality | null, PressQuality | null];
 }
+
+/** Wie gut ein Druck im Submission-Kampf im Takt lag. */
+export type PressQuality = 'good' | 'fast' | 'slow';
 
 export interface KnockdownState {
   downed: Side;

@@ -160,7 +160,13 @@ function drawStruggle(ctx: CanvasRenderingContext2D, m: Match, player: Side): vo
   ctx.beginPath();
   ctx.arc(VIEW_W / 2, y + 82, r, 0, Math.PI * 2);
   ctx.fill();
-  text(ctx, attackerIsPlayer ? 'IM RHYTHMUS DRÜCKEN (J) – ZUDRÜCKEN!' : 'IM RHYTHMUS DRÜCKEN (J) – BEFREIEN!', VIEW_W / 2, y + 112, 18, '#ffffff', 'center', UI);
+  // Rückmeldung zum letzten eigenen Druck
+  const q = s.lastQuality[player];
+  if (q && m.tick - s.lastPress[player] < 30) {
+    const [label, color] = q === 'good' ? ['GUT', '#66bb6a'] : q === 'fast' ? ['ZU SCHNELL', '#ef5350'] : ['ZU LANGSAM', '#ffca28'];
+    text(ctx, label, VIEW_W / 2 + 70, y + 82, 20, color, 'left', UI);
+  }
+  text(ctx, attackerIsPlayer ? 'IM TAKT DES RINGS DRÜCKEN – ZUDRÜCKEN!' : 'IM TAKT DES RINGS DRÜCKEN – BEFREIEN!', VIEW_W / 2, y + 112, 18, '#ffffff', 'center', UI);
 }
 
 export function controlsHint(m: Match, player: Side): string {

@@ -1,5 +1,6 @@
 import { createMatch } from '../src/sim/match';
 import { enterGround } from '../src/sim/ground';
+import { pressQuality } from '../src/sim/submission';
 import type { GroundPosition, Match, Side, StyleId } from '../src/sim/types';
 import { IDLE, intent, run, seedWhere, tap } from './helpers';
 
@@ -59,5 +60,28 @@ describe('submissions', () => {
     const ev = run(m, 425);
     expect(ev.some((e) => e.type === 'subEscape')).toBe(true);
     expect(m.phase).toBe('ground');
+  });
+  test('rückmeldung: erster druck ohne urteil, dann gut, zu schnell, zu langsam', () => {
+    const m = subMatch('bjj', 'boxing', 0, 'mount', 0);
+    const press = intent({}, { light: true });
+    run(m, 1, press);
+    expect(m.submission!.lastQuality[0]).toBeNull();
+    run(m, 11);
+    run(m, 1, press);
+    expect(m.submission!.lastQuality[0]).toBe('good');
+    run(m, 2);
+    run(m, 1, press);
+    expect(m.submission!.lastQuality[0]).toBe('fast');
+    run(m, 39);
+    run(m, 1, press);
+    expect(m.submission!.lastQuality[0]).toBe('slow');
+    expect(m.submission!.lastQuality[1]).toBeNull();
+  });
+
+  test('pressQuality grenzen', () => {
+    expect(pressQuality(7)).toBe('fast');
+    expect(pressQuality(8)).toBe('good');
+    expect(pressQuality(24)).toBe('good');
+    expect(pressQuality(25)).toBe('slow');
   });
 });

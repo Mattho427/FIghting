@@ -3,7 +3,7 @@ import { GROUND_COOLDOWN } from './constants';
 import { spendStamina, staminaFactor } from './fighter';
 import { groundHooks } from './ground';
 import { endMatch } from './outcome';
-import type { Dir, GroundPosition, Match, Side, SubmissionId } from './types';
+import type { Dir, GroundPosition, Match, PressQuality, Side, SubmissionId } from './types';
 
 export interface SubmissionDef {
   name: string;
@@ -32,9 +32,16 @@ export function rhythmFactor(interval: number): number {
   return 0.8;
 }
 
+/** Urteil für den Abstand zum vorigen Druck: zu schnell (Hämmern), im Takt oder zu langsam. */
+export function pressQuality(interval: number): PressQuality {
+  if (interval < RHYTHM_MIN) return 'fast';
+  if (interval <= RHYTHM_MAX) return 'good';
+  return 'slow';
+}
+
 export function startSubmission(m: Match, attacker: Side, id: SubmissionId): void {
   m.phase = 'submission';
-  m.submission = { id, attacker, progress: SUB_START, ticks: 0, lastPress: [-999, -999] };
+  m.submission = { id, attacker, progress: SUB_START, ticks: 0, lastPress: [-999, -999], lastQuality: [null, null] };
   m.events.push({ type: 'subStart', side: attacker, x: m.ground?.anchorX, text: SUBMISSIONS[id].name.toUpperCase() + '!' });
 }
 
@@ -52,6 +59,8 @@ export function stepSubmission(m: Match, intents: [Intent, Intent]): void {
   for (const f of [att, def]) {
     if (!pressed(intents[f.side])) continue;
     const interval = m.tick - s.lastPress[f.side];
+    // Urteil nur, wenn der vorige Druck in diesem Griff lag
+    s.lastQuality[f.side] = s.lastPress[f.side] >= m.tick - s.ticks ? pressQuality(interval) : null;
     s.lastPress[f.side] = m.tick;
     const skillMult = f === att
       ? 0.5 + (f.style.stats.submissions / 100) * 0.7
