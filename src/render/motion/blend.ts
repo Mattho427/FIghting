@@ -20,7 +20,8 @@ export function blendFigures(prev: RenderFigure[], cur: RenderFigure[], alpha: n
       ...c,
       ax: p.ax + (c.ax - p.ax) * alpha,
       ay: p.ay + (c.ay - p.ay) * alpha,
-      turn: p.turn + (c.turn - p.turn) * alpha,
+      // Betrag mischen: beim Umdrehen springt das Vorzeichen mit der Blickrichtung
+      turn: Math.sign(c.turn || 1) * (Math.abs(p.turn) + (Math.abs(c.turn) - Math.abs(p.turn)) * alpha),
       pose: mixPose(p.pose, c.pose, alpha),
     };
   });

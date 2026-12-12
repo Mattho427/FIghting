@@ -93,7 +93,8 @@ describe('federn', () => {
       out = a.update(m);
     }
     const p = out.find((g) => g.side === 0)!.pose;
-    for (const k of SEGMENTS) expect(diff(p.a[k], POSES.block.a[k]), k).toBeLessThanOrEqual(10);
+    // Oberkörper: die Beine stehen auf festen Fußpunkten (Bein-IK)
+    for (const k of ['torso', 'head', 'uArmN', 'fArmN', 'uArmF', 'fArmF'] as const) expect(diff(p.a[k], POSES.block.a[k]), k).toBeLessThanOrEqual(10);
   });
 
   test('animator: sprung auf startposition (> 120 px) gleitet nicht', () => {

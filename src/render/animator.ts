@@ -2,12 +2,13 @@ import { KNOCKDOWN_TICKS } from '../sim/constants';
 import type { Fighter, Match, Side } from '../sim/types';
 import { FLOOR_Y } from './arena';
 import type { FigurePart } from './figure';
-import { PAIRS, POSES, STANCES } from './poses';
+import { PAIRS, POSES, STANCES, STRIKES } from './poses';
 import { PoseSpring, SPRINGS, type SpringParams } from './motion/spring';
-import { strikePose } from './motion/strike';
+import { strikeLimb, strikePose } from './motion/strike';
+import { Footwork, legIK } from './motion/feet';
 
 export { strikePose };
-import { lerpPose, withAngles, type Pose } from './skeleton';
+import { lerpPose, solvePose, withAngles, type Pose } from './skeleton';
 
 export interface RenderFigure {
   side: Side;
@@ -27,12 +28,44 @@ interface Target {
   mirror: 1 | -1;
   /** Wie die Gelenke dem Ziel folgen (Trägheit, Nachschwingen, Bindung). */
   spring: SpringParams;
+  /** Füße fest am Boden (Bein-IK mit Schritten). */
+  ik?: boolean;
+  /** Blickrichtung sofort wechseln statt sich umzudrehen (Schlag, Block, Boden). */
+  snapTurn?: boolean;
 }
 
 interface Shown {
   spring: PoseSpring;
   ax: number;
   mirror: 1 | -1;
+  /** 0 = steht; 1..TURN_TICKS = dreht sich gerade um. */
+  turnT: number;
+  feet: Footwork;
+}
+
+/** So viele Ticks dauert das Umdrehen. */
+const TURN_TICKS = 8;
+
+/** Zeichnet eine Figur, beim Umdrehen waagerecht um das Becken gestaucht. */
+export function drawTurned(ctx: CanvasRenderingContext2D, f: RenderFigure, draw: () => void): void {
+  const sx = Math.abs(f.turn);
+  if (sx >= 0.999) {
+    draw();
+    return;
+  }
+  const px = f.ax + f.pose.x * f.mirror;
+  ctx.save();
+  ctx.translate(px, 0);
+  ctx.scale(Math.max(0.15, sx), 1);
+  ctx.translate(-px, 0);
+  draw();
+  ctx.restore();
+}
+
+/** Fußpunkte einer Haltung relativ zum Becken (Posen-System, x nach vorn). */
+function restFeet(p: Pose): { n: number; f: number } {
+  const j = solvePose(p, 0, 0, 1);
+  return { n: j.footN.x - j.pelvis.x, f: j.footF.x - j.pelvis.x };
 }
 
 const ease = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
@@ -43,18 +76,6 @@ function stanceOf(f: Fighter): Pose {
 
 function bob(p: Pose, t: number, amp = 1.5): Pose {
   return { ...p, y: p.y + Math.sin(t * 0.09) * amp };
-}
-
-function walkPose(base: Pose, ticks: number, back: boolean): Pose {
-  const ph = ticks * (back ? -0.28 : 0.28);
-  const s = Math.sin(ph);
-  const c = Math.cos(ph);
-  return withAngles(base, {
-    thighN: base.a.thighN + s * 13,
-    shinN: base.a.shinN + Math.max(0, c) * 14,
-    thighF: base.a.thighF - s * 13,
-    shinF: base.a.shinF + Math.max(0, -c) * 14,
-  }, 0, -Math.abs(s) * 2);
 }
 
 export class Animator {
@@ -86,22 +107,58 @@ export class Animator {
 
     const targets = this.targets(m);
     const out: RenderFigure[] = [];
+    const shownPose: Pose[] = [];
+    const turn = [1, 1];
+    const mirror: (1 | -1)[] = [1, 1];
     for (const side of [0, 1] as Side[]) {
       const tg = targets[side];
-      const cur = this.shown[side];
-      if (!cur || cur.mirror !== tg.mirror) {
-        this.shown[side] = { spring: new PoseSpring(tg.pose), ax: tg.ax, mirror: tg.mirror };
+      let cur = this.shown[side];
+      if (!cur) {
+        cur = { spring: new PoseSpring(tg.pose), ax: tg.ax, mirror: tg.mirror, turnT: 0, feet: new Footwork() };
+        this.shown[side] = cur;
       } else {
+        // Umdrehen: über TURN_TICKS, außer mitten im Schlag/Block oder am Boden
+        if (cur.mirror !== tg.mirror && (tg.snapTurn || cur.turnT === 0)) {
+          if (tg.snapTurn) {
+            cur.mirror = tg.mirror;
+            cur.turnT = 0;
+          } else cur.turnT = 1;
+        } else if (cur.turnT > 0) cur.turnT++;
         cur.spring.step(tg.pose, tg.spring);
         // Der Anker ist die Position aus dem Spiel: nie verzögert (Treffer und Abstand stimmen so immer).
         cur.ax = tg.ax;
       }
+      let shownMirror = cur.mirror;
+      let tv = 1;
+      if (cur.turnT > 0) {
+        tv = Math.cos((cur.turnT / TURN_TICKS) * Math.PI);
+        if (tv < 0) shownMirror = (-cur.mirror) as 1 | -1;
+        if (cur.turnT >= TURN_TICKS) {
+          cur.mirror = (-cur.mirror) as 1 | -1;
+          cur.turnT = 0;
+        }
+      }
+      // Füße: fest am Boden, Beine per IK
+      let pose = cur.spring.pose;
+      const pelvisX = cur.ax + pose.x * shownMirror;
+      const feet = cur.feet.update(pelvisX, shownMirror, restFeet(tg.pose), !!tg.ik && cur.turnT === 0);
+      if (tg.ik && cur.turnT === 0) {
+        const lift = Math.min(feet.n.y, feet.f.y);
+        const y = pose.y + lift * 0.25;
+        const hip = { x: pelvisX, y: FLOOR_Y + y };
+        const n = legIK(hip, { x: feet.n.x, y: FLOOR_Y + feet.n.y }, shownMirror);
+        const f = legIK(hip, { x: feet.f.x, y: FLOOR_Y + feet.f.y }, shownMirror);
+        pose = { x: pose.x, y, a: { ...pose.a, thighN: n.thigh, shinN: n.shin, thighF: f.thigh, shinF: f.shin } };
+      }
+      shownPose[side] = pose;
+      turn[side] = tv;
+      mirror[side] = shownMirror;
     }
     // Zeichenreihenfolge
     const order = this.drawOrder(m);
     for (const { side, part } of order) {
       const s = this.shown[side]!;
-      out.push({ side, pose: s.spring.pose, ax: s.ax, ay: FLOOR_Y, mirror: s.mirror, part, flash: this.flash[side], turn: 1 });
+      out.push({ side, pose: shownPose[side], ax: s.ax, ay: FLOOR_Y, mirror: mirror[side], part, flash: this.flash[side], turn: turn[side] });
     }
     return out;
   }
@@ -185,8 +242,8 @@ export class Animator {
     const fresh = subKey !== this.lastSubKey;
     this.lastSubKey = subKey;
     const spring = fresh ? SPRINGS.guard : SPRINGS.ground;
-    const tops: Target = { pose: topPose, ax: g.anchorX, mirror, spring };
-    const bottoms: Target = { pose: bottomPose, ax: g.anchorX, mirror, spring };
+    const tops: Target = { pose: topPose, ax: g.anchorX, mirror, spring, snapTurn: true };
+    const bottoms: Target = { pose: bottomPose, ax: g.anchorX, mirror, spring, snapTurn: true };
     return top === 0 ? [tops, bottoms] : [bottoms, tops];
   }
 
@@ -197,7 +254,10 @@ export class Animator {
     const t = m.tick;
     const inClinch = m.phase === 'clinch';
     const base = inClinch ? POSES.clinch : stance;
-    const mk = (pose: Pose, spring: SpringParams = SPRINGS.guard): Target => ({ pose, ax: f.x, mirror, spring });
+    const legsFree = a.kind === 'strike' && /^(thigh|shin)/.test(strikeLimb(base, STRIKES[a.move.anim]?.hit(base) ?? base));
+    const ik = !legsFree && ['idle', 'walk', 'block', 'blockstun', 'duck', 'hitstun', 'strike'].includes(a.kind) && m.phase !== 'over' && m.phase !== 'knockdown';
+    const snapTurn = a.kind === 'strike' || a.kind === 'block' || a.kind === 'blockstun' || inClinch;
+    const mk = (pose: Pose, spring: SpringParams = SPRINGS.guard): Target => ({ pose, ax: f.x, mirror, spring, ik, snapTurn });
 
     if (m.phase === 'over' && m.result) {
       const r = m.result;
@@ -237,8 +297,9 @@ export class Animator {
         return mk(lerpPose(POSES.clinch, POSES[anim] ?? POSES.bodyLock, k));
       }
       case 'walk': {
+        // Beine kommen aus der Beinarbeit; der Oberkörper lehnt leicht in die Gehrichtung
         const back = a.dir !== f.facing;
-        return mk(walkPose(base, f.actionTicks, back));
+        return mk(withAngles(base, { torso: base.a.torso + (back ? -3 : 3) }));
       }
       case 'down':
         return mk(POSES.down, SPRINGS.ground);

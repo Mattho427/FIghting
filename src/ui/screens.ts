@@ -2,7 +2,7 @@ import { cuesFor } from '../audio/cues';
 import { sound } from '../audio/sound';
 import { AiController } from '../ai/ai';
 import type { Intent, KeyboardInput } from '../core/input';
-import { Animator } from '../render/animator';
+import { Animator, drawTurned } from '../render/animator';
 import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
@@ -364,8 +364,8 @@ export class FightScreen implements Screen {
     }
     for (const f of figs) {
       const fighter = m.fighters[f.side];
-      drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror),
-        { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter) }, f.part);
+      drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror),
+        { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter) }, f.part));
     }
     for (const s of this.sparks) {
       ctx.globalAlpha = Math.min(1, s.life / 12);

@@ -7,7 +7,7 @@ import { GYMS } from '../gyms/data';
 import { buildStyle } from '../progress/profile';
 import type { SessionResult } from '../progress/training';
 import { train } from '../career/week';
-import { Animator } from '../render/animator';
+import { Animator, drawTurned } from '../render/animator';
 import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { VIEW_W, drawShadow } from '../render/arena';
@@ -157,7 +157,7 @@ export class DrillScreen implements Screen {
     }
     for (const f of figures) {
       const look = f.side === 0 ? this.playerLook : this.partnerLook;
-      drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), { ...look, flash: f.flash }, f.part);
+      drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), { ...look, flash: f.flash }, f.part));
     }
   }
 
