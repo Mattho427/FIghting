@@ -1,9 +1,12 @@
 import { KNOCKDOWN_TICKS } from '../sim/constants';
-import type { Fighter, Match, MoveDef, Side } from '../sim/types';
+import type { Fighter, Match, Side } from '../sim/types';
 import { FLOOR_Y } from './arena';
 import type { FigurePart } from './figure';
-import { PAIRS, POSES, STANCES, STRIKES } from './poses';
+import { PAIRS, POSES, STANCES } from './poses';
 import { PoseSpring, SPRINGS, type SpringParams } from './motion/spring';
+import { strikePose } from './motion/strike';
+
+export { strikePose };
 import { lerpPose, withAngles, type Pose } from './skeleton';
 
 export interface RenderFigure {
@@ -36,23 +39,6 @@ const ease = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 
 function stanceOf(f: Fighter): Pose {
   return STANCES[f.style.stance] ?? STANCES.boxing;
-}
-
-/** Pose eines Schlags zum Zeitpunkt `frame`. */
-export function strikePose(base: Pose, move: MoveDef, frame: number, startup: number, total: number): Pose {
-  const shape = STRIKES[move.anim] ?? STRIKES.jab;
-  const hit = shape.hit(base);
-  const activeEnd = startup + move.active;
-  if (frame < startup) {
-    const t = frame / startup;
-    if (shape.chamber) {
-      const ch = shape.chamber(base);
-      return t < 0.55 ? lerpPose(base, ch, ease(t / 0.55)) : lerpPose(ch, hit, ease((t - 0.55) / 0.45));
-    }
-    return lerpPose(base, hit, ease(t));
-  }
-  if (frame < activeEnd) return hit;
-  return lerpPose(hit, base, ease((frame - activeEnd) / Math.max(1, total - activeEnd)));
 }
 
 function bob(p: Pose, t: number, amp = 1.5): Pose {
