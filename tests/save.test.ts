@@ -108,6 +108,19 @@ describe('spielstand version 2 mit karriere', () => {
     expect(p.career.day).toBe(0);
   });
 
+  test('alter spielstand ohne fitness lädt mit muskeln 0; kaputte werte werden repariert', () => {
+    const raw = JSON.parse(JSON.stringify(profile())) as Record<string, unknown>;
+    (raw.career as Record<string, number>).day = 9;
+    delete raw.fitness;
+    expect(repairProfile(raw)!.fitness).toEqual({ muscle: 0, lastLiftDay: 9 });
+    raw.fitness = { muscle: 150, lastLiftDay: 4 };
+    expect(repairProfile(raw)!.fitness).toEqual({ muscle: 100, lastLiftDay: 4 });
+    raw.fitness = { muscle: -3, lastLiftDay: 'x' };
+    expect(repairProfile(raw)!.fitness).toEqual({ muscle: 0, lastLiftDay: 9 });
+    raw.fitness = { muscle: 42.5, lastLiftDay: 30 };
+    expect(repairProfile(raw)!.fitness).toEqual({ muscle: 42.5, lastLiftDay: 9 });
+  });
+
   test('kaputte karriere wird repariert', () => {
     const raw = JSON.parse(JSON.stringify(profile())) as Record<string, unknown>;
     raw.career = {

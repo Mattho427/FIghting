@@ -25,6 +25,7 @@ export function createProfile(name: string, baseStyle: StyleId, appearance: Appe
     version: 2, id, name, baseStyle, appearance, stats,
     ranks: { [baseStyle]: { rank: 1, xp: 0 } },
     known: techs.map((t) => t.id), loadout: {}, subs: [], career: createCareer(hashSeed(id)),
+    fitness: { muscle: 0, lastLiftDay: 0 },
   };
   fillLoadout(p, techs);
   return p;

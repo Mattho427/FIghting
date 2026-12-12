@@ -2,6 +2,7 @@ import { random, type Rng } from '../core/rng';
 import { applySession, canQuickTrain, type SessionKind, type SessionResult, type StatKey } from '../progress/training';
 import type { FighterProfile } from '../progress/types';
 import type { StyleId } from '../sim/types';
+import { decayMuscle } from '../fitness/train';
 import { boutText, resolveNight, rivalNews, settleAbandoned } from './night';
 import { opponentStyle, styleRating } from './opponent';
 import { opponentById } from './roster';
@@ -143,6 +144,7 @@ export function sleep(p: FighterProfile): void {
   }
   c.day += 1;
   c.energy = c.recovery.shift() ?? 100;
+  decayMuscle(p);
   if (weekdayOf(c) === 0) {
     c.offers = [];
     const idle = weekOf(c) - 1 - c.lastFightWeek;

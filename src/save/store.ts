@@ -64,6 +64,12 @@ export function repairProfile(raw: unknown): FighterProfile | null {
   fillLoadout(p, p.known.map((t) => techniqueById(t)!).filter((t) => t.slot !== 'sub'));
   if (Array.isArray(raw.subs)) p.subs = raw.subs.filter((s): s is SubFamily => SUBS.includes(s as SubFamily));
   p.career = raw.version === 1 ? createCareer(hashSeed(id)) : repairCareer(raw.career, hashSeed(id));
+  const fit = isObj(raw.fitness) ? raw.fitness : {};
+  const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  p.fitness = {
+    muscle: num(fit.muscle) ? Math.max(0, Math.min(100, fit.muscle)) : 0,
+    lastLiftDay: num(fit.lastLiftDay) && fit.lastLiftDay >= 0 && fit.lastLiftDay <= p.career.day ? Math.floor(fit.lastLiftDay) : p.career.day,
+  };
   if (isObj(raw.quickUsed)) {
     p.quickUsed = {};
     for (const [k, v] of Object.entries(raw.quickUsed)) if (isStyle(k) && v === true) p.quickUsed[k] = true;

@@ -51,4 +51,12 @@ export interface FighterProfile {
   quickUsed?: Partial<Record<StyleId, boolean>>;
   /** Karriere: Tage, Energie, Rangliste, Bekanntheit, Respekt. */
   career: CareerState;
+  /** Fitnessstudio: Muskeln und letzter Tag mit Krafttraining. */
+  fitness: FitnessState;
+}
+
+export interface FitnessState {
+  /** 0..100: macht die Figur breiter, Schläge härter und kostet mehr Ausdauer. */
+  muscle: number;
+  lastLiftDay: number;
 }
