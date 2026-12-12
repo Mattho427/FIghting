@@ -1,4 +1,6 @@
-import { labelColor } from './color';
+import { labelColor, shade } from './color';
+import type { FigureLook } from './figure';
+import { drawPortrait } from './portrait';
 import { POSITIONS, availableSub, defenseZoneStart } from '../sim/ground';
 import { SUBMISSIONS } from '../sim/submission';
 import type { Fighter, Match, Side } from '../sim/types';
@@ -22,48 +24,72 @@ export function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: num
   ctx.fillText(s, x, y);
 }
 
+/** Balken mit Verlauf, Glanzkante und Rahmen; `ghost` zeigt hell, was gerade verloren ging. */
 function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, v: number, color: string, rightToLeft: boolean, ghost?: number): void {
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
   ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-  ctx.fillStyle = '#2a2326';
+  const well = ctx.createLinearGradient(0, y, 0, y + h);
+  well.addColorStop(0, '#1a1416');
+  well.addColorStop(1, '#2e2629');
+  ctx.fillStyle = well;
   ctx.fillRect(x, y, w, h);
-  const draw = (val: number, c: string) => {
+  const draw = (val: number, c: string | CanvasGradient) => {
     const fw = (w * Math.max(0, Math.min(100, val))) / 100;
     ctx.fillStyle = c;
     if (rightToLeft) ctx.fillRect(x + w - fw, y, fw, h);
     else ctx.fillRect(x, y, fw, h);
   };
   if (ghost !== undefined && ghost > v) draw(ghost, 'rgba(255,255,255,0.55)');
-  draw(v, color);
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.fillRect(x, y, w, Math.max(2, h * 0.3));
+  const fill = ctx.createLinearGradient(0, y, 0, y + h);
+  fill.addColorStop(0, shade(color, 1.25));
+  fill.addColorStop(0.55, color);
+  fill.addColorStop(1, shade(color, 0.6));
+  draw(v, fill);
+  // Glanzkante oben
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(x, y + 1, w, Math.max(1, h * 0.22));
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
 }
 
 export interface HudState {
   ghostHealth: [number, number];
   names: [string, string];
+  /** Aussehen beider Kämpfer fürs Porträt (Schwellungen); ohne diese Angabe kein Porträt. */
+  looks?: [FigureLook, FigureLook];
 }
+
+/** Porträt-Kreis oben links (rechts gespiegelt). */
+const PORTRAIT = { x: 72, y: 58, r: 30 };
+/** So weit rücken die Balken für das Porträt nach innen. */
+const INSET = 72;
+/** Lebensbalken neben dem Porträt: endet mit Abstand vor der Rundenuhr (578). */
+const HEALTH_W = 438;
 
 export function newHudState(names: [string, string]): HudState {
   return { ghostHealth: [100, 100], names };
 }
 
-function fighterPanel(ctx: CanvasRenderingContext2D, f: Fighter, name: string, ghost: number): void {
+function fighterPanel(ctx: CanvasRenderingContext2D, f: Fighter, name: string, ghost: number, look?: FigureLook): void {
   const left = f.side === 0;
-  const x = left ? 40 : VIEW_W - 40 - 470;
-  const ax = left ? 40 : VIEW_W - 40;
+  const inset = look ? INSET : 0;
+  const hw = look ? HEALTH_W : 470;
+  const x = left ? 40 + inset : VIEW_W - 40 - inset - hw;
+  const ax = left ? 40 + inset : VIEW_W - 40 - inset;
   const align: CanvasTextAlign = left ? 'left' : 'right';
+  if (look) drawPortrait(ctx, left ? PORTRAIT.x : VIEW_W - PORTRAIT.x, PORTRAIT.y, PORTRAIT.r, look, left ? 1 : -1);
   text(ctx, `${name}`, ax, 26, 26, '#ffffff', align);
   text(ctx, f.style.name.toUpperCase(), left ? ax + ctx.measureText(name).width + 14 : ax - ctx.measureText(name).width - 14, 28, 18, labelColor(f.colors), align);
-  bar(ctx, x, 46, 470, 22, f.health, f.health > 30 ? '#e53935' : '#ff7043', !left, ghost);
-  bar(ctx, left ? x : x + 470 - 300, 74, 300, 9, f.stamina, f.stamina > 25 ? '#fdd835' : '#8d6e63', !left);
+  bar(ctx, x, 46, hw, 22, f.health, f.health > 30 ? '#e53935' : '#ff7043', !left, ghost);
+  bar(ctx, left ? x : x + hw - 300, 74, 300, 9, f.stamina, f.stamina > 25 ? '#fdd835' : '#8d6e63', !left);
   // Benommenheit
   if (f.daze > 5) {
-    bar(ctx, left ? x : x + 470 - 160, 89, 160, 6, f.daze, f.daze > 70 ? '#ab47bc' : '#7e57c2', !left);
+    bar(ctx, left ? x : x + hw - 160, 89, 160, 6, f.daze, f.daze > 70 ? '#ab47bc' : '#7e57c2', !left);
   }
   // Niederschläge
   for (let i = 0; i < f.knockdowns; i++) {
-    const cx = left ? x + 330 + i * 18 : x + 470 - 330 - i * 18;
+    const cx = left ? x + 330 + i * 18 : x + hw - 330 - i * 18;
     ctx.fillStyle = '#ffca28';
     ctx.beginPath();
     ctx.arc(cx, 79, 6, 0, Math.PI * 2);
@@ -79,7 +105,7 @@ function clock(ticks: number): string {
 export function drawHud(ctx: CanvasRenderingContext2D, m: Match, hud: HudState, player: Side): void {
   for (const f of m.fighters) {
     hud.ghostHealth[f.side] = Math.max(f.health, hud.ghostHealth[f.side] - 0.25);
-    fighterPanel(ctx, f, hud.names[f.side], hud.ghostHealth[f.side]);
+    fighterPanel(ctx, f, hud.names[f.side], hud.ghostHealth[f.side], hud.looks?.[f.side]);
   }
   // Runde und Zeit
   ctx.fillStyle = 'rgba(0,0,0,0.65)';

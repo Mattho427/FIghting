@@ -11,7 +11,7 @@ import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
 import type { Accessory } from '../render/accessories';
-import { drawFigure, fightLook } from '../render/figure';
+import { drawFigure, fightLook, type FigureLook } from '../render/figure';
 import { FONT, controlHints, drawControlHints, drawHud, newHudState, text, type HudState } from '../render/hud';
 import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
@@ -414,6 +414,10 @@ export class FightScreen implements Screen {
     ctx.globalAlpha = 1;
     ctx.restore();
 
+    this.hud.looks = [0, 1].map((i) => {
+      const f = m.fighters[i];
+      return { outfit: f.style.outfit, colors: f.colors, ...fightLook(f) };
+    }) as [FigureLook, FigureLook];
     drawHud(ctx, m, this.hud, 0);
     for (const p of this.popups) {
       ctx.globalAlpha = Math.min(1, p.life / 15);
