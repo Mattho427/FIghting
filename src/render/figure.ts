@@ -2,6 +2,7 @@ import type { Colors, Outfit } from '../sim/types';
 import { drawAccessories, hairColor, hasAccessory, type Accessory } from './accessories';
 import { mix, shade } from './color';
 import { BONES, type Joints, type Vec } from './skeleton';
+import { LINE, add, crease, frame, limb, litFill, oval, type LimbShape } from './body';
 
 export interface FigureLook {
   outfit: Outfit;
@@ -36,41 +37,8 @@ export function bodyWidths(muscle = 0): BodyWidths {
     torso: big,
   };
 }
-const OUTLINE = 2.5;
-
 function lerp(a: Vec, b: Vec, t: number): Vec {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-}
-
-function seg(ctx: CanvasRenderingContext2D, a: Vec, b: Vec, w: number, fill: string, outline: string | null, cap: CanvasLineCap = 'round'): void {
-  ctx.lineCap = cap;
-  if (outline) {
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = w + OUTLINE * 2;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = fill;
-  ctx.lineWidth = w;
-  ctx.beginPath();
-  ctx.moveTo(a.x, a.y);
-  ctx.lineTo(b.x, b.y);
-  ctx.stroke();
-}
-
-function dot(ctx: CanvasRenderingContext2D, p: Vec, r: number, fill: string, outline: string | null): void {
-  if (outline) {
-    ctx.fillStyle = outline;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r + OUTLINE, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-  ctx.fill();
 }
 
 interface Palette {
@@ -121,32 +89,80 @@ function legCover(o: Outfit): [number, number] {
   }
 }
 
+/** Muskelbauch zeigt nach vorn (Bizeps, Quadrizeps) bzw. nach hinten (Wade): Seite relativ zur Gliednormalen. */
+const FRONT = (j: Joints): 1 | -1 => (j.mirror === 1 ? -1 : 1);
+const BACK = (j: Joints): 1 | -1 => (j.mirror === 1 ? 1 : -1);
+
+function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: number, p: Palette): void {
+  const { d, n } = frame(elbow, hand);
+  const c = add(hand, d, r * 0.55);
+  const rot = Math.atan2(d.y, d.x);
+  // Faust: gerundeter Block, Knöchel vorn, Daumen oben
+  oval(ctx, c, r * 1.12, r * 0.95, rot);
+  ctx.strokeStyle = p.skinLine;
+  ctx.lineWidth = LINE * 2;
+  ctx.stroke();
+  ctx.fillStyle = litFill(ctx, c, n, r, p.skin);
+  ctx.fill();
+  const up = n.y <= 0 ? 1 : -1;
+  const kn = add(c, d, r * 0.62);
+  for (let k = -1; k <= 1; k++) {
+    const q = add(kn, n, k * r * 0.42);
+    crease(ctx, add(q, d, -r * 0.22), add(q, d, -r * 0.05), add(q, d, r * 0.18), p.skinLine, 1);
+  }
+  oval(ctx, add(add(c, n, up * r * 0.62), d, -r * 0.05), r * 0.5, r * 0.3, rot);
+  ctx.fillStyle = shade(p.skin, 0.9);
+  ctx.fill();
+}
+
 function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: FigureLook): void {
   const W = bodyWidths(look.outfit.muscle);
   const p = palette(look, !near);
   const elbow = near ? j.elbowN : j.elbowF;
   const hand = near ? j.handN : j.handF;
   const [su, sf] = sleeveCover(look.outfit);
-  seg(ctx, j.shoulder, elbow, W.uArm, p.skin, p.skinLine);
-  seg(ctx, elbow, hand, W.fArm, p.skin, p.skinLine);
+  const m = (look.outfit.muscle ?? 0) / 100;
+  const skin = { fill: p.skin, line: p.skinLine };
+  const front = FRONT(j);
+  // Oberarm: Schulter rund, Bizeps vorn, schmaler zum Ellbogen
+  const upper: LimbShape = { w0: W.uArm * 1.08, wm: W.uArm * 1.06, w1: W.fArm * 0.92, mid: 0.42, bulge: 1.2 + 2.2 * m, side: front };
+  // Unterarm: kräftig unter dem Ellbogen, schmales Handgelenk
+  const lower: LimbShape = { w0: W.fArm * 0.95, wm: W.fArm * 1.12, w1: W.fArm * 0.66, mid: 0.28, bulge: 0.8 + 1.2 * m, side: (-front) as 1 | -1 };
+  limb(ctx, elbow, hand, lower, skin);
+  limb(ctx, j.shoulder, elbow, upper, skin);
+  if (su === 0) {
+    // Schultermuskel und Trennlinie Bizeps/Trizeps
+    const { n } = frame(j.shoulder, elbow);
+    const del = lerp(j.shoulder, elbow, 0.2);
+    oval(ctx, del, W.uArm * 0.58, W.uArm * 0.5, Math.atan2(elbow.y - j.shoulder.y, elbow.x - j.shoulder.x));
+    ctx.fillStyle = mix(p.skin, '#ffffff', 0.08);
+    ctx.fill();
+    crease(ctx, lerp(j.shoulder, elbow, 0.38), add(lerp(j.shoulder, elbow, 0.6), n, front * 1.5), lerp(j.shoulder, elbow, 0.82), shade(p.skin, 0.8), 1.2);
+  }
   if (su > 0) {
-    dot(ctx, j.shoulder, (W.uArm + 3) / 2, p.top, p.topLine);
-    seg(ctx, j.shoulder, lerp(j.shoulder, elbow, su), W.uArm + 3, p.top, p.topLine, su >= 1 ? 'round' : 'butt');
+    const end = lerp(j.shoulder, elbow, su);
+    limb(ctx, j.shoulder, end, { w0: W.uArm + 5, wm: W.uArm + 5, w1: W.uArm + 3.5, mid: 0.4, cap1: su >= 1 ? 'round' : 'flat' }, { fill: p.top, line: p.topLine });
+    if (su < 1) {
+      const { n } = frame(j.shoulder, elbow);
+      crease(ctx, add(end, n, (W.uArm + 3.5) / 2), lerp(end, j.shoulder, 0.08), add(end, n, -(W.uArm + 3.5) / 2), p.accent, 2.2);
+    }
   }
   if (sf > 0) {
-    seg(ctx, elbow, lerp(elbow, hand, sf), W.fArm + 2.5, p.top, p.topLine, 'butt');
-    seg(ctx, lerp(elbow, hand, sf - 0.08), lerp(elbow, hand, sf), W.fArm + 2.5, p.accent, null, 'butt');
-  } else if (su > 0) {
-    // Ellbogen-Gelenk füllen, falls Ärmel vor dem Ellbogen endet
-    dot(ctx, elbow, W.fArm / 2, p.skin, null);
+    const end = lerp(elbow, hand, sf);
+    limb(ctx, elbow, end, { w0: W.fArm + 4, wm: W.fArm + 4, w1: W.fArm + 2.5, mid: 0.3, cap1: 'flat' }, { fill: p.top, line: p.topLine });
+    limb(ctx, lerp(elbow, hand, sf - 0.1), end, { w0: W.fArm + 3, wm: W.fArm + 3, w1: W.fArm + 2.5, mid: 0.5, cap0: 'flat', cap1: 'flat' }, { fill: p.accent, line: null });
   }
   if (look.outfit.armbands) {
     const at = lerp(j.shoulder, elbow, 0.45);
-    seg(ctx, lerp(at, elbow, -0.06), lerp(at, elbow, 0.08), W.uArm + 4, p.accent, shade(look.colors.accent, 0.4));
+    limb(ctx, lerp(at, elbow, -0.07), lerp(at, elbow, 0.08), { w0: W.uArm + 5, wm: W.uArm + 5, w1: W.uArm + 5, mid: 0.5, cap0: 'flat', cap1: 'flat' }, { fill: p.accent, line: shade(look.colors.accent, 0.4) });
   }
-  // Faust: leicht über das Handgelenk hinaus
-  const fist = lerp(elbow, hand, 1.08);
-  dot(ctx, fist, W.fist, p.skin, p.skinLine);
+  drawFist(ctx, elbow, hand, W.fist, p);
+}
+
+function drawFoot(ctx: CanvasRenderingContext2D, foot: Vec, toe: Vec, w: number, p: Palette): void {
+  const { d } = frame(foot, toe);
+  const heel = add(foot, d, -3);
+  limb(ctx, heel, add(toe, d, 2), { w0: w * 1.15, wm: w * 1.05, w1: w * 0.8, mid: 0.35 }, { fill: p.skin, line: p.skinLine });
 }
 
 function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: FigureLook): void {
@@ -156,108 +172,203 @@ function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
   const foot = near ? j.footN : j.footF;
   const toe = near ? j.toeN : j.toeF;
   const [ct, cs] = legCover(look.outfit);
-  seg(ctx, j.pelvis, knee, W.thigh, p.skin, p.skinLine);
-  seg(ctx, knee, foot, W.shin, p.skin, p.skinLine);
-  seg(ctx, foot, toe, W.foot, p.skin, p.skinLine);
-  if (ct > 0) seg(ctx, j.pelvis, lerp(j.pelvis, knee, ct), W.thigh + 5, p.bottom, p.bottomLine, ct >= 1 ? 'round' : 'butt');
-  if (cs > 0) seg(ctx, knee, lerp(knee, foot, cs), W.shin + 4, p.bottom, p.bottomLine, 'butt');
-  if (ct >= 1 && cs > 0) dot(ctx, knee, (W.shin + 4) / 2 + 1, p.bottom, null);
-  if (ct > 0 && cs === 0) {
-    // Saum der Shorts
-    const e0 = lerp(j.pelvis, knee, ct - 0.1);
-    seg(ctx, e0, lerp(j.pelvis, knee, ct), W.thigh + 5, p.accent, null, 'butt');
+  const m = (look.outfit.muscle ?? 0) / 100;
+  const skin = { fill: p.skin, line: p.skinLine };
+  // Schienbein mit Wade hinten, schmaler Knöchel
+  const shin: LimbShape = { w0: W.shin * 1.02, wm: W.shin * 1.1, w1: W.shin * 0.62, mid: 0.3, bulge: 1.6 + 1.6 * m, side: BACK(j) };
+  // Oberschenkel: breit an der Hüfte, Quadrizeps vorn
+  const thigh: LimbShape = { w0: W.thigh * 1.2, wm: W.thigh * 1.14, w1: W.shin * 1.02, mid: 0.4, bulge: 1.4 + 2 * m, side: FRONT(j) };
+  drawFoot(ctx, foot, toe, W.foot, p);
+  limb(ctx, knee, foot, shin, skin);
+  limb(ctx, j.pelvis, knee, thigh, skin);
+  // Kniescheibe
+  oval(ctx, add(knee, frame(j.pelvis, knee).n, FRONT(j) * W.shin * 0.35), 3, 3.6, 0);
+  ctx.fillStyle = mix(p.skin, '#ffffff', 0.1);
+  ctx.fill();
+  if (ct > 0) {
+    const end = lerp(j.pelvis, knee, ct);
+    const wide = ct < 1 ? W.thigh + 8 : W.thigh + 5;
+    limb(ctx, j.pelvis, end, { w0: W.thigh + 6, wm: W.thigh + 6, w1: wide, mid: 0.5, cap1: ct >= 1 ? 'round' : 'flat' }, { fill: p.bottom, line: p.bottomLine });
+    // Falten im Stoff
+    const { n } = frame(j.pelvis, knee);
+    crease(ctx, lerp(j.pelvis, end, 0.35), add(lerp(j.pelvis, end, 0.55), n, 3), add(lerp(j.pelvis, end, 0.75), n, -2), shade(p.bottom, 0.75), 1.3);
+    if (cs === 0) {
+      limb(ctx, lerp(j.pelvis, knee, ct - 0.1), end, { w0: wide, wm: wide, w1: wide, mid: 0.5, cap0: 'flat', cap1: 'flat' }, { fill: p.accent, line: null });
+    }
+  }
+  if (cs > 0) {
+    limb(ctx, knee, lerp(knee, foot, cs), { w0: W.shin + 6, wm: W.shin + 6, w1: W.shin + 4, mid: 0.4, cap1: 'flat' }, { fill: p.bottom, line: p.bottomLine });
+    if (ct >= 1) {
+      oval(ctx, knee, (W.shin + 6) / 2 + 1, (W.shin + 6) / 2 + 1, 0);
+      ctx.fillStyle = p.bottom;
+      ctx.fill();
+    }
   }
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
   const W = bodyWidths(look.outfit.muscle);
   const p = palette(look, false);
-  const dx = j.neck.x - j.pelvis.x;
-  const dy = j.neck.y - j.pelvis.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len;
-  const ny = dx / len;
-  const sh = 17 * W.torso;
-  const wa = 13 * (1 + (W.torso - 1) * 0.4);
-  const top = lerp(j.pelvis, j.neck, 0.92);
-  const pts: Vec[] = [
-    { x: j.pelvis.x + nx * wa, y: j.pelvis.y + ny * wa },
-    { x: top.x + nx * sh, y: top.y + ny * sh },
-    { x: top.x - nx * sh, y: top.y - ny * sh },
-    { x: j.pelvis.x - nx * wa, y: j.pelvis.y - ny * wa },
-  ];
-  // Hals
-  seg(ctx, j.neck, lerp(j.neck, j.head, 0.6), W.neck, p.skin, p.skinLine);
+  const o = look.outfit;
+  const m = (o.muscle ?? 0) / 100;
+  const { d: u, n, len } = frame(j.pelvis, j.neck);
+  const F = { x: n.x * j.mirror, y: n.y * j.mirror };
+  const at = (t: number, k: number): Vec => ({ x: j.pelvis.x + u.x * len * t + F.x * k, y: j.pelvis.y + u.y * len * t + F.y * k });
+  const sh = 20 * W.torso;
+  const wa = 14.5 * (1 + (W.torso - 1) * 0.4);
+  // Hals mit Nackenmuskel
+  limb(ctx, j.neck, lerp(j.neck, j.head, 0.62), { w0: W.neck * 1.3, wm: W.neck * 1.05, w1: W.neck, mid: 0.4 }, { fill: p.skin, line: p.skinLine });
   // Becken (Hose)
-  dot(ctx, j.pelvis, 14, p.bottom, p.bottomLine);
-  // Oberkörper (Shirt)
-  ctx.lineJoin = 'round';
+  oval(ctx, at(0.02, 0), 16, 15, Math.atan2(u.y, u.x));
+  ctx.strokeStyle = p.bottomLine;
+  ctx.lineWidth = LINE * 2;
+  ctx.stroke();
+  ctx.fillStyle = litFill(ctx, j.pelvis, F, 15, p.bottom);
+  ctx.fill();
+  // Oberkörper: Rücken mit Latissimus, Brust vorn, schmale Taille
   ctx.beginPath();
-  ctx.moveTo(pts[0].x, pts[0].y);
-  for (const q of pts.slice(1)) ctx.lineTo(q.x, q.y);
+  const P0 = at(0.04, wa);
+  ctx.moveTo(P0.x, P0.y);
+  const belly = at(0.3, wa + 2.5);
+  const chest = at(0.72, sh - 1 + 2 * m);
+  ctx.quadraticCurveTo(belly.x, belly.y, at(0.55, wa + 2).x, at(0.55, wa + 2).y);
+  ctx.quadraticCurveTo(chest.x, chest.y, at(0.9, sh * 0.82).x, at(0.9, sh * 0.82).y);
+  const shF = at(1.02, sh * 0.6);
+  const shB = at(1.02, -sh * 0.62);
+  ctx.quadraticCurveTo(at(1.02, sh * 0.85).x, at(1.02, sh * 0.85).y, shF.x, shF.y);
+  ctx.lineTo(shB.x, shB.y);
+  ctx.quadraticCurveTo(at(1.0, -sh).x, at(1.0, -sh).y, at(0.82, -sh * 0.98).x, at(0.82, -sh * 0.98).y);
+  const lat = at(0.55, -(wa + 3 + 3 * m));
+  ctx.quadraticCurveTo(lat.x, lat.y, at(0.04, -wa).x, at(0.04, -wa).y);
   ctx.closePath();
   ctx.strokeStyle = p.topLine;
-  ctx.lineWidth = OUTLINE * 2 + 8;
+  ctx.lineWidth = LINE * 2;
+  ctx.lineJoin = 'round';
   ctx.stroke();
-  ctx.fillStyle = p.top;
-  ctx.strokeStyle = p.top;
-  ctx.lineWidth = 8;
+  const g = ctx.createLinearGradient(at(1, 0).x, at(1, 0).y, j.pelvis.x, j.pelvis.y);
+  g.addColorStop(0, mix(p.top, '#ffffff', 0.12));
+  g.addColorStop(0.5, p.top);
+  g.addColorStop(1, shade(p.top, 0.72));
+  ctx.fillStyle = g;
   ctx.fill();
-  ctx.stroke();
-  const o = look.outfit;
+  const fold = shade(p.top, 0.72);
   if (o.top === 'singlet') {
-    // Träger und Ausschnitt: Haut am oberen Brustbereich
-    const chest = lerp(j.pelvis, j.neck, 0.86);
-    seg(ctx, chest, lerp(j.pelvis, j.neck, 1.0), 10, p.skin, null);
+    // Ausschnitt: Haut an der Brust, Träger
+    ctx.beginPath();
+    const a0 = at(0.98, sh * 0.5), a1 = at(0.76, sh * 0.55), a2 = at(0.98, -sh * 0.15);
+    ctx.moveTo(a0.x, a0.y);
+    ctx.quadraticCurveTo(a1.x, a1.y, a2.x, a2.y);
+    ctx.closePath();
+    ctx.fillStyle = p.skin;
+    ctx.fill();
+  }
+  if (o.top === 'compression' || o.top === 'rashguard' || o.top === 'singlet') {
+    // eng anliegend: Brust- und Bauchmuskeln zeichnen sich ab
+    const lineC = shade(p.top, 0.62);
+    crease(ctx, at(0.62, sh * 0.2), at(0.58, sh * 0.75), at(0.66, sh - 1 + 2 * m), lineC, 1.5);
+    for (const t of [0.45, 0.33, 0.21]) crease(ctx, at(t, wa * 0.35), at(t - 0.015, wa * 0.75), at(t, wa + 1), lineC, 1.1);
+    crease(ctx, at(0.6, -sh * 0.2), at(0.45, -sh * 0.5), at(0.3, -wa * 0.8), lineC, 1.1);
+  } else {
+    // T-Shirt: weiche Falten
+    crease(ctx, at(0.2, -wa * 0.6), at(0.28, 0), at(0.18, wa * 0.7), fold, 1.4);
+    crease(ctx, at(0.4, -sh * 0.5), at(0.5, -sh * 0.1), at(0.42, sh * 0.3), fold, 1.2);
   }
   if (o.top === 'rashguard') {
-    // Seitenpanel
-    seg(ctx, lerp(pts[0], pts[1], 0.1), lerp(pts[0], pts[1], 0.9), 4, p.accent, null);
+    limb(ctx, at(0.1, -wa * 0.95), at(0.9, -sh * 0.9), { w0: 4, wm: 4, w1: 4, mid: 0.5 }, { fill: p.accent, line: null });
   } else {
     // Kragen
-    const c = lerp(j.pelvis, j.neck, 0.95);
-    seg(ctx, { x: c.x + nx * 6, y: c.y + ny * 6 }, { x: c.x - nx * 6, y: c.y - ny * 6 }, 3, p.accent, null);
+    crease(ctx, at(0.98, sh * 0.45), at(0.9, 0), at(0.98, -sh * 0.3), p.accent, 3);
   }
   // Bund
-  const w0 = lerp(j.pelvis, j.neck, 0.08);
   const bandColor = o.belt ? p.accent : o.bottom === 'singlet' ? p.top : shade(look.colors.bottomColor, 0.75);
-  seg(ctx, { x: w0.x + nx * (wa + 1), y: w0.y + ny * (wa + 1) }, { x: w0.x - nx * (wa + 1), y: w0.y - ny * (wa + 1) }, o.belt ? 6 : 4, bandColor, null);
+  crease(ctx, at(0.08, wa + 1), at(0.06, 0), at(0.08, -wa - 1), bandColor, o.belt ? 6 : 4);
   if (o.belt) {
-    const knot = { x: w0.x + Math.cos((j.torsoAngle + 90) * Math.PI / 180) * 0, y: w0.y };
-    const fwd = j.mirror;
-    seg(ctx, { x: knot.x + fwd * 8, y: knot.y }, { x: knot.x + fwd * 13, y: knot.y + 12 }, 4, p.accent, null);
+    const k = at(0.07, wa * 0.6);
+    crease(ctx, k, at(0.0, wa * 0.9), at(-0.1, wa + 2), p.accent, 4);
   }
 }
 
 function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
   const p = palette(look, false);
   const r = BONES.headR;
-  dot(ctx, j.head, r, p.skin, p.skinLine);
   const a = (j.headAngle * Math.PI) / 180;
+  const U = { x: Math.cos(a), y: Math.sin(a) };
   // Blickrichtung: senkrecht zur Halsachse, nach vorn
   const face = j.mirror === 1 ? a + Math.PI / 2 : a - Math.PI / 2;
-  // Haare auf der Rückseite / oben (Glatze: nur Haarkranz, kommt mit dem Zubehör)
-  if (!hasAccessory(look, 'bald')) {
-    ctx.fillStyle = p.hair;
-    ctx.beginPath();
-    const back = face + Math.PI;
-    if (j.mirror === 1) ctx.arc(j.head.x, j.head.y, r + 1, back - 0.9, back + 1.9);
-    else ctx.arc(j.head.x, j.head.y, r + 1, back - 1.9, back + 0.9);
-    ctx.closePath();
+  const Fv = { x: Math.cos(face), y: Math.sin(face) };
+  const at = (f: number, u: number): Vec => ({ x: j.head.x + Fv.x * f + U.x * u, y: j.head.y + Fv.y * f + U.y * u });
+  const rot = Math.atan2(U.y, U.x);
+  // Schädel und Kiefer als ein Umriss
+  const shapes = (): void => {
+    oval(ctx, at(-0.5, 1.5), r * 1.03, r * 0.98, rot);
     ctx.fill();
-  }
-  // Auge
-  const ex = j.head.x + Math.cos(face) * 8 + Math.cos(a) * 3;
-  const ey = j.head.y + Math.sin(face) * 8 + Math.sin(a) * 3;
-  ctx.fillStyle = '#1a1a1a';
+    ctx.stroke();
+    oval(ctx, at(3.5, -5.5), r * 0.66, r * 0.72, rot);
+    ctx.fill();
+    ctx.stroke();
+  };
+  ctx.strokeStyle = p.skinLine;
+  ctx.lineWidth = LINE * 2;
+  ctx.fillStyle = p.skinLine;
+  shapes();
+  ctx.lineWidth = 0.01;
+  ctx.strokeStyle = 'rgba(0,0,0,0)';
+  const g = ctx.createLinearGradient(at(0, r).x, at(0, r).y, at(0, -r).x, at(0, -r).y);
+  g.addColorStop(0, mix(p.skin, '#ffffff', 0.12));
+  g.addColorStop(0.55, p.skin);
+  g.addColorStop(1, shade(p.skin, 0.78));
+  ctx.fillStyle = g;
+  shapes();
+  // Nase
   ctx.beginPath();
-  ctx.arc(ex, ey, 1.9, 0, Math.PI * 2);
+  const n0 = at(r * 0.88, 2.5), n1 = at(r + 3.5, -2.2), n2 = at(r * 0.92, -3.6);
+  ctx.moveTo(n0.x, n0.y);
+  ctx.lineTo(n1.x, n1.y);
+  ctx.lineTo(n2.x, n2.y);
+  ctx.closePath();
+  ctx.fillStyle = p.skin;
   ctx.fill();
+  ctx.strokeStyle = p.skinLine;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // Wangenschatten unter dem Jochbein
+  crease(ctx, at(4, -2.5), at(7.5, -5), at(10.5, -3.5), shade(p.skin, 0.84), 1.6);
+  // Auge: Weiß, Iris, Lid
+  oval(ctx, at(8.2, 2.4), 2.9, 1.8, rot + Math.PI / 2);
+  ctx.fillStyle = '#f3efe8';
+  ctx.fill();
+  oval(ctx, at(9.2, 2.3), 1.5, 1.5, 0);
+  ctx.fillStyle = '#2a1c14';
+  ctx.fill();
+  crease(ctx, at(5.6, 3.4), at(8.4, 4.4), at(11, 3.2), shade(p.skin, 0.55), 1.1);
+  // Braue
+  crease(ctx, at(4.8, 5.8), at(8.4, 7.3), at(12, 6), shade(p.hair, 0.9), 2.2);
+  // Mund
+  crease(ctx, at(7.2, -7.6), at(9.2, -7.9), at(11.2, -7.4), shade(p.skin, 0.55), 1.3);
   // Ohr
-  ctx.fillStyle = shade(look.outfit.skin, 0.8);
-  ctx.beginPath();
-  ctx.arc(j.head.x - Math.cos(face) * 1, j.head.y - Math.sin(face) * 1, 3.2, 0, Math.PI * 2);
+  oval(ctx, at(-4, -0.5), 2.6, 3.8, rot);
+  ctx.fillStyle = shade(p.skin, 0.82);
   ctx.fill();
+  crease(ctx, at(-4.6, 1.6), at(-3.2, -0.4), at(-4.4, -2.4), shade(p.skin, 0.62), 0.9);
+  // Haare: Volumen oben und hinten, Glanzlicht
+  if (!hasAccessory(look, 'bald')) {
+    ctx.beginPath();
+    const front = at(r * 0.55, r * 0.78);
+    ctx.moveTo(front.x, front.y);
+    const top = at(-1, r + 3.5), back = at(-r - 2.5, 2), nape = at(-r + 1, -6);
+    ctx.quadraticCurveTo(at(r * 0.4, r + 3.6).x, at(r * 0.4, r + 3.6).y, top.x, top.y);
+    ctx.quadraticCurveTo(at(-r - 1, r + 1.5).x, at(-r - 1, r + 1.5).y, back.x, back.y);
+    ctx.quadraticCurveTo(at(-r - 2.5, -3).x, at(-r - 2.5, -3).y, nape.x, nape.y);
+    ctx.quadraticCurveTo(at(-4, 0).x, at(-4, 0).y, at(-2, r * 0.6).x, at(-2, r * 0.6).y);
+    ctx.quadraticCurveTo(at(4, r * 0.55).x, at(4, r * 0.55).y, front.x, front.y);
+    ctx.closePath();
+    ctx.fillStyle = p.hair;
+    ctx.fill();
+    ctx.strokeStyle = shade(p.hair, 0.6);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    crease(ctx, at(-6, r + 0.5), at(-1, r + 2.6), at(4, r + 1), mix(p.hair, '#ffffff', 0.3), 1.6);
+  }
 }
 
 export type FigurePart = 'all' | 'back' | 'front';
