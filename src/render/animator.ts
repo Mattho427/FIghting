@@ -10,7 +10,8 @@ import { breathe, breathRate } from './motion/body';
 import { fallPose, hitClass, reactionImpulses, reactPose, type HitClass } from './motion/reaction';
 
 export { strikePose };
-import { lerpPose, solvePose, withAngles, type Pose, type SegmentId } from './skeleton';
+import { lerpAngle, lerpPose, solvePose, withAngles, type Pose, type SegmentId } from './skeleton';
+import { Transition } from './motion/transition';
 
 export interface RenderFigure {
   side: Side;
@@ -34,6 +35,8 @@ interface Target {
   ik?: boolean;
   /** Blickrichtung sofort wechseln statt sich umzudrehen (Schlag, Block, Boden). */
   snapTurn?: boolean;
+  /** Lage (Stand, Bodenposition, Submission): Wechsel lösen einen weichen Übergang aus. */
+  key: string;
 }
 
 interface Shown {
@@ -43,7 +46,17 @@ interface Shown {
   /** 0 = steht; 1..TURN_TICKS = dreht sich gerade um. */
   turnT: number;
   feet: Footwork;
+  /** 0..1: wie stark die festen Füße (Bein-IK) gerade wirken – wird ein- und ausgeblendet. */
+  ikW: number;
+  key: string;
+  trans: Transition;
 }
+
+/** Höchste Gelenkgeschwindigkeit (Grad je Tick) aus Treffer-Stößen, damit Serien den Kopf nicht verdrehen. */
+const REACT_MAX_V = 18;
+
+/** So schnell (je Tick) werden die festen Füße ein- und ausgeblendet. */
+const IK_FADE = 0.25;
 
 /** So viele Ticks dauert das Umdrehen. */
 const TURN_TICKS = 8;
@@ -129,7 +142,7 @@ export class Animator {
       const tg = targets[side];
       let cur = this.shown[side];
       if (!cur) {
-        cur = { spring: new PoseSpring(tg.pose), ax: tg.ax, mirror: tg.mirror, turnT: 0, feet: new Footwork() };
+        cur = { spring: new PoseSpring(tg.pose), ax: tg.ax, mirror: tg.mirror, turnT: 0, feet: new Footwork(), ikW: tg.ik ? 1 : 0, key: tg.key, trans: new Transition() };
         this.shown[side] = cur;
       } else {
         // Umdrehen: über TURN_TICKS, außer mitten im Schlag/Block oder am Boden
@@ -140,9 +153,18 @@ export class Animator {
           } else cur.turnT = 1;
         } else if (cur.turnT > 0) cur.turnT++;
         const imp = this.pending[side];
-        if (imp) for (const [k, v] of Object.entries(imp) as [SegmentId | 'x' | 'y', number][]) cur.spring.impulse(k, v);
+        if (imp) for (const [k, v] of Object.entries(imp) as [SegmentId | 'x' | 'y', number][]) cur.spring.impulse(k, v, REACT_MAX_V);
         this.pending[side] = null;
-        cur.spring.step(tg.pose, tg.spring);
+        // Lagewechsel (Stand ↔ Boden, Bodenposition, Submission): weicher Übergang, Würfe auf einem Bogen
+        if (tg.key !== cur.key) {
+          const thrown = m.events.some((e) => e.type === 'throw' || e.type === 'takedown');
+          const upright = !tg.key.startsWith('g:') && !cur.key.startsWith('g:');
+          cur.trans.start(cur.spring.pose, tg.pose, thrown ? 20 : 16, thrown ? 14 : 0, !upright);
+          cur.key = tg.key;
+        }
+        const goal = cur.trans.at(tg.pose);
+        cur.trans.step();
+        cur.spring.step(goal ?? tg.pose, goal ? SPRINGS.guard : tg.spring);
         // Der Anker ist die Position aus dem Spiel: nie verzögert (Treffer und Abstand stimmen so immer).
         cur.ax = tg.ax;
       }
@@ -159,14 +181,23 @@ export class Animator {
       // Füße: fest am Boden, Beine per IK
       let pose = cur.spring.pose;
       const pelvisX = cur.ax + pose.x * shownMirror;
-      const feet = cur.feet.update(pelvisX, shownMirror, restFeet(tg.pose), !!tg.ik && cur.turnT === 0);
-      if (tg.ik && cur.turnT === 0) {
+      // während eines Lagewechsels (z. B. Aufstehen) noch keine festen Füße
+      const ikOn = !!tg.ik && !cur.trans.active;
+      cur.ikW = Math.max(0, Math.min(1, cur.ikW + (ikOn ? IK_FADE : -IK_FADE)));
+      const w = cur.ikW;
+      const feet = cur.feet.update(pelvisX, shownMirror, restFeet(tg.pose), w > 0);
+      if (w > 0) {
         const lift = Math.min(feet.n.y, feet.f.y);
-        const y = pose.y + lift * 0.25;
+        const y = pose.y + lift * 0.25 * w;
         const hip = { x: pelvisX, y: FLOOR_Y + y };
         const n = legIK(hip, { x: feet.n.x, y: FLOOR_Y + feet.n.y }, shownMirror);
         const f = legIK(hip, { x: feet.f.x, y: FLOOR_Y + feet.f.y }, shownMirror);
-        pose = { x: pose.x, y, a: { ...pose.a, thighN: n.thigh, shinN: n.shin, thighF: f.thigh, shinF: f.shin } };
+        const a = pose.a;
+        pose = {
+          x: pose.x,
+          y,
+          a: { ...a, thighN: lerpAngle(a.thighN, n.thigh, w), shinN: lerpAngle(a.shinN, n.shin, w), thighF: lerpAngle(a.thighF, f.thigh, w), shinF: lerpAngle(a.shinF, f.shin, w) },
+        };
       }
       shownPose[side] = pose;
       turn[side] = tv;
@@ -260,8 +291,8 @@ export class Animator {
     const fresh = subKey !== this.lastSubKey;
     this.lastSubKey = subKey;
     const spring = fresh ? SPRINGS.guard : SPRINGS.ground;
-    const tops: Target = { pose: topPose, ax: g.anchorX, mirror, spring, snapTurn: true };
-    const bottoms: Target = { pose: bottomPose, ax: g.anchorX, mirror, spring, snapTurn: true };
+    const tops: Target = { pose: topPose, ax: g.anchorX, mirror, spring, snapTurn: true, key: `g:${key}:t` };
+    const bottoms: Target = { pose: bottomPose, ax: g.anchorX, mirror, spring, snapTurn: true, key: `g:${key}:b` };
     return top === 0 ? [tops, bottoms] : [bottoms, tops];
   }
 
@@ -277,7 +308,7 @@ export class Animator {
     const legHit = a.kind === 'hitstun' && this.react[f.side] === 'low';
     const ik = !legsFree && !legHit && ['idle', 'walk', 'block', 'blockstun', 'duck', 'hitstun', 'strike'].includes(a.kind) && m.phase !== 'over' && m.phase !== 'knockdown';
     const snapTurn = a.kind === 'strike' || a.kind === 'block' || a.kind === 'blockstun' || inClinch;
-    const mk = (pose: Pose, spring: SpringParams = SPRINGS.guard): Target => ({ pose, ax: f.x, mirror, spring, ik, snapTurn });
+    const mk = (pose: Pose, spring: SpringParams = SPRINGS.guard): Target => ({ pose, ax: f.x, mirror, spring, ik, snapTurn, key: inClinch ? 'clinch' : 'stand' });
 
     if (m.phase === 'over' && m.result) {
       const r = m.result;
@@ -299,7 +330,7 @@ export class Animator {
         return mk(strikePose(base, a.move, a.frame, a.startup, a.total), SPRINGS.strike);
       case 'block':
       case 'blockstun':
-        return mk(breathe(inClinch ? withAngles(POSES.clinch, { uArmN: 60, fArmN: -95, uArmF: 70, fArmF: -100 }) : POSES.block, breath, f.stamina, false), { ...SPRINGS.guard, bind: Math.max(10, 30 - 10 * f.actionTicks) });
+        return mk(breathe(inClinch ? withAngles(POSES.clinch, { uArmN: 60, fArmN: -95, uArmF: 70, fArmF: -100 }) : POSES.block, breath, f.stamina, false), { ...SPRINGS.guard, bind: Math.max(10, 30 - 10 * f.actionTicks), maxStep: 30 });
       case 'duck':
         return mk(POSES.duck, SPRINGS.guard);
       case 'hitstun': {

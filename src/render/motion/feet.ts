@@ -31,6 +31,8 @@ const STEP_TICKS = 5;
 const STEP_LIFT = 6;
 /** Schrittziel liegt um so viele Ticks Bewegung voraus. */
 const LEAD = 5;
+/** Ab so viel Bewegung (px) in einem Tick ist es kein Gehen mehr, sondern ein Satz: die Füße gehen mit. */
+const HOP = 12;
 
 interface Foot {
   x: number;
@@ -49,7 +51,7 @@ export class Footwork {
 
   update(pelvisX: number, mirror: 1 | -1, rest: { n: number; f: number }, on: boolean): { n: Vec; f: Vec } {
     const target = (k: 'n' | 'f') => pelvisX + rest[k] * mirror;
-    const v = Number.isFinite(this.lastX) ? pelvisX - this.lastX : 0;
+    const raw = Number.isFinite(this.lastX) ? pelvisX - this.lastX : 0;
     this.lastX = pelvisX;
     if (!on || !this.feet || mirror !== this.mirror) {
       this.mirror = mirror;
@@ -57,6 +59,15 @@ export class Footwork {
       return { n: { x: this.feet.n.x, y: 0 }, f: { x: this.feet.f.x, y: 0 } };
     }
     const feet = this.feet;
+    // Großer Sprung in einem Tick (Wegstoßen, Lösen aus dem Clinch): der ganze Körper samt Füßen bewegt sich mit
+    if (Math.abs(raw) > HOP) {
+      for (const k of ['n', 'f'] as const) {
+        feet[k].x += raw;
+        const st = feet[k].step;
+        if (st) st.from += raw;
+      }
+    }
+    const v = Math.abs(raw) > HOP ? 0 : raw;
     // laufende Schritte weiter
     for (const k of ['n', 'f'] as const) {
       const s = feet[k].step;
