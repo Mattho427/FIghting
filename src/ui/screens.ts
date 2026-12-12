@@ -5,6 +5,8 @@ import type { Intent, KeyboardInput } from '../core/input';
 import { Animator, drawTurned } from '../render/animator';
 import { Camera, toScreen } from '../render/camera';
 import { Ropes } from '../render/ropes';
+import { Fx, bloodDrops, impactY } from '../render/fx';
+import { hitClass } from '../render/motion/reaction';
 import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
@@ -15,7 +17,7 @@ import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
 import { createMatchFromDefs, stepMatch } from '../sim/match';
 import { STYLES, STYLE_ORDER } from '../sim/styles';
-import type { Match, MatchConfig, MatchEvent, StyleDef, StyleId } from '../sim/types';
+import type { Match, MatchConfig, MatchEvent, Side, StyleDef, StyleId } from '../sim/types';
 
 const UI = '"Helvetica Neue", Arial, sans-serif';
 
@@ -202,14 +204,8 @@ interface Popup {
   max: number;
 }
 
-interface Spark {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  color: string;
-}
+/** Bildschirm-Ticks der K.o.-Zeitlupe (ein Drittel davon sind Animationsschritte). */
+const SLOWMO_TICKS = 90;
 
 const BIG_EVENTS = new Set(['takedown', 'throw', 'sprawl', 'knockdown', 'sweep', 'subStart', 'tap', 'subEscape', 'escape',
   'position', 'refStandup', 'refBreak', 'roundEnd', 'roundStart', 'ko', 'tko', 'pullGuard', 'followDown', 'standup', 'clinch', 'breakClinch', 'getUp', 'defended']);
@@ -221,9 +217,15 @@ export class FightScreen implements Screen {
   private anim = new Animator();
   private hud: HudState;
   private popups: Popup[] = [];
-  private sparks: Spark[] = [];
-  /** Schweißtropfen, die bei harten Treffern vom Kopf fliegen. */
-  private drops: Spark[] = [];
+  /** Treffer-Blitze, Funken, Tropfen und Flecken auf der Matte. */
+  private fx = new Fx();
+  /** K.o.-Zeitlupe: verbleibende Bildschirm-Ticks und Phase (0 = Animationsschritt). */
+  private slowTicks = 0;
+  private slowPhase = 0;
+  /** Animationsschritte (für Zwischenbilder, Kamera und Seile), auch nach Kampfende. */
+  private frame = 0;
+  private lastSimTick = -1;
+  private lastPhase = '';
   private intro = 110;
   private paused = false;
   private overTicks = 0;
@@ -268,17 +270,46 @@ export class FightScreen implements Screen {
       if (this.intro === 0) sound().cues([{ kind: 'bell', power: 1, pan: 0 }]);
       return null;
     }
+    if (this.slowTicks > 0) {
+      this.slowTicks--;
+      this.slowPhase = (this.slowPhase + 1) % 3;
+    } else this.slowPhase = 0;
+    if (this.slowPhase !== 0) {
+      // Zeitlupe: nur jeder dritte Bildschirm-Tick ist ein Animationsschritt; Funken und Tropfen fliegen langsam weiter
+      this.fx.step(1 / 3);
+      this.overTicks++;
+      if (this.overTicks > 150) return this.finish();
+      return null;
+    }
     stepMatch(m, [player, this.ai.decide(m, 1)]);
     if (this.mode === 'sparring') {
       for (const e of m.events) if (e.type === 'ko' || e.type === 'tko') e.text = STOPPAGE_TEXT;
     }
     this.handleEvents(m.events);
-    this.updateEffects();
+    this.updateEffects(this.slowTicks > 0 ? 1 / 3 : 1);
+    if (m.phase === 'roundBreak' && this.lastPhase !== 'roundBreak') this.fx.newRound();
+    this.lastPhase = m.phase;
+    const ko = m.events.find((e) => e.type === 'ko' || e.type === 'tko');
+    if (ko) {
+      this.slowTicks = SLOWMO_TICKS;
+      this.slowPhase = 0;
+      this.camera.kick(0.12);
+      this.camera.focus(ko.side === undefined ? null : ((1 - ko.side) as Side));
+    }
     if (m.result) {
       this.overTicks++;
-      if (this.overTicks > 150) return this.mode === 'sparring' || this.mode === 'career' ? this.setup.onEnd(m) : new ResultScreen(this);
+      if (this.overTicks > 150) return this.finish();
     }
     return null;
+  }
+
+  private finish(): Screen {
+    return this.mode === 'sparring' || this.mode === 'career' ? this.setup.onEnd(this.match) : new ResultScreen(this);
+  }
+
+  /** Animationsschritte bisher (die K.o.-Zeitlupe macht nur jeden dritten Tick einen). */
+  get frames(): number {
+    return this.frame;
   }
 
   /** Wie voll die Halle ist (0..1), für Publikum und Ton. */
@@ -288,7 +319,7 @@ export class FightScreen implements Screen {
 
   /** Wie viele Schweißtropfen gerade fliegen. */
   get sweatDrops(): number {
-    return this.drops.length;
+    return this.fx.flying;
   }
 
   /** Reagiert auf Ereignisse eines Ticks: Ton, Funken, Tropfen, Einblendungen. */
@@ -297,21 +328,23 @@ export class FightScreen implements Screen {
     for (const e of events) {
       if ((e.type === 'hit' || e.type === 'counter') && e.side !== undefined) {
         const def = this.match.fighters[1 - e.side];
-        const n = Math.min(14, 4 + Math.round((e.strength ?? 2) * 1.5));
-        for (let i = 0; i < n; i++) {
-          const a = Math.random() * Math.PI * 2;
-          const sp = 2 + Math.random() * 4;
-          this.sparks.push({ x: def.x - def.facing * 6, y: FLOOR_Y - 150 + Math.random() * 40, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 18 + Math.random() * 10, color: e.type === 'counter' ? '#ffeb3b' : '#ffffff' });
-        }
-        if ((e.strength ?? 0) >= 4 || e.type === 'counter') this.camera.kick(0.05);
-        const hard = (e.strength ?? 0) >= 2 || e.type === 'counter';
-        if (hard) {
-          // Schweiß spritzt vom Kopf weg, in Schlagrichtung
+        const by = this.match.fighters[e.side].action;
+        const cls = by.kind === 'strike' ? hitClass(by.move) : 'straight';
+        const strength = e.strength ?? 2;
+        const counter = e.type === 'counter';
+        const hx = def.x + def.facing * 14;
+        const hy = FLOOR_Y - impactY(cls);
+        this.fx.impact(hx, hy, strength, counter);
+        if (strength >= 4 || counter) this.camera.kick(0.05);
+        const head = cls === 'straight' || cls === 'hook';
+        if (strength >= 2 || counter) {
+          // Schweiß (und bei sehr harten Kopftreffern Blut) spritzt weg, in Schlagrichtung
           const away = -def.facing;
-          const k = Math.min(10, 3 + Math.round((e.strength ?? 2) * 1.2));
-          for (let i = 0; i < k; i++) {
+          const k = Math.min(10, 3 + Math.round(strength * 1.2));
+          const blood = head ? bloodDrops(strength, counter) : 0;
+          for (let i = 0; i < k + blood; i++) {
             const sp = 1.5 + Math.random() * 3.5;
-            this.drops.push({ x: def.x + away * 4, y: FLOOR_Y - 172 + Math.random() * 14, vx: away * sp, vy: -1.5 - Math.random() * 2.5, life: 22 + Math.random() * 14, color: 'rgba(210,232,255,0.9)' });
+            this.fx.drop(def.x + away * 4, hy + Math.random() * 14, away * sp, -1.5 - Math.random() * 2.5, i >= k);
           }
         }
         if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50, true);
@@ -331,41 +364,30 @@ export class FightScreen implements Screen {
   }
 
   /** Bewegt Funken, Tropfen und Einblendungen um einen Tick weiter. */
-  updateEffects(): void {
+  updateEffects(dt = 1): void {
     for (const p of this.popups) {
       p.life--;
       p.y -= 0.4;
     }
     this.popups = this.popups.filter((p) => p.life > 0);
-    for (const s of this.sparks) {
-      s.x += s.vx;
-      s.y += s.vy;
-      s.vy += 0.25;
-      s.life--;
-    }
-    this.sparks = this.sparks.filter((s) => s.life > 0);
-    for (const d of this.drops) {
-      d.x += d.vx;
-      d.y += d.vy;
-      d.vy += 0.3;
-      d.vx *= 0.97;
-      d.life--;
-    }
-    this.drops = this.drops.filter((d) => d.life > 0 && d.y < FLOOR_Y);
+    this.fx.step(dt);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
     const m = this.match;
     ctx.save();
     if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
-    const view = this.camera.at(renderAlpha());
+    // in der K.o.-Zeitlupe läuft ein Zwischenbild über drei Bildschirm-Ticks
+    const alpha = (this.slowPhase + renderAlpha()) / (this.slowTicks > 0 || this.slowPhase > 0 ? 3 : 1);
+    const view = this.camera.at(alpha);
     this.camera.apply(ctx, view);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
     else {
       drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill);
       this.ropes.drawBack(ctx);
     }
-    const figs = this.history.at(renderAlpha());
+    this.fx.drawFloor(ctx);
+    const figs = this.history.at(alpha);
     const xs = new Set<number>();
     for (const f of figs) {
       if (xs.has(f.side)) continue;
@@ -378,18 +400,7 @@ export class FightScreen implements Screen {
         { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter) }, f.part));
     }
     if (!this.setup.scene) this.ropes.drawFront(ctx);
-    for (const s of this.sparks) {
-      ctx.globalAlpha = Math.min(1, s.life / 12);
-      ctx.fillStyle = s.color;
-      ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
-    }
-    for (const d of this.drops) {
-      ctx.globalAlpha = Math.min(1, d.life / 10);
-      ctx.fillStyle = d.color;
-      ctx.beginPath();
-      ctx.ellipse(d.x, d.y, 1.4, 2.4, Math.atan2(d.vy, d.vx) + Math.PI / 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    this.fx.draw(ctx);
     ctx.globalAlpha = 1;
     ctx.restore();
 
@@ -433,17 +444,19 @@ export class FightScreen implements Screen {
   readonly camera = new Camera();
   /** Ringseile (nur in der Arena), schwingen, wenn jemand hineindrückt. */
   readonly ropes = new Ropes();
-  private ropeTick = -1;
 
   /** Nach jedem Tick aufgerufen, damit draw() die aktuellen Figuren hat (gezeichnet als Zwischenbild). */
   captureFigures(): void {
-    this.history.push(this.anim.update(this.match), this.match.tick);
-    if (this.match.tick !== this.ropeTick) {
-      this.ropeTick = this.match.tick;
-      const m = this.match;
-      this.ropes.update([m.fighters[0].x, m.fighters[1].x], [0, 1].map((i) => m.knockdown?.downed === i));
-    }
-    this.camera.update(this.match);
+    const m = this.match;
+    // Zeitlupe: zwischen zwei Animationsschritten bleibt alles stehen (gemischt wird beim Zeichnen)
+    if (this.slowPhase !== 0) return;
+    // ein neuer Schritt, wenn das Spiel weiterlief oder (nach Kampfende) die Animation weiterläuft
+    const advanced = m.tick !== this.lastSimTick || (!!m.result && !this.paused);
+    this.lastSimTick = m.tick;
+    if (advanced) this.frame++;
+    this.history.push(this.anim.update(m), this.frame);
+    if (advanced) this.ropes.update([m.fighters[0].x, m.fighters[1].x], [0, 1].map((i) => m.knockdown?.downed === i));
+    this.camera.update(m, this.frame);
   }
 }
 

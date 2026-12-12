@@ -91,9 +91,10 @@ export class Camera {
     this.focusSide = side;
   }
 
-  update(m: Match): void {
-    if (m.tick === this.lastTick) return;
-    this.lastTick = m.tick;
+  /** `frame`: Schritt-Zähler; bleibt er gleich (Pause), bleibt die Kamera stehen. Ohne Angabe der Spieltick. */
+  update(m: Match, frame = m.tick): void {
+    if (frame === this.lastTick) return;
+    this.lastTick = frame;
     const xs: [number, number] = [m.fighters[0].x, m.fighters[1].x];
     const jumped = !this.xs || Math.abs(xs[0] - this.xs[0]) > JUMP || Math.abs(xs[1] - this.xs[1]) > JUMP;
     this.xs = xs;
