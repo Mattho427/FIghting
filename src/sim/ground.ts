@@ -139,10 +139,11 @@ export function availableSub(f: Fighter, position: GroundPosition, top: boolean,
 export function groundActionFor(g: GroundState, f: Fighter, i: Intent): { kind: GroundActionKind; sub?: SubmissionId } | null {
   const pos = POSITIONS[g.position];
   const top = g.top === f.side;
+  // ↑ tippen (oder ↑+I) heißt aufstehen
+  if (i.pressed.up || (i.pressed.grab && i.held.up)) {
+    return (top ? pos.topCanStand : pos.bottomCanStand) ? { kind: 'standup' } : null;
+  }
   if (i.pressed.grab) {
-    if (i.held.up) {
-      return (top ? pos.topCanStand : pos.bottomCanStand) ? { kind: 'standup' } : null;
-    }
     if (top) return pos.advance ? { kind: 'advance' } : null;
     if (i.held.down && pos.escape) return { kind: 'escape' };
     if (pos.sweep) return { kind: 'sweep' };
@@ -171,6 +172,11 @@ function skills(kind: GroundActionKind, att: Fighter, def: Fighter, attIsTop: bo
     case 'submission':
       return [a.submissions, d.groundDefense];
   }
+}
+
+/** Ab diesem Frame einer laufenden Aktion zählt die Leertaste des Gegners als Abwehr. */
+export function defenseZoneStart(window: number): number {
+  return Math.ceil(window * 0.5);
 }
 
 export function actionWindow(kind: GroundActionKind, att: Fighter, def: Fighter, attIsTop: boolean): number {
@@ -204,7 +210,7 @@ function resolvePending(m: Match, p: PendingAction): void {
   const g = m.ground!;
   const att = m.fighters[p.by];
   const def = m.fighters[1 - p.by];
-  const defended = p.defense === p.dirKey;
+  const defended = p.defense === 'ok';
   const ok = random(m.rng) < groundSuccessChance(p.kind, att, def, defended, g.top === p.by);
   g.pending = null;
   g.cooldown = [GROUND_COOLDOWN, GROUND_COOLDOWN];
@@ -260,14 +266,15 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
   let activity = false;
   g.cooldown = [Math.max(0, g.cooldown[0] - 1), Math.max(0, g.cooldown[1] - 1)];
 
-  // Abwehr gegen laufende Aktion bzw. Anti-Mashing
+  // Abwehr gegen laufende Aktion (nur Timing: Leertaste in der Zone) bzw. Anti-Hämmern
   for (const f of m.fighters) {
     const i = intents[f.side];
-    if (!i.pressed.block) continue;
-    const key = sideKey(i);
-    if (g.pending && g.pending.by !== f.side) {
-      if (g.pending.defense === null && f.defendLockout === 0) g.pending.defense = key;
-    } else if (key !== 'none' && f.defendLockout === 0) {
+    if (!i.pressed.block || f.defendLockout > 0) continue;
+    const p = g.pending;
+    if (p && p.by !== f.side) {
+      if (p.defense === null) p.defense = p.frame >= defenseZoneStart(p.window) ? 'ok' : 'early';
+    } else if (!(g.strike && g.strike.by !== f.side)) {
+      // Decken gegen einen laufenden Bodenschlag ist erlaubt, sonst sperrt die Leertaste kurz
       f.defendLockout = DEFEND_LOCKOUT;
     }
   }
@@ -293,7 +300,8 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
       const s = starts.length === 1 ? starts[0] : starts[random(m.rng) < 0.5 ? 0 : 1];
       const att = m.fighters[s.side];
       const def = m.fighters[1 - s.side];
-      const dirKey: SideKey = s.key === 'none' ? (random(m.rng) < 0.5 ? 'left' : 'right') : s.key;
+      // Richtung nur fürs Bild; kein Zufall, damit die Würfel der Simulation unberührt bleiben
+      const dirKey: SideKey = s.key === 'none' ? (m.tick % 2 === 0 ? 'left' : 'right') : s.key;
       spendStamina(att, 6);
       g.pending = {
         by: s.side, kind: s.kind, sub: s.sub, dirKey, frame: 0,

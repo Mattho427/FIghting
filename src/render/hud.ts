@@ -127,7 +127,7 @@ function drawPending(ctx: CanvasRenderingContext2D, m: Match, player: Side): voi
   const label = `${names[p.kind]}!`;
   text(ctx, label, VIEW_W / 2, y - 6, 30, '#ef9a9a');
   if (p.defense) {
-    text(ctx, p.defense === 'none' ? 'ABWEHR OHNE RICHTUNG' : `ABWEHR ${p.defense === 'right' ? '→' : '←'}`, VIEW_W / 2, y + 56, 20, '#ffffff', 'center', UI);
+    text(ctx, p.defense === 'ok' ? 'ABWEHR GESETZT' : 'ZU FRÜH', VIEW_W / 2, y + 56, 20, '#ffffff', 'center', UI);
   } else if (reveal) {
     const arrow = p.dirKey === 'right' ? '→' : '←';
     const pulse = 1 + Math.sin(m.tick * 0.8) * 0.08;

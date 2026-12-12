@@ -173,10 +173,12 @@ export interface PendingAction {
   by: Side;
   kind: GroundActionKind;
   sub?: SubmissionId;
+  /** Richtung der Bewegung, nur fürs Bild. */
   dirKey: SideKey;
   frame: number;
   window: number;
-  defense: SideKey | 'none' | null;
+  /** Abwehr des Gegners: in der Zone gedrückt ('ok'), zu früh ('early') oder noch nicht. */
+  defense: 'ok' | 'early' | null;
 }
 
 export interface GroundStrike {

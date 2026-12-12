@@ -179,8 +179,8 @@ export class Animator {
       const shift = screenDir * mirror * 12 * k;
       if (p.by === top) topPose = { ...topPose, x: topPose.x + shift, y: topPose.y - 3 * k };
       else bottomPose = { ...bottomPose, x: bottomPose.x + shift * 0.7, a: { ...bottomPose.a, torso: bottomPose.a.torso - 8 * k * mirror * screenDir } };
-      if (p.defense && p.defense !== 'none') {
-        const dShift = (p.defense === 'right' ? 1 : -1) * mirror * 6;
+      if (p.defense === 'ok') {
+        const dShift = screenDir * mirror * 6;
         if (p.by === top) bottomPose = { ...bottomPose, x: bottomPose.x + dShift };
         else topPose = { ...topPose, x: topPose.x + dShift };
       }

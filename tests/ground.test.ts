@@ -1,5 +1,5 @@
 import { createMatch } from '../src/sim/match';
-import { availableSub, enterGround } from '../src/sim/ground';
+import { availableSub, defenseZoneStart, enterGround } from '../src/sim/ground';
 import { ARENA_LEFT, ARENA_RIGHT } from '../src/sim/constants';
 import type { GroundPosition, Match, Side, StyleId } from '../src/sim/types';
 import { IDLE, intent, run, seedWhere, tap } from './helpers';
@@ -26,19 +26,62 @@ describe('boden', () => {
     expect(m.ground!.top).toBe(0);
   });
 
-  test('richtige abwehrseite stoppt den pass', () => {
+  /** Verteidiger (Seite 1) drückt die Leertaste, sobald die laufende Aktion Frame `at(window)` erreicht. */
+  function defendAt(m: Match, at: (window: number) => number) {
+    return () => {
+      const p = m.ground?.pending;
+      return p && p.by === 0 && p.frame === at(p.window) ? intent({}, { block: true }) : IDLE;
+    };
+  }
+
+  test('leertaste in der zone wehrt den pass ab', () => {
     const m = groundMatch('boxing', 'bjj', 0, 'closedGuard');
     m.rng.seed = seedWhere(false);
-    const ev = run(m, 70, tap({ grab: true }, { right: true }), (t) => (t === 5 ? intent({ right: true }, { block: true }) : IDLE));
-    expect(ev.some((e) => e.type === 'defended')).toBe(true);
+    const ev = run(m, 70, tap({ grab: true }), defendAt(m, defenseZoneStart));
+    expect(ev.some((e) => e.type === 'defended' && e.text === 'ABGEWEHRT!')).toBe(true);
     expect(m.ground!.position).toBe('closedGuard');
   });
 
-  test('falsche seite lässt pass durch', () => {
+  test('leertaste vor der zone ist zu früh und wehrt nicht ab', () => {
     const m = groundMatch('boxing', 'bjj', 0, 'closedGuard');
     m.rng.seed = seedWhere(true);
-    run(m, 70, tap({ grab: true }, { right: true }), (t) => (t === 5 ? intent({ left: true }, { block: true }) : IDLE));
+    run(m, 2, tap({ grab: true }), defendAt(m, () => 1));
+    expect(m.ground!.pending!.defense).toBe('early');
+    run(m, 70);
     expect(m.ground!.position).toBe('halfGuard');
+  });
+
+  test('gehaltene leertaste ohne neuen druck wehrt nicht ab', () => {
+    const m = groundMatch('boxing', 'bjj', 0, 'closedGuard');
+    run(m, 1, IDLE, intent({}, { block: true }));
+    run(m, 40, IDLE, intent({ block: true }));
+    m.fighters[1].defendLockout = 0;
+    run(m, 1, tap({ grab: true }), intent({ block: true }));
+    const p = m.ground!.pending!;
+    run(m, p.window - 2, IDLE, intent({ block: true }));
+    expect(m.ground!.pending!.defense).toBeNull();
+  });
+
+  test('leertaste gegen laufenden bodenschlag sperrt die abwehr nicht', () => {
+    const m = groundMatch('boxing', 'bjj', 0, 'mount');
+    run(m, 1, tap({ heavy: true }));
+    expect(m.ground!.strike).not.toBeNull();
+    run(m, 1, IDLE, intent({}, { block: true }));
+    expect(m.fighters[1].defendLockout).toBe(0);
+  });
+
+  test('↑ tippen steht aus der guard auf', () => {
+    const m = groundMatch('bjj', 'boxing', 0, 'closedGuard');
+    m.rng.seed = seedWhere(true);
+    run(m, 70, IDLE, tap({ up: true }));
+    expect(m.phase).toBe('distance');
+  });
+
+  test('unten in side control: ↑ macht nichts', () => {
+    const m = groundMatch('bjj', 'boxing', 0, 'sideControl');
+    run(m, 1, IDLE, tap({ up: true }));
+    expect(m.ground!.pending).toBeNull();
+    expect(m.fighters[1].defendLockout).toBe(0);
   });
 
   test('sweep dreht oben und unten', () => {
@@ -83,10 +126,10 @@ describe('boden', () => {
   test('spam der abwehr ohne gegneraktion sperrt 30 ticks', () => {
     const m = groundMatch('boxing', 'bjj', 0, 'closedGuard');
     m.rng.seed = seedWhere(true);
-    run(m, 1, IDLE, intent({ left: true }, { block: true }));
+    run(m, 1, IDLE, intent({}, { block: true }));
     expect(m.fighters[1].defendLockout).toBeGreaterThan(0);
-    // Pass startet sofort, richtige Abwehr kommt während der Sperre und zählt nicht
-    run(m, 70, tap({ grab: true }, { right: true }), (t) => (t === 6 ? intent({ right: true }, { block: true }) : IDLE));
+    // Pass startet sofort, die Abwehr kommt während der Sperre und zählt nicht
+    run(m, 70, tap({ grab: true }), (t) => (t === 6 ? intent({}, { block: true }) : IDLE));
     expect(m.ground!.position).toBe('halfGuard');
   });
 

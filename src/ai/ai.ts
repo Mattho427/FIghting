@@ -1,7 +1,7 @@
 import { emptyButtons, makeIntent, type Buttons, type Intent } from '../core/input';
 import { random, type Rng } from '../core/rng';
 import { GRAB_RANGE } from '../sim/constants';
-import { POSITIONS, availableSub } from '../sim/ground';
+import { POSITIONS, availableSub, defenseZoneStart } from '../sim/ground';
 import type { Fighter, Match, MoveDef, Side } from '../sim/types';
 
 type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block';
@@ -20,6 +20,7 @@ export class AiController {
   private duckUntil = 0;
   private sprawlDone = -1;
   private defendDone = -1;
+  private defendPlan = { id: -1, correct: false };
   private nextSubPress = 0;
   private breakClinch = false;
   private clinchStart = -1;
@@ -234,13 +235,13 @@ export class AiController {
     const top = g.top === me.side;
     const pos = POSITIONS[g.position];
     // Abwehr
+    // Abwehr: einmal je Aktion entscheiden, ob das Timing gelingt; dann in der Zone drücken
     if (g.pending && g.pending.by !== me.side) {
-      const id = m.tick - g.pending.frame;
-      if (g.pending.frame >= this.reaction && this.defendDone !== id) {
+      const p = g.pending;
+      const id = m.tick - p.frame;
+      if (this.defendPlan.id !== id) this.defendPlan = { id, correct: this.r() < 0.4 + (st.groundDefense / 100) * 0.3 };
+      if (this.defendPlan.correct && this.defendDone !== id && p.frame >= Math.max(defenseZoneStart(p.window), this.reaction)) {
         this.defendDone = id;
-        const correct = this.r() < 0.4 + (st.groundDefense / 100) * 0.3;
-        const key = correct ? g.pending.dirKey : g.pending.dirKey === 'left' ? 'right' : 'left';
-        hold[key] = true;
         press.push('block');
       }
       return;
