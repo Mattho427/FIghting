@@ -117,6 +117,15 @@ export function stanceMult(att: Fighter, def: Fighter, move: MoveDef): number {
   return 1;
 }
 
+/** So lange bleibt die Deckung offen, wenn man auf eine Finte hereinfällt. */
+export const FEINT_OPEN = 24;
+
+/** S + J: eine Führhand antäuschen. */
+export function startFeint(f: Fighter): void {
+  spendStamina(f, 2);
+  setAction(f, { kind: 'feint', frame: 0, total: frames(f, 10) });
+}
+
 /** W: in den Seilen herausdrehen, sonst die Auslage wechseln. */
 function startFootwork(f: Fighter, opp: Fighter): void {
   if (atRopes(f, opp)) {
@@ -127,13 +136,22 @@ function startFootwork(f: Fighter, opp: Fighter): void {
   }
 }
 
-/** Zählt Herausdrehen und Auslagenwechsel weiter und schließt sie ab. */
+/** Zählt Herausdrehen, Auslagenwechsel und Finte weiter und schließt sie ab. */
 function tickFootwork(m: Match, f: Fighter, opp: Fighter): void {
   const a = f.action;
-  if (a.kind !== 'pivot' && a.kind !== 'switch') return;
+  if (a.kind !== 'pivot' && a.kind !== 'switch' && a.kind !== 'feint') return;
   a.frame++;
   if (a.frame < a.total) return;
   setAction(f, { kind: 'idle' });
+  if (a.kind === 'feint') {
+    // getäuscht ist, wer während der Finte neu zu blocken, zu ducken oder zu schlagen begann
+    const k = opp.action.kind;
+    if ((k === 'block' || k === 'duck' || k === 'strike') && opp.actionTicks <= a.total) {
+      opp.openUntil = m.tick + FEINT_OPEN;
+      m.events.push({ type: 'feinted', side: f.side, x: opp.x, text: 'GETÄUSCHT!' });
+    }
+    return;
+  }
   if (a.kind === 'switch') {
     f.stance = f.stance === 'ortho' ? 'south' : 'ortho';
     m.events.push({ type: 'stanceSwitch', side: f.side, x: f.x });
@@ -163,13 +181,15 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   const dist = Math.abs(defender.x - attacker.x);
   if (dist > a.move.reach) return false;
   a.connected = true;
-  const ducking = isDucking(defender);
-  if ((ducking || isLevelChanging(defender)) && a.move.height === 'high' && !inClinch) {
+  // nach einer Finte offen: Block und Ducken schützen nicht, jeder Treffer ist ein Konter
+  const open = m.tick < defender.openUntil;
+  const ducking = !open && isDucking(defender);
+  if (!open && (ducking || isLevelChanging(defender)) && a.move.height === 'high' && !inClinch) {
     m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: 'AUSGEWICHEN' });
     return false;
   }
-  const blocked = defender.action.kind === 'block' || defender.action.kind === 'blockstun';
-  const counter = !blocked && isVulnerable(defender);
+  const blocked = !open && (defender.action.kind === 'block' || defender.action.kind === 'blockstun');
+  const counter = !blocked && (open || isVulnerable(defender));
   const stand = inClinch ? {} : { dist, ropes: atRopes(defender, attacker) };
   applyHit(m, attacker.side, a.move, powerMult(attacker) * extraMult * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
   if (blocked) {
@@ -216,6 +236,10 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
         startFootwork(f, opp);
         continue;
       }
+      if (i.pressed.light && i.held.down) {
+        startFeint(f);
+        continue;
+      }
       if (tryStartGrappleFromDistance(f, i)) continue;
       const move = chooseStrike(f, i);
       if (move) {
@@ -229,7 +253,7 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
   // Aktionen weiterzählen (Griffe können die Phase wechseln)
   for (const f of fs) {
     if (f.action.kind === 'grapple') tickGrappleDistance(m, f);
-    else if (f.action.kind === 'pivot' || f.action.kind === 'switch') tickFootwork(m, f, fs[1 - f.side]);
+    else if (f.action.kind === 'pivot' || f.action.kind === 'switch' || f.action.kind === 'feint') tickFootwork(m, f, fs[1 - f.side]);
     else tickAction(f);
     if (m.phase !== 'distance') return;
   }

@@ -141,6 +141,8 @@ export type FighterAction =
   | { kind: 'pivot'; frame: number; total: number }
   /** Auslage wechseln. */
   | { kind: 'switch'; frame: number; total: number }
+  /** Angetäuschte Führhand: kein Schaden, öffnet einen Gegner, der darauf reagiert. */
+  | { kind: 'feint'; frame: number; total: number }
   | { kind: 'down' }
   | { kind: 'ground' };
 
