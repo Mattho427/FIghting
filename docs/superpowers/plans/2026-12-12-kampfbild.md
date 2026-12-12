@@ -57,7 +57,8 @@
   - `cameraTarget(m: Match): View`: Ziel aus dem Spielzustand.
   - `class Camera`:
     - `view: View`
-    - `update(m: Match): void`: einmal pro Spieltick.
+    - `update(m: Match): void`: einmal pro Spieltick. Tut nichts, wenn sich `m.tick` nicht geändert hat (Pause, Ergebnis, Zeitlupen-Pausen).
+    - `focus(side: Side | null): void`: verschiebt die Mitte zum Kämpfer hin, soweit beide sichtbar bleiben.
     - `kick(amount: number): void`
     - `at(alpha: number): View`: Mischung aus vorigem und aktuellem Tick.
     - `apply(ctx, v: View): void`
@@ -162,7 +163,7 @@ Seile:
   - Zeitlupe in `FightScreen`:
     - Ab dem Tick mit einem `ko`- oder `tko`-Ereignis wird 90 Bildschirm-Ticks lang die Simulation nur jeden 3. Tick weitergeschaltet. In den übersprungenen Ticks gibt es keine Animator-Aktualisierung und keinen History-Eintrag.
     - Gezeichnet wird mit Alpha (Phase + renderAlpha()) / 3.
-    - Dazu kommt `kick(0.12)`.
+    - Dazu kommt `kick(0.12)` und `camera.focus(Verlierer)`.
     - `overTicks` zählt weiter Bildschirm-Ticks, die Ergebnisanzeige kommt also nach 150 Ticks wie bisher.
 
 - [ ] **Step 1: Tests:**
