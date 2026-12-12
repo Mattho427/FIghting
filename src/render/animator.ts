@@ -3,6 +3,7 @@ import type { Fighter, Match, MoveDef, Side } from '../sim/types';
 import { FLOOR_Y } from './arena';
 import type { FigurePart } from './figure';
 import { PAIRS, POSES, STANCES, STRIKES } from './poses';
+import { PoseSpring, SPRINGS, type SpringParams } from './motion/spring';
 import { lerpPose, withAngles, type Pose } from './skeleton';
 
 export interface RenderFigure {
@@ -21,12 +22,12 @@ interface Target {
   pose: Pose;
   ax: number;
   mirror: 1 | -1;
-  /** 0..1: wie stark pro Tick zum Ziel geblendet wird (1 = sofort). */
-  rate: number;
+  /** Wie die Gelenke dem Ziel folgen (Trägheit, Nachschwingen, Bindung). */
+  spring: SpringParams;
 }
 
 interface Shown {
-  pose: Pose;
+  spring: PoseSpring;
   ax: number;
   mirror: 1 | -1;
 }
@@ -103,17 +104,18 @@ export class Animator {
       const tg = targets[side];
       const cur = this.shown[side];
       if (!cur || cur.mirror !== tg.mirror) {
-        this.shown[side] = { pose: tg.pose, ax: tg.ax, mirror: tg.mirror };
+        this.shown[side] = { spring: new PoseSpring(tg.pose), ax: tg.ax, mirror: tg.mirror };
       } else {
-        cur.pose = lerpPose(cur.pose, tg.pose, tg.rate);
-        cur.ax += (tg.ax - cur.ax) * Math.max(tg.rate, 0.35);
+        cur.spring.step(tg.pose, tg.spring);
+        // Der Anker ist die Position aus dem Spiel: nie verzögert (Treffer und Abstand stimmen so immer).
+        cur.ax = tg.ax;
       }
     }
     // Zeichenreihenfolge
     const order = this.drawOrder(m);
     for (const { side, part } of order) {
       const s = this.shown[side]!;
-      out.push({ side, pose: s.pose, ax: s.ax, ay: FLOOR_Y, mirror: s.mirror, part, flash: this.flash[side], turn: 1 });
+      out.push({ side, pose: s.spring.pose, ax: s.ax, ay: FLOOR_Y, mirror: s.mirror, part, flash: this.flash[side], turn: 1 });
     }
     return out;
   }
@@ -196,9 +198,9 @@ export class Animator {
     }
     const fresh = subKey !== this.lastSubKey;
     this.lastSubKey = subKey;
-    const rate = fresh ? 0.3 : 0.22;
-    const tops: Target = { pose: topPose, ax: g.anchorX, mirror, rate };
-    const bottoms: Target = { pose: bottomPose, ax: g.anchorX, mirror, rate };
+    const spring = fresh ? SPRINGS.guard : SPRINGS.ground;
+    const tops: Target = { pose: topPose, ax: g.anchorX, mirror, spring };
+    const bottoms: Target = { pose: bottomPose, ax: g.anchorX, mirror, spring };
     return top === 0 ? [tops, bottoms] : [bottoms, tops];
   }
 
@@ -209,53 +211,53 @@ export class Animator {
     const t = m.tick;
     const inClinch = m.phase === 'clinch';
     const base = inClinch ? POSES.clinch : stance;
-    const mk = (pose: Pose, rate = 0.3): Target => ({ pose, ax: f.x, mirror, rate });
+    const mk = (pose: Pose, spring: SpringParams = SPRINGS.guard): Target => ({ pose, ax: f.x, mirror, spring });
 
     if (m.phase === 'over' && m.result) {
       const r = m.result;
-      if (r.winner === f.side) return mk(POSES.victory, 0.12);
-      if (r.winner !== null && (r.method === 'KO' || r.method === 'TKO')) return mk(POSES.down, 0.2);
-      return mk(stance, 0.15);
+      if (r.winner === f.side) return mk(POSES.victory, SPRINGS.idle);
+      if (r.winner !== null && (r.method === 'KO' || r.method === 'TKO')) return mk(POSES.down, SPRINGS.ground);
+      return mk(stance, SPRINGS.idle);
     }
     if (m.phase === 'knockdown' && m.knockdown) {
       const k = m.knockdown;
       if (k.downed === f.side) {
         const left = KNOCKDOWN_TICKS - k.ticks;
-        if (left < 30) return mk(lerpPose(POSES.sitUp, stance, ease(1 - left / 30)), 0.35);
-        if (left < 70) return mk(POSES.sitUp, 0.12);
-        return mk(POSES.down, k.ticks < 10 ? 0.35 : 0.2);
+        if (left < 30) return mk(lerpPose(POSES.sitUp, stance, ease(1 - left / 30)), SPRINGS.guard);
+        if (left < 70) return mk(POSES.sitUp, SPRINGS.idle);
+        return mk(POSES.down, SPRINGS.ground);
       }
     }
     switch (a.kind) {
       case 'strike':
-        return mk(strikePose(base, a.move, a.frame, a.startup, a.total), 0.65);
+        return mk(strikePose(base, a.move, a.frame, a.startup, a.total), SPRINGS.strike);
       case 'block':
       case 'blockstun':
-        return mk(inClinch ? withAngles(POSES.clinch, { uArmN: 60, fArmN: -95, uArmF: 70, fArmF: -100 }) : POSES.block, 0.45);
+        return mk(inClinch ? withAngles(POSES.clinch, { uArmN: 60, fArmN: -95, uArmF: 70, fArmF: -100 }) : POSES.block, { ...SPRINGS.guard, bind: Math.max(10, 30 - 10 * f.actionTicks) });
       case 'duck':
-        return mk(POSES.duck, 0.4);
+        return mk(POSES.duck, SPRINGS.guard);
       case 'hitstun': {
         const hp = a.heavy ? POSES.hitHeavy : POSES.hit;
-        return mk(f.actionTicks < 5 ? hp : lerpPose(hp, base, ease((f.actionTicks - 5) / 14)), f.actionTicks < 5 ? 0.6 : 0.3);
+        return mk(f.actionTicks < 5 ? hp : lerpPose(hp, base, ease((f.actionTicks - 5) / 14)), SPRINGS.react);
       }
       case 'stumble':
-        return mk(POSES.stumble, 0.3);
+        return mk(POSES.stumble, SPRINGS.react);
       case 'grapple': {
         const k = ease(a.frame / a.startup);
-        if (a.grapple === 'shoot') return mk(lerpPose(stance, POSES.shoot, k), 0.5);
-        if (a.grapple === 'clinchEntry') return mk(lerpPose(stance, POSES.clinchReach, k), 0.5);
-        if (a.grapple === 'pullGuard') return mk(lerpPose(POSES.clinch, POSES.sitUp, k), 0.4);
+        if (a.grapple === 'shoot') return mk(lerpPose(stance, POSES.shoot, k));
+        if (a.grapple === 'clinchEntry') return mk(lerpPose(stance, POSES.clinchReach, k));
+        if (a.grapple === 'pullGuard') return mk(lerpPose(POSES.clinch, POSES.sitUp, k));
         const anim = a.td?.anim ?? 'bodyLock';
-        return mk(lerpPose(POSES.clinch, POSES[anim] ?? POSES.bodyLock, k), 0.45);
+        return mk(lerpPose(POSES.clinch, POSES[anim] ?? POSES.bodyLock, k));
       }
       case 'walk': {
         const back = a.dir !== f.facing;
-        return mk(walkPose(base, f.actionTicks, back), 0.4);
+        return mk(walkPose(base, f.actionTicks, back));
       }
       case 'down':
-        return mk(POSES.down, 0.3);
+        return mk(POSES.down, SPRINGS.ground);
       default:
-        return mk(bob(base, t + f.side * 20), 0.2);
+        return mk(bob(base, t + f.side * 20), SPRINGS.idle);
     }
   }
 }
