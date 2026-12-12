@@ -33,6 +33,7 @@ export function sceneFor(screen: string, mode?: string): Scene {
       return 'home';
     case 'gym':
     case 'drill':
+    case 'fitness':
     case 'sparringResult':
       return 'gym';
     case 'fightnight':

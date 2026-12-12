@@ -29,8 +29,13 @@ export interface ResultSummary {
 /** Ergebnis einer Trainingseinheit (Übung oder Sparring) mit Trainer und Sprechblase. phaseT zählt ab Anzeige. */
 /** Hinweis, wenn müde trainiert wurde (Ertrag gekürzt). */
 export function tiredNote(s: SessionResult & { factor?: number }): string | null {
-  if (s.factor === undefined || s.factor >= 1) return null;
-  return s.factor >= 0.5 ? 'Müde trainiert: nur halber Ertrag' : 'Völlig erschöpft: nur ein Viertel des Ertrags';
+  return tiredLine(s.factor);
+}
+
+/** Dasselbe für einen nackten Ertragsfaktor (Fitnessstudio). */
+export function tiredLine(factor: number | undefined): string | null {
+  if (factor === undefined || factor >= 1) return null;
+  return factor >= 0.5 ? 'Müde trainiert: nur halber Ertrag' : 'Völlig erschöpft: nur ein Viertel des Ertrags';
 }
 
 export function drawSessionResult(ctx: CanvasRenderingContext2D, gym: StyleId, s: SessionResult, sum: ResultSummary,
