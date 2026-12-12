@@ -242,7 +242,7 @@ export class RankingScreen implements Screen {
         label = 'Trainingskampf';
         sub = '−20 Energie · freie Wahl von Stil und Stärke · kein Fortschritt';
       } else {
-        label = 'Zurück ins Viertel';
+        label = 'Zurück in die Stadt';
       }
       text(ctx, label, r.x + 14, r.y + (sub ? 15 : 22), 19, sel ? '#ffffff' : '#cfcfcf', 'left');
       if (sub) text(ctx, sub, r.x + 14, r.y + 34, 12, '#bdbdbd', 'left', UI_FONT, false);
@@ -263,6 +263,6 @@ export class RankingScreen implements Screen {
     this.drawLadder(ctx);
     this.drawDetail(ctx);
     this.drawActions(ctx);
-    footer(ctx, '↑/↓ wählen · ←/→ Kämpfer ansehen · Enter bestätigen · Esc zurück ins Viertel');
+    footer(ctx, '↑/↓ wählen · ←/→ Kämpfer ansehen · Enter bestätigen · Esc zurück in die Stadt');
   }
 }

@@ -64,7 +64,7 @@ function start(): void {
     if (inGame()) return;
     if (e.code === 'Enter' || e.code === 'Space') sound().cues([{ kind: 'uiOk', power: 1, pan: 0 }]);
     else if (e.code === 'Escape') sound().cues([{ kind: 'uiBack', power: 1, pan: 0 }]);
-    else if (e.code.startsWith('Arrow')) sound().cues([{ kind: 'ui', power: 1, pan: 0 }]);
+    else if (e.code.startsWith('Arrow') && screen.name !== 'hub') sound().cues([{ kind: 'ui', power: 1, pan: 0 }]);
   });
   const sceneNow = () => {
     const s = screen as Screen & { setup?: { mode?: string }; crowdFill?: number };

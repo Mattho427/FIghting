@@ -17,6 +17,15 @@ export class FakeKeys {
     this.send('keyup', code, key);
   }
 
+  /** Taste drücken und gedrückt halten (bis release). */
+  hold(code: string): void {
+    this.send('keydown', code, code);
+  }
+
+  release(code: string): void {
+    this.send('keyup', code, code);
+  }
+
   /** Tippt Text Zeichen für Zeichen (mit passenden Tasten-Codes). */
   type(s: string): void {
     for (const ch of s) {

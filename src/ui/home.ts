@@ -11,7 +11,7 @@ import { MorningScreen } from './morning';
 import type { Screen } from './screens';
 import { ACCENT, UI_FONT, appearanceLook, confirmBox, drawFighterIdle, footer, inRect, panel, wrap, type Rect } from './widgets';
 
-const ITEMS = ['Schlafen', 'Spind', 'Zurück ins Viertel'] as const;
+const ITEMS = ['Schlafen', 'Spind', 'Zurück in die Stadt'] as const;
 
 /** Die eigene Wohnung: Bett (Tag beenden), Spind, Kalender. */
 export class HomeScreen implements Screen {
@@ -105,7 +105,7 @@ export class HomeScreen implements Screen {
     }
     if (fightTonight(c) && c.booked?.started) text(ctx, 'Dein abgebrochener Kampf zählt als Aufgabe.', VIEW_W / 2, 400, 22, '#ffb74d');
     else if (fightTonight(c)) text(ctx, 'Heute Abend ist dein Kampf – geh ins Underground!', VIEW_W / 2, 400, 22, '#ffca28');
-    footer(ctx, '↑/↓ wählen · Enter los · Esc zurück ins Viertel');
+    footer(ctx, '↑/↓ wählen · Enter los · Esc zurück in die Stadt');
     if (this._confirming) confirmBox(ctx, 'Du verpasst deinen Kampf!', 'Trotzdem schlafen? Enter ja · Esc nein');
   }
 }

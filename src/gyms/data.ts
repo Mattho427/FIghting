@@ -3,7 +3,7 @@ import { STYLE_ORDER } from '../sim/styles';
 import type { StyleId } from '../sim/types';
 import type { GymDef } from './types';
 
-/** Die sieben Gyms des Viertels. Alle Namen sind erfunden. */
+/** Die sieben Gyms der Stadt. Alle Namen sind erfunden. */
 export const GYMS: Record<StyleId, GymDef> = {
   boxing: {
     id: 'boxing',

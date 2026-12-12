@@ -214,6 +214,6 @@ export class GymScreen implements Screen {
       if (tired) text(ctx, tired, r.x + r.w / 2, r.y + 174, 14, '#ffb74d', 'center', UI_FONT, false);
       text(ctx, 'Enter weiter', r.x + r.w / 2, r.y + 194, 16, '#bdbdbd', 'center', UI_FONT, false);
     }
-    footer(ctx, this._mode === 'menu' ? '↑/↓ wählen · Enter los · Esc zurück ins Viertel' : '↑/↓ wählen · Enter bestätigen · Esc zurück');
+    footer(ctx, this._mode === 'menu' ? '↑/↓ wählen · Enter los · Esc zurück in die Stadt' : '↑/↓ wählen · Enter bestätigen · Esc zurück');
   }
 }

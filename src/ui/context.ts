@@ -23,7 +23,7 @@ const NOTICE_SEEN = 'underground-fight.notice-seen';
 
 export const LOCAL_NOTICE = 'Dein Spielstand liegt nur in diesem Browser – in einem anderen Browser oder nach dem Löschen der Website-Daten fängst du neu an.';
 
-/** Bildschirm, in den man mit einem gewählten Kämpfer kommt (das Viertel). */
+/** Bildschirm, in den man mit einem gewählten Kämpfer kommt (die Stadt). */
 export type Enter = (ctx: GameContext) => Screen;
 
 export function createContext(store: SaveStore, slots: (FighterProfile | null)[], memory: KeyValue | null = null): GameContext {

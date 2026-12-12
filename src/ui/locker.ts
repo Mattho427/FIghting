@@ -190,7 +190,7 @@ export class LockerScreen implements Screen {
   private rowLabel(row: LockerRow): [string, string, string] {
     const p = activeProfile(this.ctx);
     if (row === 'look') return ['Aussehen ändern', '', '#ffffff'];
-    if (row === 'back') return ['Zurück ins Viertel', '', '#ffffff'];
+    if (row === 'back') return ['Zurück in die Stadt', '', '#ffffff'];
     if (row.startsWith('sub:')) {
       const sub = row.slice(4) as SubFamily;
       const on = p.subs.includes(sub);

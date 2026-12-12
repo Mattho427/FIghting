@@ -79,7 +79,7 @@ const EIGHTHS = [0, 2, 4, 6, 8, 10, 12, 14];
 export const PATTERNS: Record<Scene, Pattern> = {
   // Titel: langsam, Fläche, ein dumpfer Schlag pro Takt
   title: { bpm: 72, steps: 64, notes: [...chords(4, 0.5), ...bass(4, [0, 8], 0.5, 6), ...every('kick', [0], 4, 0.5)] },
-  // Viertel bei Nacht: ruhiger, schleppender Beat
+  // Stadt bei Nacht: ruhiger, schleppender Beat
   street: {
     bpm: 86,
     steps: 64,

@@ -373,7 +373,7 @@ export class FightScreen implements Screen {
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       text(ctx, 'PAUSE', VIEW_W / 2, 300, 80, '#ffffff');
-      const quit = this.mode === 'quick' ? 'zur Auswahl' : this.mode === 'underground' ? 'zurück ins Viertel' : 'abbrechen (ohne Fortschritt)';
+      const quit = this.mode === 'quick' ? 'zur Auswahl' : this.mode === 'underground' ? 'zurück in die Stadt' : 'abbrechen (ohne Fortschritt)';
       text(ctx, `ESC weiter   ·   Q / ENTER ${quit}`, VIEW_W / 2, 380, 24, '#bdbdbd', 'center', UI);
     }
   }
@@ -420,7 +420,7 @@ export class ResultScreen implements Screen {
     m.score.forEach(([p, q], i) => {
       if (i < m.round) text(ctx, `Runde ${i + 1}:  ${Math.round(p)} : ${Math.round(q)}`, VIEW_W / 2, 410 + i * 30, 20, '#9e9e9e', 'center', UI, false);
     });
-    const next = this.fight.mode === 'underground' ? 'ENTER zurück ins Viertel' : 'ENTER neue Auswahl';
+    const next = this.fight.mode === 'underground' ? 'ENTER zurück in die Stadt' : 'ENTER neue Auswahl';
     text(ctx, `${next}   ·   R Revanche`, VIEW_W / 2, 560, 26, '#ffffff', 'center', FONT);
     ctx.globalAlpha = 1;
   }

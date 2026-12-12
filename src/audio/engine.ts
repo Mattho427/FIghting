@@ -263,6 +263,9 @@ export class WebAudioSink implements SoundSink {
         this.tone(ac, this.env(ac, this.sfx, t, 0.14, 0.003, 0.06), t, 'sine', 660, 660, 0, 0.07);
         this.tone(ac, this.env(ac, this.sfx, t + 0.07, 0.14, 0.003, 0.09), t + 0.07, 'sine', 990, 990, 0, 0.1);
         break;
+      case 'step':
+        this.noiseBurst(ac, this.env(ac, out, t, 0.35 * v, 0.002, 0.035), t, 0.045, 'lowpass', 700);
+        break;
       case 'uiBack':
         this.tone(ac, this.env(ac, this.sfx, t, 0.12, 0.003, 0.1), t, 'sine', 520, 380, 0.1, 0.11);
         break;

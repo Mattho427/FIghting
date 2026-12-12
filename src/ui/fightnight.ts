@@ -141,7 +141,7 @@ export class FightNightScreen implements Screen {
       text(ctx, `Platz ${placeOf(c, b.a)}`, VIEW_W / 2 - 50, y + size * 0.75, 12, '#bdbdbd', 'right', UI_FONT, false);
       text(ctx, `Platz ${placeOf(c, b.b)}`, VIEW_W / 2 + 50, y + size * 0.75, 12, '#bdbdbd', 'left', UI_FONT, false);
     });
-    footer(ctx, 'Enter: zur Gegenüberstellung · Esc zurück ins Viertel');
+    footer(ctx, 'Enter: zur Gegenüberstellung · Esc zurück in die Stadt');
   }
 
   private drawFaceoff(ctx: CanvasRenderingContext2D): void {
@@ -162,7 +162,7 @@ export class FightNightScreen implements Screen {
     text(ctx, offer.underdog ? 'Du bist Außenseiter' : 'Du bist Favorit', VIEW_W / 2, 250, 18, '#ffca28', 'center', UI_FONT);
     text(ctx, `${offer.mainEvent ? 'Hauptkampf' : 'Vorkampf'} · 3 × 2 Minuten · deine Ausdauer ${Math.max(60, c.energy)}`,
       VIEW_W / 2, 278, 15, '#e0e0e0', 'center', UI_FONT, false);
-    footer(ctx, 'Enter: Kampf! · Esc zurück ins Viertel');
+    footer(ctx, 'Enter: Kampf! · Esc zurück in die Stadt');
   }
 
   private drawResult(ctx: CanvasRenderingContext2D): void {
@@ -194,7 +194,7 @@ export class FightNightScreen implements Screen {
     if (!rep.results.length) text(ctx, '–', r.x + r.w / 2, r.y + 346, 16, '#e0e0e0', 'center', UI_FONT, false);
     drawFighterIdle(ctx, opponentLook(o), STYLES[o.baseStyle].stance, 1020, 640, this.t, 1, -1);
     speech(ctx, rep.line, 1020, 400, 20);
-    footer(ctx, 'Enter zurück ins Viertel');
+    footer(ctx, 'Enter zurück in die Stadt');
   }
 
   draw(ctx: CanvasRenderingContext2D): void {

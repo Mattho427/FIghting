@@ -4,7 +4,7 @@ import { FIGHT_DAY } from '../src/career/state';
 import { acceptOffer, beginDay, sleep, train } from '../src/career/week';
 import { applyFight } from '../src/career/night';
 import { createProfile, defaultAppearance } from '../src/progress/profile';
-import { HUB_ENTRIES } from '../src/render/hubScene';
+import { HUB_ENTRIES } from '../src/town/map';
 import { createContext } from '../src/ui/context';
 import { HomeScreen } from '../src/ui/home';
 import { HubScreen } from '../src/ui/hub';
@@ -112,7 +112,7 @@ test('spind ist über zuhause erreichbar und führt zurück ins zuhause', () => 
 
 test('viertel: tür zuhause öffnet das zuhause', () => {
   const { ctx, k, back } = setup();
-  let s: Screen = step(new HubScreen(ctx, back, HUB_ENTRIES.indexOf('home')), k);
+  let s: Screen = step(new HubScreen(ctx, back, 'home'), k);
   s = key(s, k, 'Enter');
   expect(s.name).toBe('home');
 });
@@ -124,7 +124,7 @@ function until(s: Screen, k: FakeKeys, name: string, n = 9000): Screen {
   return cur;
 }
 
-const UG = HUB_ENTRIES.indexOf('underground');
+const UG = 'underground';
 
 test('rangliste: angebot zusagen bucht den kampf und speichert', () => {
   const { p, store, ctx, k, back } = setup();

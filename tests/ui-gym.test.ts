@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 import { createProfile, defaultAppearance } from '../src/progress/profile';
 import type { FighterProfile } from '../src/progress/types';
-import { STYLE_ORDER } from '../src/sim/styles';
 import { createContext } from '../src/ui/context';
 import type { DrillScreen } from '../src/ui/drill';
 import { GymScreen } from '../src/ui/gym';
@@ -20,9 +19,10 @@ function setup(base: FighterProfile['baseStyle'] = 'boxing') {
 
 test('erster gym-besuch gibt rang 1 und speichert', () => {
   const { p, store, ctx, k, back } = setup('boxing');
-  let s = step(new HubScreen(ctx, back), k);
+  const hub = new HubScreen(ctx, back);
+  let s = step(hub, k);
   expect(s.name).toBe('hub');
-  for (let i = 0; i < STYLE_ORDER.indexOf('judo'); i++) s = key(s, k, 'ArrowRight');
+  hub.placeAt('judo');
   s = key(s, k, 'Enter');
   expect(s.name).toBe('gym');
   expect(p.ranks.judo?.rank).toBe(1);

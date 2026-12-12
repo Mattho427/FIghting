@@ -58,7 +58,7 @@ export class KeyboardInput {
       if (!ev.repeat) this.codes.add(ev.code);
       if (typeof ev.key === 'string' && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) this.typed += ev.key;
       else if (ev.key === 'Backspace') this.typed += '\b';
-      if (ev.code === 'Enter' || ev.code === 'Escape') ev.preventDefault();
+      if (ev.code === 'Enter' || ev.code === 'Escape' || ev.code === 'Tab') ev.preventDefault();
       const b = KEY_MAP[ev.code];
       if (!b) return;
       ev.preventDefault();
