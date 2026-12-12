@@ -6,6 +6,7 @@ import { PAIRS, POSES, STANCES, STRIKES } from './poses';
 import { PoseSpring, SPRINGS, type SpringParams } from './motion/spring';
 import { strikeLimb, strikePose } from './motion/strike';
 import { Footwork, legIK } from './motion/feet';
+import { breathe, breathRate } from './motion/body';
 
 export { strikePose };
 import { lerpPose, solvePose, withAngles, type Pose } from './skeleton';
@@ -74,14 +75,12 @@ function stanceOf(f: Fighter): Pose {
   return STANCES[f.style.stance] ?? STANCES.boxing;
 }
 
-function bob(p: Pose, t: number, amp = 1.5): Pose {
-  return { ...p, y: p.y + Math.sin(t * 0.09) * amp };
-}
-
 export class Animator {
   private shown: (Shown | null)[] = [null, null];
   private flash = [0, 0];
   private lastSubKey = '';
+  /** Atemphase je Kämpfer (versetzt, damit beide nicht im Gleichtakt atmen). */
+  private breath = [0, 2.1];
   /** Bildschirmwackeln in Pixeln, klingt ab. */
   shake = 0;
   /** 0..1 Stimmung der Zuschauer. */
@@ -105,6 +104,7 @@ export class Animator {
     this.shake *= 0.82;
     this.hype = Math.max(0, this.hype - 0.004);
 
+    for (const side of [0, 1] as Side[]) this.breath[side] += breathRate(m.fighters[side].stamina);
     const targets = this.targets(m);
     const out: RenderFigure[] = [];
     const shownPose: Pose[] = [];
@@ -251,7 +251,7 @@ export class Animator {
     const stance = stanceOf(f);
     const mirror = f.facing;
     const a = f.action;
-    const t = m.tick;
+    const breath = this.breath[f.side];
     const inClinch = m.phase === 'clinch';
     const base = inClinch ? POSES.clinch : stance;
     const legsFree = a.kind === 'strike' && /^(thigh|shin)/.test(strikeLimb(base, STRIKES[a.move.anim]?.hit(base) ?? base));
@@ -279,7 +279,7 @@ export class Animator {
         return mk(strikePose(base, a.move, a.frame, a.startup, a.total), SPRINGS.strike);
       case 'block':
       case 'blockstun':
-        return mk(inClinch ? withAngles(POSES.clinch, { uArmN: 60, fArmN: -95, uArmF: 70, fArmF: -100 }) : POSES.block, { ...SPRINGS.guard, bind: Math.max(10, 30 - 10 * f.actionTicks) });
+        return mk(breathe(inClinch ? withAngles(POSES.clinch, { uArmN: 60, fArmN: -95, uArmF: 70, fArmF: -100 }) : POSES.block, breath, f.stamina, false), { ...SPRINGS.guard, bind: Math.max(10, 30 - 10 * f.actionTicks) });
       case 'duck':
         return mk(POSES.duck, SPRINGS.guard);
       case 'hitstun': {
@@ -299,12 +299,12 @@ export class Animator {
       case 'walk': {
         // Beine kommen aus der Beinarbeit; der Oberkörper lehnt leicht in die Gehrichtung
         const back = a.dir !== f.facing;
-        return mk(withAngles(base, { torso: base.a.torso + (back ? -3 : 3) }));
+        return mk(breathe(withAngles(base, { torso: base.a.torso + (back ? -3 : 3) }), breath, f.stamina));
       }
       case 'down':
         return mk(POSES.down, SPRINGS.ground);
       default:
-        return mk(bob(base, t + f.side * 20), SPRINGS.idle);
+        return mk(breathe(base, breath, f.stamina), SPRINGS.idle);
     }
   }
 }
