@@ -99,6 +99,14 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
   - Nach 7 Tagen ohne Krafttraining bauen sie langsam ab.
 - **Anzeige:** Zuhause und im Spind siehst du Schlagkraft, Kondition und Muskeln.
 
+## Etappe 8: Grafik
+
+- **Kämpfer:** Muskeln mit Licht und Schatten, Fäuste mit Knöcheln und Daumen, Gesicht mit Augen, Brauen, Nase und Ohr, Haare mit Glanz, Kleidung mit Falten und Nähten.
+- **Im Kampf:** Mit sinkender Ausdauer glänzt die Haut und das Shirt wird dunkel vor Schweiß. Harte Treffer lassen Schweißtropfen fliegen. Wer viel einsteckt, bekommt Rötungen und Schwellungen im Gesicht.
+- **Kulissen:** Alle sieben Gyms, die Arena, das Zimmer und das Fitnessstudio haben Mauerwerk, Holz, Beton und Matten mit Struktur, dazu Lichtkegel, Dunst und Schatten am Boden.
+- **Stadt:** Gehwege, Bordsteine, Gullys, Risse im Asphalt, geparkte Autos (man läuft um sie herum), Häuser mit Fenstersimsen, Dachaufbauten und Regenrinnen, eine genauere Figur.
+- **Tempo:** Was sich nicht bewegt, wird einmal gezeichnet und zwischengespeichert. Ein Kampfbild braucht so weniger Zeit als vor der Etappe.
+
 ## Steuerung
 
 Gelenkt wird mit **W A S D**. Die Pfeiltasten gehen weiterhin, auch beide gemischt. In Menüs wählen W/S und A/D wie ↑/↓ und ←/→.
@@ -127,6 +135,6 @@ node tests/e2e/career.mjs http://localhost:5173/   # Browser-Test Karriere: anle
 node tests/e2e/week.mjs http://localhost:5173/     # Browser-Test Woche: Angebot, fünf Nächte, Kampfabend, neu laden
 ```
 
-`?gym=boxing` (oder ein anderer Stil) zeigt die Kulisse eines Gyms, `&t=30` hält sie bei einem festen Zeitpunkt an.
+`?gym=boxing` (oder ein anderer Stil) zeigt die Kulisse eines Gyms, `&t=30` hält sie bei einem festen Zeitpunkt an. `?scene=arena` (oder `home`, `morning`, `fitness`) zeigt die übrigen Kulissen.
 
-Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und die Stadt (`townScene`, `townFigure`) auf Canvas, `src/town` die Stadt als Daten (Gebäude, Hindernisse, Treffpunkte), Laufen mit Kollision und wer wo steht, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/fitness` Fitnessstudio (Taktspiele, Ertrag, Muskeln), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2), `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3) `docs/superpowers/specs/2026-12-12-stadt-design.md` (Etappe 5) `docs/superpowers/specs/2026-12-12-steuerung-design.md` (Etappe 6) und `docs/superpowers/specs/2026-12-12-fitness-design.md` (Etappe 7).
+Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und die Stadt (`townScene`, `townFigure`) auf Canvas, `src/town` die Stadt als Daten (Gebäude, Hindernisse, Treffpunkte), Laufen mit Kollision und wer wo steht, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/fitness` Fitnessstudio (Taktspiele, Ertrag, Muskeln), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2), `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3) `docs/superpowers/specs/2026-12-12-stadt-design.md` (Etappe 5) `docs/superpowers/specs/2026-12-12-steuerung-design.md` (Etappe 6) `docs/superpowers/specs/2026-12-12-fitness-design.md` (Etappe 7) und `docs/superpowers/specs/2026-12-12-grafik-design.md` (Etappe 8).
