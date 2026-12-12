@@ -1,5 +1,5 @@
 // Browser-Test Karriere: node tests/e2e/career.mjs [url] [screenshot-ordner]
-// Titel → Mein Kämpfer → Platz 1 → „Test“ (Boxen) → Morgenmeldung → Viertel → No-Gi Lab → Übung 1 bis zum Ende → Ergebnis → Viertel;
+// Titel → Mein Kämpfer → Platz 1 → „Test“ (Boxen) → Morgenmeldung → Stadt (laufen, Karte) → No-Gi Lab → Übung 1 bis zum Ende → Ergebnis → Stadt;
 // neu laden → Platz 1 zeigt „Test“ mit den EP aus der Übung; keine Konsolenfehler.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -69,8 +69,38 @@ await expectScreen('morning', 'Fertig');
 await press('Enter');
 await expectScreen('hub', 'Morgenmeldung gelesen');
 await page.screenshot({ path: `${out}/career-hub.png` });
-for (let i = 0; i < 5; i++) await press('ArrowRight', 160); // Boxen → … → No-Gi Lab
-await page.waitForTimeout(500);
+// Echtes Laufen: man startet vor der Haustür; Pfeil halten bewegt die Figur, an der Hauswand bleibt sie stehen.
+const town = () => page.evaluate(() => {
+  const s = window.__game.screen;
+  return { pos: s.pos, near: s.near, map: s.mapOpen, screen: s.name, focus: document.activeElement?.tagName ?? null };
+});
+const w0 = await town();
+if (w0.near !== 'home') await fail(`Start nicht vor der Haustür: ${w0.near}`);
+await page.keyboard.down('ArrowDown');
+await page.waitForTimeout(600);
+await page.keyboard.up('ArrowDown');
+await page.waitForTimeout(300);
+const t1 = await town();
+if (!(t1.pos.y > w0.pos.y + 50)) await fail(`Figur läuft nicht: ${JSON.stringify([w0.pos, t1.pos])}`);
+await page.keyboard.down('ArrowUp');
+await page.waitForTimeout(2500);
+const t2 = await town();
+await page.waitForTimeout(250);
+const t3 = await town();
+await page.keyboard.up('ArrowUp');
+if (t2.pos.y !== t3.pos.y || !(t3.pos.y < w0.pos.y)) await fail(`bleibt nicht an der Wand stehen: ${JSON.stringify([w0.pos, t2.pos, t3.pos])}`);
+if (t3.screen !== 'hub') await fail('Stadt verlassen');
+await page.screenshot({ path: `${out}/career-town.png` });
+// Tab öffnet die Karte, ohne dass der Fokus aus dem Spiel springt
+await press('Tab', 200);
+const m1 = await town();
+if (!m1.map || m1.focus !== t3.focus) await fail(`Karte/Fokus: ${JSON.stringify([t3.focus, m1])}`);
+await page.screenshot({ path: `${out}/career-map.png` });
+await press('Tab', 200);
+if ((await town()).map) await fail('Karte schließt nicht');
+// Ab hier über den Test-Zugang direkt vor die Tür (dass jede Tür erreichbar ist, prüfen die Unit-Tests)
+await page.evaluate(() => window.__game.screen.placeAt('bjj'));
+await page.waitForTimeout(200);
 await press('Enter');
 await expectScreen('gym', 'No-Gi Lab');
 if ((await state()).gym !== 'bjj') await fail('falsches Gym');
@@ -99,7 +129,7 @@ await press('Enter');
 if ((await state()).phase === 'rankUp') await press('Enter', 900);
 await expectScreen('gym', 'zurück im Gym');
 await press('Escape');
-await expectScreen('hub', 'zurück im Viertel');
+await expectScreen('hub', 'zurück in der Stadt');
 
 // Neu laden: der Kämpfer ist noch da
 const saved = await page.evaluate(() => localStorage.getItem('underground-fight.v1.slot0'));

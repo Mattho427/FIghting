@@ -1,7 +1,7 @@
 // Browser-Test Karrierewoche: node tests/e2e/week.mjs [url] [screenshot-ordner]
-// Titel → neuer Kämpfer → Morgenmeldung → Viertel → Underground → Angebot zusagen → fünfmal Zuhause schlafen
+// Titel → neuer Kämpfer → Morgenmeldung → Stadt → Underground → Angebot zusagen → fünfmal Zuhause schlafen
 // (Montag bis Samstag) → Underground → Plakat → Gegenüberstellung → Kampf (Gegner-Gesundheit auf 0) → Ergebnis
-// → Viertel; neu laden → Platz 1 zeigt dieselbe Woche, denselben Tag und die Bilanz 1–0; keine Konsolenfehler.
+// → Stadt; neu laden → Platz 1 zeigt dieselbe Woche, denselben Tag und die Bilanz 1–0; keine Konsolenfehler.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 
@@ -71,11 +71,12 @@ for (let i = 0; i < 5; i++) await press('Enter');
 await expectScreen('morning', 'Erster Morgen');
 await page.screenshot({ path: `${out}/week-morning.png` });
 await press('Enter');
-await expectScreen('hub', 'Viertel');
+await expectScreen('hub', 'Stadt');
 
-// Underground (vorletzte Tür): Angebot zusagen
-await press('ArrowLeft', 120);
-await press('ArrowLeft', 600);
+// Underground: Angebot zusagen
+if (!(await page.evaluate(() => window.__game.screen.near === 'home'))) await fail('Start nicht vor der Haustür');
+await page.evaluate(() => window.__game.screen.placeAt('underground'));
+await page.waitForTimeout(150);
 await press('Enter');
 await expectScreen('ranking', 'Underground');
 await page.screenshot({ path: `${out}/week-ranking.png` });
@@ -83,25 +84,28 @@ await press('Enter');
 const offered = (await state()).booked;
 if (!offered) await fail('Angebot nicht zugesagt');
 await press('Escape');
-await expectScreen('hub', 'zurück im Viertel');
+await expectScreen('hub', 'zurück in der Stadt');
 
 // Montag bis Freitag zu Hause schlafen
 for (let d = 0; d < 5; d++) {
-  if (d === 0) await press('ArrowRight', 600); // danach steht man nach dem Aufwachen schon vor der Haustür
+  if (d === 0) await page.evaluate(() => window.__game.screen.placeAt('home')); // danach steht man nach dem Aufwachen schon vor der Haustür
+  else if (!(await page.evaluate(() => window.__game.screen.near === 'home'))) await fail(`Tag ${d + 1}: nicht vor der Haustür aufgewacht`);
+  await page.waitForTimeout(150);
   await press('Enter');
   await expectScreen('home', `Zuhause ${d + 1}`);
   if (d === 0) await page.screenshot({ path: `${out}/week-home.png` });
   await press('Enter'); // Schlafen
   await expectScreen('morning', `Morgen ${d + 2}`);
   await press('Enter');
-  await expectScreen('hub', `Viertel ${d + 2}`);
+  await expectScreen('hub', `Stadt ${d + 2}`);
 }
 const sat = await state();
 if (sat.day !== 5) await fail(`Samstag erwartet, Tag ${sat.day}`);
 await page.screenshot({ path: `${out}/week-saturday.png` });
 
 // Kampfabend
-await press('ArrowLeft', 600);
+await page.evaluate(() => window.__game.screen.placeAt('underground'));
+await page.waitForTimeout(150);
 await press('Enter');
 await expectScreen('fightnight', 'Kampfabend');
 await page.screenshot({ path: `${out}/week-card.png` });

@@ -46,9 +46,30 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
 
 - **Ton ohne Audiodateien:** Alle Geräusche und die Musik entstehen im Browser (Web Audio), das Spiel bleibt eine einzige Datei. Schläge, Tritte, Blocks, Fehlschläge, Clinch, Takedowns und Würfe, Niederschläge, Abklopfen und die Ringglocke klingen verschieden; Treffer kommen von links oder rechts, je nachdem, wo sie landen. Auf die Pratzen im Gym klatscht es satt.
 - **Publikum:** In der Halle rauscht das Publikum, je bekannter du bist, desto lauter; es jubelt bei Kontern, Aufgaben und dem Ende eines Kampfes und raunt beim Niederschlag.
-- **Musik je Ort:** ruhige Fläche im Titelbild, ein schleppender Beat nachts im Viertel, eine leise Spieluhr zu Hause, Boom-Bap im Gym, treibend im Schnellkampf, große Trommeln am Kampfabend.
+- **Musik je Ort:** ruhige Fläche im Titelbild, ein schleppender Beat nachts in der Stadt, eine leise Spieluhr zu Hause, Boom-Bap im Gym, treibend im Schnellkampf, große Trommeln am Kampfabend.
 - **Taste M:** Ton laut, leise oder aus; das Spiel merkt es sich. Ton gibt es erst nach dem ersten Tastendruck oder Klick (so wollen es die Browser).
 - **Feinschliff:** Der Spind speichert einmal beim Verlassen und passt auch mit allen Submissions auf den Bildschirm. Der Hinweis zum Speichern im Browser kommt nur einmal. Weiterspielen mitten am Tag zeigt „Weiter geht’s“ statt „Guten Morgen“, Samstagabend nach dem Kampf „Guten Abend“. Revanche-Einheiten zählen nur, wenn du mit mindestens 30 Energie trainierst.
+
+## Etappe 5: Die Stadt
+
+- **Frei laufen:** Aus der einen Straße ist eine kleine Stadt geworden, die man schräg von oben sieht. Mit den Pfeiltasten läufst du in alle acht Richtungen, mit kurzem Anlaufen und Abbremsen. An Hauswänden, Containern und Zäunen gleitest du entlang, an Ecken rutschst du vorbei statt hängen zu bleiben. Quer durch die ganze Stadt dauert es etwa 13 Sekunden; Laufen kostet keine Energie und keine Zeit.
+- **Sechs Gegenden:**
+  - Am **Hafen** liegen Kalles Boxkeller und die Fight Factory.
+  - In der **Altstadt** stehen Dojo Mori und Dojo Kiai.
+  - Im **Wohnviertel** findest du dein Zuhause, den Kiosk und den Park.
+  - Auf dem **Thai-Markt** ist das Tiger-Camp.
+  - Im **Sportpark** gibt es die Ringerhalle Nord und das No-Gi Lab.
+  - Im **Industriegebiet** liegt das Underground.
+
+  Betrittst du eine neue Gegend, blendet ihr Name ein.
+- **Türen:** Steht man vor einer Tür, leuchtet sie auf und unten erscheint, was einen drinnen erwartet. Enter (oder Leertaste/J) geht hinein. Kommt man heraus, steht man wieder vor derselben Tür. Nach dem Aufwachen, nach dem Laden und als neuer Kämpfer startest du vor deiner Haustür.
+- **Zurechtfinden:** Oben rechts ist eine kleine Karte mit allen Türen und einem Pfeil für dich. **Tab** öffnet den großen Stadtplan mit Namen; Tab oder Esc schließt ihn.
+- **Leben in der Stadt:**
+  - Laternen, beleuchtete Fenster, Wasser im Hafen, Lichterketten auf dem Markt.
+  - Passanten drehen ihre Runden, eine Katze sitzt jeden Tag woanders.
+  - Jeden Tag hängen ein oder zwei der zwölf Gegner an Treffpunkten herum, Kralle öfter als die anderen. Kommst du nah, sagen sie etwas. Wer am Samstag gegen dich kämpft, macht schon eine Ansage.
+  - Samstags ist vor dem Underground viel los.
+- **Ton:** leise Schritte beim Laufen; die Pfeiltasten piepen in der Stadt nicht mehr.
 
 ## Steuerung
 
@@ -59,6 +80,7 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
 | Clinch | I Takedown/Wurf · ↓+I Guard ziehen (BJJ) · J/K/L kurze Schläge, Knie · vom Gegner weg halten: lösen |
 | Boden | I Pass/Sweep/Befreien (mit ←/→ Richtung) · L Submission · J/K Schläge · ↑+I aufstehen · Leertaste + gleiche Richtung wie der Gegner: abwehren |
 | Submission | J im Rhythmus drücken (Hämmern zählt kaum) |
+| Stadt | Pfeiltasten laufen (auch schräg) · Enter/Leertaste/J hinein · Tab Stadtplan · Esc Titelbild |
 | Allgemein | Esc Pause · M Ton laut/leise/aus |
 
 ## Entwicklung
@@ -70,10 +92,10 @@ npm test           # Vitest: Simulation, KI, Balance, Animation
 npm run typecheck
 npm run build      # dist/index.html als eine einzige Datei
 node tests/e2e/smoke.mjs http://localhost:5173/    # Browser-Test Schnellkampf (Playwright)
-node tests/e2e/career.mjs http://localhost:5173/   # Browser-Test Karriere: anlegen, Gym, Übung, speichern, neu laden
+node tests/e2e/career.mjs http://localhost:5173/   # Browser-Test Karriere: anlegen, durch die Stadt laufen, Gym, Übung, speichern, neu laden
 node tests/e2e/week.mjs http://localhost:5173/     # Browser-Test Woche: Angebot, fünf Nächte, Kampfabend, neu laden
 ```
 
 `?gym=boxing` (oder ein anderer Stil) zeigt die Kulisse eines Gyms, `&t=30` hält sie bei einem festen Zeitpunkt an.
 
-Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und Viertel auf Canvas, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2) und `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3).
+Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und die Stadt (`townScene`, `townFigure`) auf Canvas, `src/town` die Stadt als Daten (Gebäude, Hindernisse, Treffpunkte), Laufen mit Kollision und wer wo steht, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2), `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3) und `docs/superpowers/specs/2026-12-12-stadt-design.md` (Etappe 5).
