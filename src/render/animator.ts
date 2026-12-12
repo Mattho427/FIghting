@@ -7,9 +7,10 @@ import { PoseSpring, SPRINGS, type SpringParams } from './motion/spring';
 import { strikeLimb, strikePose } from './motion/strike';
 import { Footwork, legIK } from './motion/feet';
 import { breathe, breathRate } from './motion/body';
+import { fallPose, hitClass, reactionImpulses, reactPose, type HitClass } from './motion/reaction';
 
 export { strikePose };
-import { lerpPose, solvePose, withAngles, type Pose } from './skeleton';
+import { lerpPose, solvePose, withAngles, type Pose, type SegmentId } from './skeleton';
 
 export interface RenderFigure {
   side: Side;
@@ -81,6 +82,10 @@ export class Animator {
   private lastSubKey = '';
   /** Atemphase je Kämpfer (versetzt, damit beide nicht im Gleichtakt atmen). */
   private breath = [0, 2.1];
+  /** Letzte Trefferart je Kämpfer (für die Taumel-Haltung) und Ticks im Niederschlag/KO. */
+  private react: HitClass[] = ['straight', 'straight'];
+  private fallT = [0, 0];
+  private pending: [Partial<Record<SegmentId | 'x' | 'y', number>> | null, Partial<Record<SegmentId | 'x' | 'y', number>> | null] = [null, null];
   /** Bildschirmwackeln in Pixeln, klingt ab. */
   shake = 0;
   /** 0..1 Stimmung der Zuschauer. */
@@ -92,6 +97,16 @@ export class Animator {
         const def = 1 - e.side;
         this.flash[def] = 1;
         const strength = e.strength ?? 0;
+        const by = m.fighters[e.side]?.action;
+        if (e.type !== 'groundHit' && by?.kind === 'strike') {
+          const cls = hitClass(by.move);
+          this.react[def] = cls;
+          // Stöße sammeln; angewendet, bevor die Feder in diesem Tick zieht
+          const imp = reactionImpulses(cls, strength);
+          const acc = this.pending[def] ?? {};
+          for (const [k, v] of Object.entries(imp) as [SegmentId | 'x' | 'y', number][]) acc[k] = (acc[k] ?? 0) + v;
+          this.pending[def] = acc;
+        }
         if (strength > 3) this.shake = Math.max(this.shake, Math.min(12, strength * 1.6));
         this.hype = Math.min(1, this.hype + strength * 0.03);
       }
@@ -124,6 +139,9 @@ export class Animator {
             cur.turnT = 0;
           } else cur.turnT = 1;
         } else if (cur.turnT > 0) cur.turnT++;
+        const imp = this.pending[side];
+        if (imp) for (const [k, v] of Object.entries(imp) as [SegmentId | 'x' | 'y', number][]) cur.spring.impulse(k, v);
+        this.pending[side] = null;
         cur.spring.step(tg.pose, tg.spring);
         // Der Anker ist die Position aus dem Spiel: nie verzögert (Treffer und Abstand stimmen so immer).
         cur.ax = tg.ax;
@@ -255,14 +273,16 @@ export class Animator {
     const inClinch = m.phase === 'clinch';
     const base = inClinch ? POSES.clinch : stance;
     const legsFree = a.kind === 'strike' && /^(thigh|shin)/.test(strikeLimb(base, STRIKES[a.move.anim]?.hit(base) ?? base));
-    const ik = !legsFree && ['idle', 'walk', 'block', 'blockstun', 'duck', 'hitstun', 'strike'].includes(a.kind) && m.phase !== 'over' && m.phase !== 'knockdown';
+    // Ein Low-Kick nimmt das Bein weg: dann stehen die Füße nicht fest
+    const legHit = a.kind === 'hitstun' && this.react[f.side] === 'low';
+    const ik = !legsFree && !legHit && ['idle', 'walk', 'block', 'blockstun', 'duck', 'hitstun', 'strike'].includes(a.kind) && m.phase !== 'over' && m.phase !== 'knockdown';
     const snapTurn = a.kind === 'strike' || a.kind === 'block' || a.kind === 'blockstun' || inClinch;
     const mk = (pose: Pose, spring: SpringParams = SPRINGS.guard): Target => ({ pose, ax: f.x, mirror, spring, ik, snapTurn });
 
     if (m.phase === 'over' && m.result) {
       const r = m.result;
       if (r.winner === f.side) return mk(POSES.victory, SPRINGS.idle);
-      if (r.winner !== null && (r.method === 'KO' || r.method === 'TKO')) return mk(POSES.down, SPRINGS.ground);
+      if (r.winner !== null && (r.method === 'KO' || r.method === 'TKO')) return mk(fallPose(this.fallT[f.side]++, stance), SPRINGS.strike);
       return mk(stance, SPRINGS.idle);
     }
     if (m.phase === 'knockdown' && m.knockdown) {
@@ -271,7 +291,7 @@ export class Animator {
         const left = KNOCKDOWN_TICKS - k.ticks;
         if (left < 30) return mk(lerpPose(POSES.sitUp, stance, ease(1 - left / 30)), SPRINGS.guard);
         if (left < 70) return mk(POSES.sitUp, SPRINGS.idle);
-        return mk(POSES.down, SPRINGS.ground);
+        return mk(fallPose(k.ticks, stance), SPRINGS.strike);
       }
     }
     switch (a.kind) {
@@ -283,7 +303,7 @@ export class Animator {
       case 'duck':
         return mk(POSES.duck, SPRINGS.guard);
       case 'hitstun': {
-        const hp = a.heavy ? POSES.hitHeavy : POSES.hit;
+        const hp = reactPose(base, this.react[f.side], a.heavy);
         return mk(f.actionTicks < 5 ? hp : lerpPose(hp, base, ease((f.actionTicks - 5) / 14)), SPRINGS.react);
       }
       case 'stumble':

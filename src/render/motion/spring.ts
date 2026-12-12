@@ -13,7 +13,7 @@ export const SPRINGS: Record<'idle' | 'guard' | 'strike' | 'react' | 'ground', S
   idle: { k: 0.08, d: 0.5 },
   guard: { k: 0.2, d: 0.75 },
   strike: { k: 0.5, d: 0.7, bind: 6 },
-  react: { k: 0.12, d: 0.32 },
+  react: { k: 0.12, d: 0.32, bind: 40 },
   ground: { k: 0.06, d: 0.42 },
 };
 
