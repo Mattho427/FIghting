@@ -7,7 +7,9 @@ import { GYMS } from '../gyms/data';
 import { buildStyle } from '../progress/profile';
 import type { SessionResult } from '../progress/training';
 import { train } from '../career/week';
-import { Animator, type RenderFigure } from '../render/animator';
+import { Animator } from '../render/animator';
+import { FigureHistory } from '../render/motion/blend';
+import { renderAlpha } from '../core/loop';
 import { VIEW_W, drawShadow } from '../render/arena';
 import { drawFigure, type FigureLook } from '../render/figure';
 import { drawGymScene } from '../render/gyms';
@@ -34,7 +36,7 @@ export class DrillScreen implements Screen {
   result: DrillResult | null = null;
   private _phase: DrillPhase = 'run';
   private anim = new Animator();
-  private figures: RenderFigure[] = [];
+  private history = new FigureHistory();
   private t = 0;
   private phaseT = 0;
   private line = '';
@@ -51,7 +53,7 @@ export class DrillScreen implements Screen {
     this.playerLook = playerLook(p);
     const s = STYLES[gym];
     this.partnerLook = this.pads ? TRAINER_LOOKS[gym] : { outfit: s.outfit, colors: s.altColors };
-    this.figures = this.anim.update(this.drill.match);
+    this.history.push(this.anim.update(this.drill.match), this.drill.match.tick);
   }
 
   get phase(): DrillPhase {
@@ -78,7 +80,7 @@ export class DrillScreen implements Screen {
     if (this._phase === 'run') {
       if (keys.has('Escape')) return this.back();
       if (!this.drill.done) this.drill.step(intent);
-      this.figures = this.anim.update(this.drill.match);
+      this.history.push(this.anim.update(this.drill.match), this.drill.match.tick);
       this.placeTrainer();
       if (this.drill.done) this.finish();
       return null;
@@ -129,7 +131,7 @@ export class DrillScreen implements Screen {
   /** Kopfposition des Trainers (für die Sprechblase). */
   private trainerHead(): { x: number; y: number } {
     if (this.pads) {
-      const f = this.figures.find((g) => g.side === 1);
+      const f = this.history.latest.find((g) => g.side === 1);
       if (f) {
         const j = solvePose(f.pose, f.ax, f.ay, f.mirror);
         return { x: j.head.x, y: j.head.y - 16 };
@@ -146,13 +148,14 @@ export class DrillScreen implements Screen {
       drawShadow(ctx, this.trainerX, 36);
       drawFigure(ctx, solvePose(this.trainerPose(), this.trainerX, 640, this.trainerX > 640 ? -1 : 1), TRAINER_LOOKS[this.gym]);
     }
+    const figures = this.history.at(renderAlpha());
     const seen = new Set<number>();
-    for (const f of this.figures) {
+    for (const f of figures) {
       if (seen.has(f.side)) continue;
       seen.add(f.side);
       drawShadow(ctx, f.ax + f.pose.x * f.mirror, m.phase === 'ground' || m.phase === 'submission' ? 70 : 38);
     }
-    for (const f of this.figures) {
+    for (const f of figures) {
       const look = f.side === 0 ? this.playerLook : this.partnerLook;
       drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), { ...look, flash: f.flash }, f.part);
     }

@@ -13,6 +13,8 @@ export interface RenderFigure {
   mirror: 1 | -1;
   part: FigurePart;
   flash: number;
+  /** Waagerechte Stauchung beim Umdrehen (1 = normal, −1..1). */
+  turn: number;
 }
 
 interface Target {
@@ -111,7 +113,7 @@ export class Animator {
     const order = this.drawOrder(m);
     for (const { side, part } of order) {
       const s = this.shown[side]!;
-      out.push({ side, pose: s.pose, ax: s.ax, ay: FLOOR_Y, mirror: s.mirror, part, flash: this.flash[side] });
+      out.push({ side, pose: s.pose, ax: s.ax, ay: FLOOR_Y, mirror: s.mirror, part, flash: this.flash[side], turn: 1 });
     }
     return out;
   }

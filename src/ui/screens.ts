@@ -3,6 +3,8 @@ import { sound } from '../audio/sound';
 import { AiController } from '../ai/ai';
 import type { Intent, KeyboardInput } from '../core/input';
 import { Animator } from '../render/animator';
+import { FigureHistory } from '../render/motion/blend';
+import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
 import type { Accessory } from '../render/accessories';
 import { drawFigure, fightLook } from '../render/figure';
@@ -353,7 +355,7 @@ export class FightScreen implements Screen {
     if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
     else drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill);
-    const figs = this.figures;
+    const figs = this.history.at(renderAlpha());
     const xs = new Set<number>();
     for (const f of figs) {
       if (xs.has(f.side)) continue;
@@ -414,11 +416,11 @@ export class FightScreen implements Screen {
     }
   }
 
-  private figures: ReturnType<Animator['update']> = [];
+  private history = new FigureHistory();
 
-  /** Nach jedem Tick aufgerufen, damit draw() die aktuellen Figuren hat. */
+  /** Nach jedem Tick aufgerufen, damit draw() die aktuellen Figuren hat (gezeichnet als Zwischenbild). */
   captureFigures(): void {
-    this.figures = this.anim.update(this.match);
+    this.history.push(this.anim.update(this.match), this.match.tick);
   }
 }
 
