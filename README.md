@@ -91,7 +91,7 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
 
 - **Eisenwerk:** Bodos Studio steht im Industriegebiet, gleich neben dem Sportpark. Jede Einheit kostet 25 Energie.
 - **Krafttraining (Hantel):** 12 Wiederholungen, J im Takt von „HOCH!“. Das Tempo zieht an. Bringt Schlagkraft und Muskeln.
-- **Kardio (Laufband):** etwa 20 Sekunden lang ← und → abwechselnd im Takt. Bringt Kondition.
+- **Kardio (Laufband):** etwa 20 Sekunden lang A und D (oder ← und →) abwechselnd im Takt. Bringt Kondition.
 - **Ertrag nach Sternen:** Das Studio bringt Schlagkraft und Kondition bis 85. Wer einfach hämmert, bekommt höchstens 2 Sterne. Esc bricht ab, ohne Ertrag und ohne Energie zu kosten.
 - **Muskeln (0–100):**
   - Sie machen deinen Kämpfer sichtbar breiter: Schultern, Oberarme und Oberschenkel bis +35 %. Das gilt im Kampf, in der Stadt und überall sonst.
@@ -101,14 +101,17 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
 
 ## Steuerung
 
+Gelenkt wird mit **W A S D**. Die Pfeiltasten gehen weiterhin, auch beide gemischt. In Menüs wählen W/S und A/D wie ↑/↓ und ←/→.
+
 | Lage | Tasten |
 |---|---|
-| Stand | ←/→ bewegen · J leicht · K schwer · L Kick · ↓ ducken · Leertaste blocken |
-| Greifen | I Clinch · zum Gegner laufen + I Takedown · Sprawl: Leertaste, wenn er schießt |
-| Clinch | I Takedown/Wurf · ↓+I Guard ziehen (BJJ) · J/K/L kurze Schläge, Knie · ↑ halten: lösen |
-| Boden | I Pass/Sweep/Befreien · L Submission · J/K Schläge · ↑ aufstehen · Leertaste in der gelben Zone: abwehren |
+| Stand | A/D bewegen · J leicht · K schwer · L Kick · S ducken · Leertaste blocken |
+| Greifen | I Clinch · zum Gegner laufen (D bzw. A) + I Takedown · Sprawl: Leertaste, wenn er schießt |
+| Clinch | I Takedown/Wurf · S+I Guard ziehen (BJJ) · J/K/L kurze Schläge, Knie · W halten: lösen |
+| Boden | I Pass/Sweep/Befreien · L Submission · J/K Schläge · W aufstehen · Leertaste in der gelben Zone: abwehren |
 | Submission | im Takt des Rings drücken (Hämmern zählt kaum) |
-| Stadt | Pfeiltasten laufen (auch schräg) · Enter/Leertaste/J hinein · Tab Stadtplan · Esc Titelbild |
+| Stadt | W A S D laufen (auch schräg) · Enter/Leertaste/J hinein · Tab Stadtplan · Esc Titelbild |
+| Fitnessstudio | Hantel: J auf „HOCH!“ · Laufband: A und D abwechselnd im Takt |
 | Allgemein | Esc Pause · M Ton laut/leise/aus |
 
 ## Entwicklung

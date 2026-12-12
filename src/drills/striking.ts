@@ -64,8 +64,8 @@ class PadsDrill extends DrillBase {
     add('light', false, mv.j, 'J');
     add('heavy', false, mv.k, 'K');
     add('kick', false, mv.l, 'L');
-    add('heavy', true, mv.downK, '↓K');
-    add('kick', true, mv.downL, '↓L');
+    add('heavy', true, mv.downK, 'S + K');
+    add('kick', true, mv.downL, 'S + L');
     return out;
   }
 

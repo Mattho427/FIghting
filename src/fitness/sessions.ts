@@ -13,7 +13,7 @@ const OUTRO = 30;
 const LIFT = { reps: 12, gapStart: 70, gapEnd: 45, window: 8 };
 const RUN = { ticks: 1200, gapStart: 24, gapEnd: 14, window: 5 };
 
-/** Ein Taktspiel im Studio: Hantel (J auf „Hoch!“) oder Laufband (← → abwechselnd). */
+/** Ein Taktspiel im Studio: Hantel (J auf „Hoch!“) oder Laufband (A D bzw. ← → abwechselnd). */
 export interface FitnessSession {
   readonly kind: FitnessKind;
   tick: number;

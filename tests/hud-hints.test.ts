@@ -18,10 +18,10 @@ describe('hinweisleiste', () => {
   test('stand: vier hinweise, takedown-pfeil folgt der blickrichtung', () => {
     const m = createMatch('boxing', 'bjj', 1);
     expect(controlHints(m, 0)).toHaveLength(4);
-    expect(keysFor(m, 'Takedown')).toEqual(['→', 'I']);
+    expect(keysFor(m, 'Takedown')).toEqual(['D', 'I']);
     expect(keysFor(m, 'Clinch')).toEqual(['I']);
     m.fighters[0].facing = -1;
-    expect(keysFor(m, 'Takedown')).toEqual(['←', 'I']);
+    expect(keysFor(m, 'Takedown')).toEqual(['A', 'I']);
   });
 
   test('clinch: judo wirft, boxer macht takedown, ↑ löst', () => {
@@ -31,7 +31,7 @@ describe('hinweisleiste', () => {
     const box = createMatch('boxing', 'judo', 1);
     enterClinch(box);
     expect(labels(box)).toContain('Takedown');
-    expect(keysFor(box, 'lösen (halten)')).toEqual(['↑']);
+    expect(keysFor(box, 'lösen (halten)')).toEqual(['W']);
     expect(controlHints(box, 0).length).toBeLessThanOrEqual(4);
   });
 

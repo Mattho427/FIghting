@@ -196,7 +196,7 @@ test('fußzeile und anzeige', () => {
   const h = new HubScreen(ctx, back);
   step(h, k);
   let all = textsOf(h);
-  expect(all).toContain('Pfeiltasten laufen · Enter hinein · Tab Karte · Esc Titelbild');
+  expect(all).toContain('WASD laufen · Enter hinein · Tab Karte · Esc Titelbild');
   expect(all).toContain('KIM');
   expect(all.join(' ')).toMatch(/Montag/);
   expect(all).toContain('ZUHAUSE');

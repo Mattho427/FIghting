@@ -159,7 +159,7 @@ export class DrillScreen implements Screen {
   }
 
   private callLabel(c: DrillCall): string {
-    if (EVADE.includes(this.drill.id) && c.key === 'block') return c.down ? '↓ DUCKEN' : 'RAUS (WEG VOM TRAINER)';
+    if (EVADE.includes(this.drill.id) && c.key === 'block') return c.down ? 'S DUCKEN' : 'RAUS (WEG VOM TRAINER)';
     return callKeys(c);
   }
 

@@ -175,10 +175,10 @@ export class SelectScreen implements Screen {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(140, 574, VIEW_W - 280, 126);
     const lines = [
-      'STAND:  ← → bewegen   J leicht   K schwer   L Kick   ↓ ducken   LEERTASTE blocken',
+      'STAND:  A D bewegen   J leicht   K schwer   L Kick   S ducken   LEERTASTE blocken',
       'GREIFEN:  I Clinch   zum Gegner laufen + I Takedown   –   LEERTASTE, wenn er schießt: Sprawl',
-      'CLINCH:  J/K/L kurze Schläge, Knie   I Takedown/Wurf   ↑ halten: lösen   (BJJ: ↓+I Guard ziehen)',
-      'BODEN:  I Pass/Sweep/Befreien   L Submission   J/K Schläge   ↑ aufstehen   LEERTASTE in der gelben Zone',
+      'CLINCH:  J/K/L kurze Schläge, Knie   I Takedown/Wurf   W halten: lösen   (BJJ: S+I Guard ziehen)',
+      'BODEN:  I Pass/Sweep/Befreien   L Submission   J/K Schläge   W aufstehen   LEERTASTE in der gelben Zone',
       'SUBMISSION:  im Takt des Rings drücken   ·   ESC im Kampf: Pause',
     ];
     lines.forEach((l, i) => text(ctx, l, VIEW_W / 2, 592 + i * 22, 15, '#eeeeee', 'center', UI, false));

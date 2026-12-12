@@ -183,7 +183,7 @@ export function controlHints(m: Match, player: Side): ControlHint[] {
       return [
         { keys: ['J', 'K', 'L'], label: 'Schläge' },
         { keys: ['I'], label: 'Clinch' },
-        { keys: [me.facing === 1 ? '→' : '←', 'I'], label: 'Takedown' },
+        { keys: [me.facing === 1 ? 'D' : 'A', 'I'], label: 'Takedown' },
         { keys: ['LEER'], label: 'Block · Sprawl' },
       ];
     case 'clinch':
@@ -191,7 +191,7 @@ export function controlHints(m: Match, player: Side): ControlHint[] {
         { keys: ['J', 'K', 'L'], label: 'Knie · kurze Schläge' },
         { keys: ['I'], label: me.style.grappling.clinchTakedown.kind === 'throw' ? 'Wurf' : 'Takedown' },
         { keys: ['LEER'], label: 'Abwehr' },
-        { keys: ['↑'], label: 'lösen (halten)' },
+        { keys: ['W'], label: 'lösen (halten)' },
       ];
     case 'ground': {
       const g = m.ground!;
@@ -203,7 +203,7 @@ export function controlHints(m: Match, player: Side): ControlHint[] {
       const sub = availableSub(me, g.position, top, false);
       if (sub) out.push({ keys: ['L'], label: SUBMISSIONS[sub].name });
       if ((top ? pos.strikeTop : pos.strikeBottom) > 0) out.push({ keys: ['J', 'K'], label: 'Schläge' });
-      if (top ? pos.topCanStand : pos.bottomCanStand) out.push({ keys: ['↑'], label: 'Aufstehen' });
+      if (top ? pos.topCanStand : pos.bottomCanStand) out.push({ keys: ['W'], label: 'Aufstehen' });
       return out.slice(0, 4);
     }
     case 'submission':

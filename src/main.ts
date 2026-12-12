@@ -2,7 +2,7 @@ import { WebAudioSink } from './audio/engine';
 import { sceneFor } from './audio/music';
 import { loadVolume, nextVolume, saveVolume, volumeLabel, type KeyValue } from './audio/settings';
 import { setSound, sound } from './audio/sound';
-import { KeyboardInput } from './core/input';
+import { KeyboardInput, WASD, isNavKey } from './core/input';
 import { FixedLoop } from './core/loop';
 import { VIEW_H, VIEW_W } from './render/arena';
 import { runGallery } from './render/gallery';
@@ -64,7 +64,7 @@ function start(): void {
     if (inGame()) return;
     if (e.code === 'Enter' || e.code === 'Space') sound().cues([{ kind: 'uiOk', power: 1, pan: 0 }]);
     else if (e.code === 'Escape') sound().cues([{ kind: 'uiBack', power: 1, pan: 0 }]);
-    else if (e.code.startsWith('Arrow') && screen.name !== 'hub' && !screen.quietKeys) sound().cues([{ kind: 'ui', power: 1, pan: 0 }]);
+    else if (isNavKey(e.code) && !(e.code in WASD && typing()) && screen.name !== 'hub' && !screen.quietKeys) sound().cues([{ kind: 'ui', power: 1, pan: 0 }]);
   });
   const sceneNow = () => {
     const s = screen as Screen & { setup?: { mode?: string }; crowdFill?: number };

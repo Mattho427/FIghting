@@ -29,11 +29,23 @@ export function makeIntent(prev: Buttons, now: Buttons): Intent {
 
 export const NO_INTENT: Intent = { held: emptyButtons(), pressed: emptyButtons() };
 
+/** W A S D lenken genau wie die Pfeiltasten (auch in Menüs). */
+export const WASD: Record<string, string> = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' };
+
+/** Lenktaste: Pfeil oder W/A/S/D (z. B. für den Menü-Klickton). */
+export function isNavKey(code: string): boolean {
+  return code.startsWith('Arrow') || code in WASD;
+}
+
 const KEY_MAP: Record<string, keyof Buttons> = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
   ArrowUp: 'up',
   ArrowDown: 'down',
+  KeyA: 'left',
+  KeyD: 'right',
+  KeyW: 'up',
+  KeyS: 'down',
   KeyJ: 'light',
   KeyK: 'heavy',
   KeyL: 'kick',
@@ -51,17 +63,23 @@ export class KeyboardInput {
   private codes = new Set<string>();
   /** Getippte Zeichen seit dem letzten consumeText() (Rücktaste als \b). */
   private typed = '';
+  /** Gerade gehaltene Tasten-Codes: eine Richtung bleibt, solange noch eine ihrer Tasten unten ist. */
+  private down = new Set<string>();
 
   constructor(target: EventTarget) {
     target.addEventListener('keydown', (e) => {
       const ev = e as KeyboardEvent;
-      if (!ev.repeat) this.codes.add(ev.code);
+      if (!ev.repeat) {
+        this.codes.add(ev.code);
+        if (WASD[ev.code]) this.codes.add(WASD[ev.code]);
+      }
       if (typeof ev.key === 'string' && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey) this.typed += ev.key;
       else if (ev.key === 'Backspace') this.typed += '\b';
       if (ev.code === 'Enter' || ev.code === 'Escape' || ev.code === 'Tab') ev.preventDefault();
       const b = KEY_MAP[ev.code];
       if (!b) return;
       ev.preventDefault();
+      this.down.add(ev.code);
       if (!this.now[b]) this.tapped[b] = true;
       this.now[b] = true;
     });
@@ -70,10 +88,12 @@ export class KeyboardInput {
       const b = KEY_MAP[ev.code];
       if (!b) return;
       ev.preventDefault();
-      this.now[b] = false;
+      this.down.delete(ev.code);
+      this.now[b] = [...this.down].some((c) => KEY_MAP[c] === b);
     });
     target.addEventListener('blur', () => {
       this.now = emptyButtons();
+      this.down.clear();
     });
   }
 

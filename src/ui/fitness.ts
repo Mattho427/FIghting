@@ -281,7 +281,7 @@ export class FitnessScreen implements Screen {
       const x = hitX + (s.beats[i] - s.tick) * LANE_SPEED;
       if (x > r.x + r.w - 20) break;
       if (x < r.x + 20) continue;
-      const label = s.kind === 'lift' ? 'J' : i % 2 === 0 ? '←' : '→';
+      const label = s.kind === 'lift' ? 'J' : i % 2 === 0 ? 'A' : 'D';
       const first = i === open;
       ctx.fillStyle = first ? '#ffffff' : '#90a4ae';
       ctx.beginPath();
@@ -322,7 +322,7 @@ export class FitnessScreen implements Screen {
       }
     }
     text(ctx, s.kind === 'lift' ? 'KRAFTTRAINING' : 'KARDIO', 60, 50, 30, SIGN, 'left');
-    footer(ctx, s.kind === 'lift' ? 'J im Takt von „HOCH!“ · Esc abbrechen' : '← → abwechselnd im Takt · Esc abbrechen');
+    footer(ctx, s.kind === 'lift' ? 'J im Takt von „HOCH!“ · Esc abbrechen' : 'A D abwechselnd im Takt · Esc abbrechen');
   }
 
   private drawStats(ctx: CanvasRenderingContext2D, r: Rect): void {

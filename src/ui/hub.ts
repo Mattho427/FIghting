@@ -23,7 +23,7 @@ import { RankingScreen } from './ranking';
 import type { Screen } from './screens';
 import { ACCENT, UI_FONT, footer, panel } from './widgets';
 
-const FOOTER = 'Pfeiltasten laufen · Enter hinein · Tab Karte · Esc Titelbild';
+const FOOTER = 'WASD laufen · Enter hinein · Tab Karte · Esc Titelbild';
 const MAP_FOOTER = 'Tab oder Esc schließt die Karte';
 /** So lange (Ticks) steht der Name einer Gegend im Bild; die letzten 30 blendet er aus. */
 const BANNER_TICKS = 120;

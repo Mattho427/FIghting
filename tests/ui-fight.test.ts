@@ -354,5 +354,5 @@ test('kampf zeigt die hinweisleiste als tasten mit wort', () => {
   s.draw(fake.ctx);
   expect(fake.texts).toContain('Clinch');
   expect(fake.texts).toContain('Takedown');
-  expect(fake.texts).toContain('→');
+  expect(fake.texts).toContain('D');
 });
