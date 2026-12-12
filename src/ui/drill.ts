@@ -20,7 +20,7 @@ import type { StyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import type { Screen } from './screens';
 import { drawRankUp, drawSessionResult } from './session';
-import { ACCENT, UI_FONT, appearanceLook, footer, panel, pick, speech, wrapText } from './widgets';
+import { ACCENT, UI_FONT, playerLook, footer, panel, pick, speech, wrapText } from './widgets';
 
 export type DrillPhase = 'run' | 'result' | 'rankUp';
 
@@ -48,7 +48,7 @@ export class DrillScreen implements Screen {
     const p = activeProfile(ctx);
     this.drill = createDrill(id, buildStyle(p), STYLES[gym], seed, GYMS[gym].trainer.lines);
     this.pads = DRILL_INFO[id].pads;
-    this.playerLook = appearanceLook(p.appearance);
+    this.playerLook = playerLook(p);
     const s = STYLES[gym];
     this.partnerLook = this.pads ? TRAINER_LOOKS[gym] : { outfit: s.outfit, colors: s.altColors };
     this.figures = this.anim.update(this.drill.match);

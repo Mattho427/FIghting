@@ -12,10 +12,12 @@ export interface TownLook {
   bottom: string;
   accent: string;
   accessories: Accessory[];
+  /** Muskeln 0–100: breitere Schultern und Arme. */
+  muscle?: number;
 }
 
-export function townLook(a: Appearance, accessories: Accessory[] = []): TownLook {
-  return { skin: a.skin, hair: a.hair, top: a.topColor, bottom: a.bottomColor, accent: a.accent, accessories };
+export function townLook(a: Appearance, accessories: Accessory[] = [], muscle = 0): TownLook {
+  return { skin: a.skin, hair: a.hair, top: a.topColor, bottom: a.bottomColor, accent: a.accent, accessories, muscle };
 }
 
 function rrect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, color: string): void {
@@ -59,17 +61,20 @@ export function drawTownFigure(ctx: CanvasRenderingContext2D, look: TownLook, x:
   const by = y - 14 - bob;
   // Arme hinter dem Körper (seitlich: hinterer Arm)
   const armSwing = swing * (side ? 6 : 3);
-  if (side) rrect(ctx, x - 3 - armSwing * 0.8, by - 18, 6, 15, 3, shade(look.skin, 0.75));
+  const k = 1 + 0.35 * Math.max(0, Math.min(100, look.muscle ?? 0)) / 100;
+  const half = (side ? 7 : 10) * k;
+  const arm = (side ? 6 : 5) * k;
+  if (side) rrect(ctx, x - arm / 2 - armSwing * 0.8, by - 18, arm, 15, 3, shade(look.skin, 0.75));
   // Oberkörper
-  rrect(ctx, x - (side ? 7 : 10), by - 20, side ? 14 : 20, 20, 5, look.top);
+  rrect(ctx, x - half, by - 20, half * 2, 20, 5, look.top);
   ctx.fillStyle = look.accent;
-  ctx.fillRect(x - (side ? 7 : 10), by - 3, side ? 14 : 20, 3);
+  ctx.fillRect(x - half, by - 3, half * 2, 3);
   // Arme
   if (side) {
-    rrect(ctx, x - 3 + armSwing, by - 18, 6, 15, 3, look.skin);
+    rrect(ctx, x - arm / 2 + armSwing, by - 18, arm, 15, 3, look.skin);
   } else {
-    rrect(ctx, x - 14, by - 18 + armSwing, 5, 15, 3, look.skin);
-    rrect(ctx, x + 9, by - 18 - armSwing, 5, 15, 3, look.skin);
+    rrect(ctx, x - half - arm + 1, by - 18 + armSwing, arm, 15, 3, look.skin);
+    rrect(ctx, x + half - 1, by - 18 - armSwing, arm, 15, 3, look.skin);
   }
 
   // Kopf

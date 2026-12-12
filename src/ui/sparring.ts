@@ -11,7 +11,7 @@ import type { Match, StyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { STOPPAGE_TEXT, type FightSetup, type Screen } from './screens';
 import { drawRankUp, drawSessionResult, type ResultSummary } from './session';
-import { appearanceLook, pick } from './widgets';
+import { playerLook, pick } from './widgets';
 
 /** Stärke des Sparringspartners: mit dem eigenen Rang im Gym wachsend, höchstens die vollen Stilwerte. */
 export function partnerFactor(rank: number): number {
@@ -127,7 +127,7 @@ export class SparringResultScreen implements Screen {
     drawGymScene(ctx, this.gym, this.t);
     if (this._phase === 'rankUp') {
       const p = activeProfile(this.ctx);
-      drawRankUp(ctx, this.gym, this.session.rankUp!, appearanceLook(p.appearance), STYLES[p.baseStyle].stance, this.phaseT, this.line);
+      drawRankUp(ctx, this.gym, this.session.rankUp!, playerLook(p), STYLES[p.baseStyle].stance, this.phaseT, this.line);
       return;
     }
     drawSessionResult(ctx, this.gym, this.session, this.summary(), this.phaseT, this.line);

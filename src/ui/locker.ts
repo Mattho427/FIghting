@@ -11,7 +11,7 @@ import type { SubFamily } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { CreateScreen } from './create';
 import type { Screen } from './screens';
-import { ACCENT, UI_FONT, appearanceLook, backdrop, drawFighterIdle, footer, heading, inRect, panel, wrap, type Rect } from './widgets';
+import { ACCENT, UI_FONT, playerLook, backdrop, drawFighterIdle, footer, heading, inRect, panel, wrap, type Rect } from './widgets';
 
 /** Tasten-Plätze in der Reihenfolge des Spinds. */
 export const LOCKER_SLOTS: SlotId[] = ['j', 'k', 'l', 'downK', 'downL', 'clinchJ', 'clinchK', 'clinchL', 'shoot', 'clinchTakedown', 'pullGuard'];
@@ -230,7 +230,7 @@ export class LockerScreen implements Screen {
     heading(ctx, 'SPIND', `${p.name} · Grundstil ${STYLES[p.baseStyle].name}`);
     this.drawStats(ctx);
     this.drawRanks(ctx);
-    drawFighterIdle(ctx, appearanceLook(p.appearance), STYLES[p.baseStyle].stance, 568, 640, this.t, 1.15, 1);
+    drawFighterIdle(ctx, playerLook(p), STYLES[p.baseStyle].stance, 568, 640, this.t, 1.15, 1);
     this.drawList(ctx);
     if (!this.learnedSubs().length) {
       text(ctx, 'Submissions lernst du im No-Gi Lab, im Dojo Mori und in der Ringerhalle.', VIEW_W - 30, 100, 14, '#bdbdbd', 'right', UI_FONT, false);

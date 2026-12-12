@@ -76,6 +76,8 @@ export interface Outfit {
   belt?: boolean;
   skin: string;
   hair: string;
+  /** Muskeln 0–100: macht Arme, Beine und Schultern breiter. */
+  muscle?: number;
 }
 
 export interface Colors {
@@ -119,6 +121,8 @@ export interface StyleDef {
   outfit: Outfit;
   altColors: Colors;
   ai: AiProfile;
+  /** Muskeln 0–100 aus dem Fitnessstudio (nur der Spieler). */
+  muscle?: number;
 }
 
 export type GrappleKind = 'shoot' | 'clinchEntry' | 'clinchTakedown' | 'pullGuard';

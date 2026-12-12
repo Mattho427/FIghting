@@ -12,7 +12,7 @@ import { dayLabel, drawEnergy, offerText, ratingGap } from './careerWidgets';
 import { activeProfile, type GameContext } from './context';
 import type { Screen } from './screens';
 import { UndergroundScreen } from './underground';
-import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, footer, inRect, panel, wrap, wrapText, type Rect } from './widgets';
+import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, playerLook, footer, inRect, panel, wrap, wrapText, type Rect } from './widgets';
 
 /** Aussehen eines Gegners mit seinem Zubehör. */
 export function opponentLook(o: OpponentDef): FigureLook {
@@ -187,7 +187,7 @@ export class RankingScreen implements Screen {
     const r = { x: 560, y: 124, w: 680, h: 250 };
     panel(ctx, r, false, 0.88);
     if (id === PLAYER) {
-      drawFighterIdle(ctx, appearanceLook(p.appearance), STYLES[p.baseStyle].stance, r.x + 90, r.y + 236, this.t, 0.62, 1);
+      drawFighterIdle(ctx, playerLook(p), STYLES[p.baseStyle].stance, r.x + 90, r.y + 236, this.t, 0.62, 1);
       text(ctx, p.name.toUpperCase(), r.x + 190, r.y + 34, 30, '#a5d6a7', 'left');
       text(ctx, `Platz ${this._view + 1} · Grundstil ${STYLES[p.baseStyle].name}`, r.x + 190, r.y + 70, 17, '#ffffff', 'left', UI_FONT, false);
       text(ctx, `Bilanz ${c.record.wins} Siege · ${c.record.losses} Niederlagen · ${c.record.draws} Unentschieden`, r.x + 190, r.y + 100, 15, '#e0e0e0', 'left', UI_FONT, false);

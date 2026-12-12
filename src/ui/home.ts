@@ -9,7 +9,7 @@ import { activeProfile, type GameContext } from './context';
 import { LockerScreen } from './locker';
 import { MorningScreen } from './morning';
 import type { Screen } from './screens';
-import { ACCENT, UI_FONT, appearanceLook, confirmBox, drawFighterIdle, footer, inRect, panel, wrap, type Rect } from './widgets';
+import { ACCENT, UI_FONT, playerLook, confirmBox, drawFighterIdle, footer, inRect, panel, wrap, type Rect } from './widgets';
 
 const ITEMS = ['Schlafen', 'Spind', 'Zurück in die Stadt'] as const;
 
@@ -91,7 +91,7 @@ export class HomeScreen implements Screen {
     const c = p.career;
     drawHomeScene(ctx, this.t);
     drawCalendar(ctx, c, 880, 120);
-    drawFighterIdle(ctx, appearanceLook(p.appearance), STYLES[p.baseStyle].stance, 1000, HOME_FLOOR, this.t, 0.95, -1);
+    drawFighterIdle(ctx, playerLook(p), STYLES[p.baseStyle].stance, 1000, HOME_FLOOR, this.t, 0.95, -1);
 
     text(ctx, 'ZUHAUSE', 60, 62, 46, ACCENT, 'left');
     text(ctx, dayLabel(c), 60, 104, 20, '#ffffff', 'left', UI_FONT);

@@ -31,7 +31,9 @@ export function staminaFactor(f: Fighter): number {
 
 export function spendStamina(f: Fighter, n: number): void {
   const efficiency = 1.2 - f.style.stats.cardio / 250;
-  f.stamina = Math.max(0, f.stamina - n * efficiency);
+  // Mehr Muskelmasse kostet mehr Luft: bis +20 % bei 100.
+  const bulk = 1 + (f.style.muscle ?? 0) / 500;
+  f.stamina = Math.max(0, f.stamina - n * efficiency * bulk);
 }
 
 export function regenStamina(f: Fighter, mult = 1): void {
@@ -39,7 +41,8 @@ export function regenStamina(f: Fighter, mult = 1): void {
 }
 
 export function powerMult(f: Fighter): number {
-  return (0.6 + (f.style.stats.power / 100) * 0.8) * staminaFactor(f);
+  const bulk = 1 + (f.style.muscle ?? 0) / 1000;
+  return (0.6 + (f.style.stats.power / 100) * 0.8) * bulk * staminaFactor(f);
 }
 
 /** Frame-Anzahl skaliert mit Tempo und Ausdauer. */

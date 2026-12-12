@@ -19,7 +19,7 @@ import { DrillScreen } from './drill';
 import { tiredNote } from './session';
 import { FightScreen, type Screen } from './screens';
 import { sparringSetup } from './sparring';
-import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, footer, inRect, panel, pick, speech, wrap, wrapText, type Rect } from './widgets';
+import { ACCENT, UI_FONT, playerLook, drawFighterIdle, footer, inRect, panel, pick, speech, wrap, wrapText, type Rect } from './widgets';
 
 export type GymMode = 'menu' | 'quick' | 'quickResult';
 const ITEMS = 5;
@@ -166,7 +166,7 @@ export class GymScreen implements Screen {
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     // Kämpfer und Trainer
-    drawFighterIdle(ctx, appearanceLook(p.appearance), STYLES[p.baseStyle].stance, 640, 640, this.t, 1, 1);
+    drawFighterIdle(ctx, playerLook(p), STYLES[p.baseStyle].stance, 640, 640, this.t, 1, 1);
     const tLook = TRAINER_LOOKS[this.gym];
     const hasPads = tLook.accessories?.some((a) => a === 'pads' || a === 'thaiPads');
     const tPose = hasPads ? POSES.block : POSES[STYLES[this.gym].stance];

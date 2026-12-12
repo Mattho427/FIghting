@@ -10,7 +10,7 @@ import type { Match } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { opponentLook } from './ranking';
 import { FightScreen, type Screen } from './screens';
-import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, footer, panel, speech } from './widgets';
+import { ACCENT, UI_FONT, playerLook, drawFighterIdle, footer, panel, speech } from './widgets';
 
 export type NightPhase = 'card' | 'faceoff' | 'result';
 
@@ -151,7 +151,7 @@ export class FightNightScreen implements Screen {
     const o = opponentById(offer.opponent)!;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    drawFighterIdle(ctx, appearanceLook(p.appearance), STYLES[p.baseStyle].stance, 430, 640, this.t, 1.1, 1);
+    drawFighterIdle(ctx, playerLook(p), STYLES[p.baseStyle].stance, 430, 640, this.t, 1.1, 1);
     drawFighterIdle(ctx, opponentLook(o), STYLES[o.baseStyle].stance, 850, 640, this.t, 1.1, -1);
     speech(ctx, this.preLine, 850, 410, 20);
     text(ctx, 'DU', 430, 90, 40, '#a5d6a7');

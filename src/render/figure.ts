@@ -12,7 +12,30 @@ export interface FigureLook {
   accessories?: Accessory[];
 }
 
-const W = { thigh: 19, shin: 14, uArm: 13, fArm: 11.5, neck: 11, foot: 9, fist: 7.5 };
+const BASE_W = { thigh: 19, shin: 14, uArm: 13, fArm: 11.5, neck: 11, foot: 9, fist: 7.5 };
+
+export interface BodyWidths {
+  thigh: number; shin: number; uArm: number; fArm: number; neck: number; foot: number; fist: number;
+  /** Faktor für Schulter- und Taillenbreite. */
+  torso: number;
+}
+
+/** Gliederbreiten nach Muskeln (0–100): Oberarm, Oberschenkel und Schultern bis +35 %, Unterarm und Schienbein bis +20 %. */
+export function bodyWidths(muscle = 0): BodyWidths {
+  const m = Math.max(0, Math.min(100, muscle)) / 100;
+  const big = 1 + 0.35 * m;
+  const mid = 1 + 0.2 * m;
+  return {
+    thigh: BASE_W.thigh * big,
+    shin: BASE_W.shin * mid,
+    uArm: BASE_W.uArm * big,
+    fArm: BASE_W.fArm * mid,
+    neck: BASE_W.neck * mid,
+    foot: BASE_W.foot,
+    fist: BASE_W.fist,
+    torso: big,
+  };
+}
 const OUTLINE = 2.5;
 
 function lerp(a: Vec, b: Vec, t: number): Vec {
@@ -99,6 +122,7 @@ function legCover(o: Outfit): [number, number] {
 }
 
 function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: FigureLook): void {
+  const W = bodyWidths(look.outfit.muscle);
   const p = palette(look, !near);
   const elbow = near ? j.elbowN : j.elbowF;
   const hand = near ? j.handN : j.handF;
@@ -126,6 +150,7 @@ function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
 }
 
 function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: FigureLook): void {
+  const W = bodyWidths(look.outfit.muscle);
   const p = palette(look, !near);
   const knee = near ? j.kneeN : j.kneeF;
   const foot = near ? j.footN : j.footF;
@@ -145,14 +170,15 @@ function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
+  const W = bodyWidths(look.outfit.muscle);
   const p = palette(look, false);
   const dx = j.neck.x - j.pelvis.x;
   const dy = j.neck.y - j.pelvis.y;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len;
   const ny = dx / len;
-  const sh = 17;
-  const wa = 13;
+  const sh = 17 * W.torso;
+  const wa = 13 * (1 + (W.torso - 1) * 0.4);
   const top = lerp(j.pelvis, j.neck, 0.92);
   const pts: Vec[] = [
     { x: j.pelvis.x + nx * wa, y: j.pelvis.y + ny * wa },

@@ -8,7 +8,7 @@ import { STYLES, STYLE_ORDER } from '../sim/styles';
 import type { StyleDef, StyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { FightScreen, statLines, styleLook, type Screen } from './screens';
-import { ACCENT, UI_FONT, appearanceLook, button, drawFighterIdle, footer, heading, inRect, panel, wrap, type Rect } from './widgets';
+import { ACCENT, UI_FONT, playerLook, button, drawFighterIdle, footer, heading, inRect, panel, wrap, type Rect } from './widgets';
 
 /** Gegnerstärke: Anteil der Stilwerte. */
 export const STRENGTHS: [string, number][] = [['Neuling', 0.55], ['Amateur', 0.7], ['Profi', 0.85], ['Meister', 1]];
@@ -113,7 +113,7 @@ export class UndergroundScreen implements Screen {
     heading(ctx, 'TRAININGSKAMPF', 'Dein Kämpfer gegen jeden Stil · kostet 20 Energie, kein Fortschritt');
 
     // Kämpfer links, Gegner rechts
-    drawFighterIdle(ctx, appearanceLook(p.appearance), STYLES[p.baseStyle].stance, 210, 600, this.t, 1.25, 1);
+    drawFighterIdle(ctx, playerLook(p), STYLES[p.baseStyle].stance, 210, 600, this.t, 1.25, 1);
     text(ctx, p.name.toUpperCase(), 210, 236, 30, '#ffffff');
     text(ctx, `Grundstil ${STYLES[p.baseStyle].name}`, 210, 268, 16, '#bdbdbd', 'center', UI_FONT, false);
     const alt = opp.id === p.baseStyle;

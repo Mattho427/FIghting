@@ -65,9 +65,10 @@ export function buildStyle(p: FighterProfile): StyleDef {
       canPullGuard: !!slotTechnique(p, 'pullGuard'),
     },
     submissions: knownSubs(p),
+    muscle: p.fitness.muscle,
     outfit: {
       top: a.top, topColor: a.topColor, accent: a.accent, bottom: a.bottom, bottomColor: a.bottomColor,
-      skin: a.skin, hair: a.hair, belt: a.belt, armbands: a.armbands,
+      skin: a.skin, hair: a.hair, belt: a.belt, armbands: a.armbands, muscle: p.fitness.muscle,
     },
   };
 }

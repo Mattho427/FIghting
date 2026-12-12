@@ -174,7 +174,7 @@ export class HubScreen implements Screen {
       out.push({ x: h.x, y: h.y, look: townLook(o.appearance, o.accessories), dir: facingOf(w.x - h.x, w.y - h.y, 'down'), phase: 0,
         bubble: talking === h ? streetLine(c, h.id) : undefined, who: `„${o.nickname}“` });
     }
-    out.push({ x: w.x, y: w.y, look: townLook(p.appearance), dir: w.dir, phase: w.phase, ghost: true });
+    out.push({ x: w.x, y: w.y, look: townLook(p.appearance, [], p.fitness.muscle), dir: w.dir, phase: w.phase, ghost: true });
     return out;
   }
 

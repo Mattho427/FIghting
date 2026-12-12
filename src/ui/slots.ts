@@ -9,7 +9,7 @@ import { takeNotice, type Enter, type GameContext } from './context';
 import { CreateScreen } from './create';
 import type { Screen } from './screens';
 import {
-  ACCENT, UI_FONT, appearanceLook, backdrop, button, confirmBox, drawFighterIdle, footer, heading, inRect, panel, wrap, type Rect,
+  ACCENT, UI_FONT, playerLook, backdrop, button, confirmBox, drawFighterIdle, footer, heading, inRect, panel, wrap, type Rect,
 } from './widgets';
 
 /** Drei Speicherplätze: Kämpfer wählen, neu anlegen oder (mit Bestätigung) löschen. */
@@ -116,7 +116,7 @@ export class SlotScreen implements Screen {
       return;
     }
     const style = STYLES[p.baseStyle];
-    drawFighterIdle(ctx, appearanceLook(p.appearance), style.stance, r.x + r.w / 2 - 10, r.y + 300, this.t + i * 40, 1.05);
+    drawFighterIdle(ctx, playerLook(p), style.stance, r.x + r.w / 2 - 10, r.y + 300, this.t + i * 40, 1.05);
     text(ctx, p.name.toUpperCase(), r.x + r.w / 2, r.y + 334, 34, '#ffffff');
     text(ctx, `Grundstil: ${style.name}`, r.x + r.w / 2, r.y + 366, 18, '#e0e0e0', 'center', UI_FONT, false);
     const trained = STYLE_ORDER.filter((g) => (p.ranks[g]?.rank ?? 0) > 0);

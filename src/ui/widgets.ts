@@ -1,4 +1,4 @@
-import type { Appearance } from '../progress/types';
+import type { Appearance, FighterProfile } from '../progress/types';
 import { VIEW_H, VIEW_W } from '../render/arena';
 import { drawFigure, type FigureLook } from '../render/figure';
 import { drawGymScene } from '../render/gyms';
@@ -61,11 +61,16 @@ export function button(ctx: CanvasRenderingContext2D, label: string, r: Rect, se
   text(ctx, label, r.x + r.w / 2, r.y + r.h / 2 + 2, size, selected ? '#ffffff' : '#bdbdbd');
 }
 
-export function appearanceLook(a: Appearance): FigureLook {
+export function appearanceLook(a: Appearance, muscle = 0): FigureLook {
   return {
-    outfit: { top: a.top, topColor: a.topColor, accent: a.accent, bottom: a.bottom, bottomColor: a.bottomColor, belt: a.belt, armbands: a.armbands, skin: a.skin, hair: a.hair },
+    outfit: { top: a.top, topColor: a.topColor, accent: a.accent, bottom: a.bottom, bottomColor: a.bottomColor, belt: a.belt, armbands: a.armbands, skin: a.skin, hair: a.hair, muscle },
     colors: { topColor: a.topColor, bottomColor: a.bottomColor, accent: a.accent },
   };
+}
+
+/** Aussehen des eigenen Kämpfers samt Muskeln aus dem Fitnessstudio. */
+export function playerLook(p: FighterProfile): FigureLook {
+  return appearanceLook(p.appearance, p.fitness.muscle);
 }
 
 /** Kämpfer in der Grundhaltung seines Stils, leicht wippend. */
