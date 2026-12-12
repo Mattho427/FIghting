@@ -3,8 +3,8 @@ import { defaultAppearance } from '../src/progress/profile';
 import { VIEW_H, VIEW_W } from '../src/render/arena';
 import { drawTownFigure, townLook } from '../src/render/townFigure';
 import { clampCam, drawBigMap, drawMiniMap, drawTown, type TownView } from '../src/render/townScene';
-import { BUILDINGS, DISTRICTS, WORLD_H, WORLD_W, buildingOf } from '../src/town/map';
-import { spawnFor, type Facing } from '../src/town/walk';
+import { BUILDINGS, CARS, DISTRICTS, STREETS, WORLD_H, WORLD_W, buildingOf, type Rect } from '../src/town/map';
+import { DOOR_REACH, blocked, spawnFor, type Facing } from '../src/town/walk';
 import { coverageCtx, fakeCtx } from './fakecanvas';
 
 const view = (cam: { camX: number; camY: number }, extra: Partial<TownView> = {}): TownView =>
@@ -101,4 +101,41 @@ test('wer hinter einem gebäude steht, wird blass darüber gezeichnet (geist), s
   expect(draws(true, behind)).toBeGreaterThan(draws(false, behind));
   const front = { x: b.door!.x + 150, y: b.door!.y + 40 };
   expect(draws(true, front)).toBe(draws(false, front));
+});
+
+test('stadt zeichnet autos an festen plätzen, nie auf einer tür-zone', () => {
+  const hit = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  expect(CARS.length).toBeGreaterThanOrEqual(10);
+  for (const c of CARS) {
+    const inside = STREETS.some((s) => c.rect.x >= s.x && c.rect.y >= s.y && c.rect.x + c.rect.w <= s.x + s.w && c.rect.y + c.rect.h <= s.y + s.h);
+    expect(inside, `auto bei ${c.rect.x},${c.rect.y} auf der straße`).toBe(true);
+    for (const b of BUILDINGS) {
+      if (!b.door) continue;
+      const zone = { x: b.door.x - DOOR_REACH, y: b.door.y, w: DOOR_REACH * 2, h: DOOR_REACH };
+      expect(hit(c.rect, zone), `auto bei ${c.rect.x},${c.rect.y} vor ${b.entry}`).toBe(false);
+    }
+    expect(blocked(c.rect.x + c.rect.w / 2, c.rect.y + c.rect.h / 2)).toBe(true);
+  }
+  // gezeichnet, wenn sichtbar
+  const car = CARS[0];
+  const f = fakeCtx();
+  const fills: string[] = [];
+  const ctx = new Proxy(f.ctx, {
+    set(t, k, v) {
+      if (k === 'fillStyle' && typeof v === 'string') fills.push(v);
+      return Reflect.set(t, k, v);
+    },
+  });
+  drawTown(ctx, view(clampCam(car.rect.x, car.rect.y)));
+  expect(fills).toContain(car.color);
+});
+
+test('stadtfigur mit schatten, haaren, schuhen', () => {
+  // vor Etappe 8: 13 Zeichenaufrufe (12 von hinten)
+  const look = townLook(defaultAppearance('boxing'));
+  for (const d of ['down', 'up', 'left', 'right'] as const) {
+    const f = fakeCtx();
+    drawTownFigure(f.ctx, look, 100, 100, d, 0.5, 10);
+    expect(f.draws(), d).toBeGreaterThan(20);
+  }
 });

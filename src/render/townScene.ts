@@ -1,7 +1,8 @@
-import { BUILDINGS, COL, DECOR, DISTRICTS, ROW1, ROW2, SOLIDS, STREETS, WORLD_H, WORLD_W, type Building, type HubEntry, type Rect } from '../town/map';
+import { BUILDINGS, CARS, COL, DECOR, DISTRICTS, ROW1, ROW2, SOLIDS, STREETS, WORLD_H, WORLD_W, type Building, type Car, type HubEntry, type Rect } from '../town/map';
 import { districtAt, type Facing } from '../town/walk';
 import { shade } from './color';
 import { VIEW_H, VIEW_W, box, disc, ellipse, glow, label, line, osc, poly, seeded, vgrad, vignette } from './gyms/common';
+import { lightPool } from './texture';
 import { drawTownFigure, type TownLook } from './townFigure';
 
 export interface Actor {
@@ -146,14 +147,55 @@ function drawGround(ctx: CanvasRenderingContext2D, v: Rect, t: number): void {
     box(ctx, r.x, WATER.h - 10, r.w, 14, '#5b5750');
     box(ctx, r.x, WATER.h + 4, r.w, 4, '#2e2b28');
   }
-  // Straßen
+  // Gehwege neben den Straßen (auf dem Grund der Gegend), Laternen stehen darauf
+  const SW = 14;
+  for (const s of STREETS) {
+    const bands: Rect[] = s.w > s.h
+      ? [{ x: s.x, y: s.y - SW, w: s.w, h: SW }, { x: s.x, y: s.y + s.h, w: s.w, h: SW }]
+      : [{ x: s.x - SW, y: s.y, w: SW, h: s.h }, { x: s.x + s.w, y: s.y, w: SW, h: s.h }];
+    for (const b of bands) {
+      if (!meets(b, v)) continue;
+      const r = cut(b, v);
+      box(ctx, r.x, r.y, r.w, r.h, '#3e3d42');
+      ctx.beginPath();
+      if (s.w > s.h) for (let x = Math.floor(r.x / 28) * 28; x < r.x + r.w; x += 28) { ctx.moveTo(x, r.y); ctx.lineTo(x, r.y + r.h); }
+      else for (let y = Math.floor(r.y / 28) * 28; y < r.y + r.h; y += 28) { ctx.moveTo(r.x, y); ctx.lineTo(r.x + r.w, y); }
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  // Straßen: Asphalt mit Flicken und Rissen
   for (const s of STREETS) {
     if (!meets(s, v)) continue;
     const r = cut(s, v);
     box(ctx, r.x, r.y, r.w, r.h, '#1c1c21');
+    const G = 220;
+    for (let gx = Math.floor(r.x / G) * G; gx < r.x + r.w; gx += G) {
+      for (let gy = Math.floor(r.y / G) * G; gy < r.y + r.h; gy += G) {
+        const q = seeded(Math.abs(gx * 7 + gy * 13) + 5);
+        const px = gx + q() * G, py = gy + q() * G;
+        if (px < s.x || px > s.x + s.w || py < s.y || py > s.y + s.h) continue;
+        if (q() < 0.5) box(ctx, px, py, 30 + q() * 50, 16 + q() * 26, q() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.18)');
+        else {
+          ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          for (let i = 0; i < 4; i++) ctx.lineTo(px + (q() - 0.3) * 30 * (i + 1), py + (q() - 0.5) * 14);
+          ctx.stroke();
+        }
+      }
+    }
+    // Spurrinnen: leicht dunklere Bahnen
+    for (const f of [0.3, 0.7]) {
+      const lane = s.w > s.h ? { x: r.x, y: s.y + s.h * f - 10, w: r.w, h: 20 } : { x: s.x + s.w * f - 10, y: r.y, w: 20, h: r.h };
+      if (!meets(lane, v)) continue;
+      const q = cut(lane, v);
+      box(ctx, q.x, q.y, q.w, q.h, 'rgba(0,0,0,0.08)');
+    }
   }
-  ctx.strokeStyle = '#4a4850';
-  ctx.lineWidth = 4;
+  // Bordsteinkanten: hell, mit Schatten zur Fahrbahn
   ctx.beginPath();
   for (const s of STREETS) {
     if (!meets(s, v)) continue;
@@ -169,7 +211,39 @@ function drawGround(ctx: CanvasRenderingContext2D, v: Rect, t: number): void {
       ctx.lineTo(s.x + s.w, v.y + v.h);
     }
   }
+  ctx.strokeStyle = '#6a6870';
+  ctx.lineWidth = 4;
   ctx.stroke();
+  for (const s of STREETS) {
+    if (!meets(s, v)) continue;
+    if (s.w > s.h) box(ctx, v.x, s.y + 2, v.w, 4, 'rgba(0,0,0,0.35)');
+    else box(ctx, s.x + 2, v.y, 4, v.h, 'rgba(0,0,0,0.35)');
+  }
+  // Gullys am Bordstein und Kanaldeckel in der Fahrbahn
+  for (const s of STREETS) {
+    if (!meets(s, v)) continue;
+    const horiz = s.w > s.h;
+    const from = horiz ? Math.max(s.x, v.x - 40) : Math.max(s.y, v.y - 40);
+    const to = horiz ? Math.min(s.x + s.w, v.x + v.w + 40) : Math.min(s.y + s.h, v.y + v.h + 40);
+    for (let p = Math.ceil(from / 360) * 360 + 120; p < to; p += 360) {
+      const gx = horiz ? p : s.x + s.w - 20;
+      const gy = horiz ? s.y + s.h - 14 : p;
+      box(ctx, gx - 12, gy - 6, 24, 12, '#2c2c30');
+      for (let k = 0; k < 4; k++) box(ctx, gx - 10 + k * 6, gy - 4, 3, 8, '#0c0c0e');
+      const mx = horiz ? p + 180 : s.x + s.w / 2 + 30;
+      const my = horiz ? s.y + s.h / 2 + 30 : p + 180;
+      if ((horiz ? mx < to : my < to) && Math.abs(mx - COL) > 160) {
+        ellipse(ctx, mx, my, 15, 9, '#2a2a2f');
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(mx, my, 11, 6.5, 0, 0, Math.PI * 2);
+        ctx.moveTo(mx - 9, my);
+        ctx.lineTo(mx + 9, my);
+        ctx.stroke();
+      }
+    }
+  }
   // Mittellinien und Zebrastreifen
   ctx.strokeStyle = 'rgba(230,220,180,0.35)';
   ctx.lineWidth = 3;
@@ -194,6 +268,8 @@ function drawGround(ctx: CanvasRenderingContext2D, v: Rect, t: number): void {
       box(ctx, COL - 140 + k * 12, cy - 60, 6, 120, 'rgba(230,230,230,0.22)');
       box(ctx, COL + 80 + k * 12, cy - 60, 6, 120, 'rgba(230,230,230,0.22)');
     }
+    box(ctx, COL - 160, cy - 64, 4, 60, 'rgba(230,230,230,0.3)');
+    box(ctx, COL + 156, cy + 4, 4, 60, 'rgba(230,230,230,0.3)');
   }
 }
 
@@ -226,9 +302,14 @@ function windows(ctx: CanvasRenderingContext2D, b: Building, idx: number, t: num
       const lit = r() > 0.35;
       if (avoid !== null && Math.abs(wx + 18 - avoid) < 70) continue;
       const on = lit && osc(t, 1400, idx * 7 + k + y) > -0.6;
+      box(ctx, wx - 3, y - 3, 42, 4, shade(b.facade.wall, 0.7));
       box(ctx, wx, y, 36, 26, on ? `rgba(${b.facade.light}, 0.42)` : '#121016');
+      if (on) box(ctx, wx + 2, y + 2, 32, 9, `rgba(${b.facade.light}, 0.25)`);
+      else poly(ctx, [[wx + 4, y + 2], [wx + 12, y + 2], [wx + 4, y + 14]], 'rgba(255,255,255,0.07)');
       box(ctx, wx + 17, y, 2, 26, 'rgba(0,0,0,0.45)');
+      box(ctx, wx, y + 12, 36, 1.5, 'rgba(0,0,0,0.35)');
       box(ctx, wx - 2, y + 26, 40, 3, shade(b.facade.trim, 0.8));
+      box(ctx, wx - 2, y + 29, 40, 2, 'rgba(0,0,0,0.3)');
     }
   }
 }
@@ -270,23 +351,69 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, idx: number, t
   const H = b.height;
   const fy = y + h, ft = fy - H;
   const f = b.facade;
-  // Schatten nach rechts
+  // Schatten nach rechts und am Fuß der Wand
   poly(ctx, [[x + w, ft + 16], [x + w + 22, ft + 30], [x + w + 22, fy + 8], [x + w, fy]], 'rgba(0,0,0,0.35)');
-  // Dach (Grundfläche nach oben versetzt)
-  box(ctx, x, y - H, w, h, shade(f.wall, 0.58));
-  box(ctx, x, y - H, w, 6, shade(f.trim, 0.9));
-  box(ctx, x, ft - 8, w, 8, f.trim);
+  vgrad(ctx, x - 4, fy, w + 8, 12, [[0, 'rgba(0,0,0,0.4)'], [1, 'rgba(0,0,0,0)']]);
+  // Dach: Teerpappe mit Flecken, Attika rundum, Aufbauten
+  const roof = shade(f.wall, 0.58);
+  box(ctx, x, y - H, w, h, roof);
   const r = seeded(11 + idx * 17);
+  for (let k = 0; k < 6; k++) ellipse(ctx, x + 10 + r() * (w - 20), y - H + 10 + r() * (h - 20), 14 + r() * 30, 6 + r() * 12, r() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.04)');
+  ctx.beginPath();
+  for (let yy = y - H + 14; yy < ft - 10; yy += 16) {
+    ctx.moveTo(x + 6, yy);
+    ctx.lineTo(x + w - 6, yy);
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.strokeStyle = shade(f.trim, 0.75);
+  ctx.lineWidth = 5;
+  ctx.strokeRect(x + 2.5, y - H + 2.5, w - 5, h - 5);
+  box(ctx, x, y - H, w, 3, 'rgba(255,255,255,0.12)');
+  box(ctx, x, ft - 8, w, 8, f.trim);
   for (let k = 0; k < 3; k++) {
     const vx = x + 20 + r() * (w - 70), vy = y - H + 18 + r() * Math.max(10, h - 70);
-    box(ctx, vx, vy, 34, 22, shade(f.wall, 0.75));
-    box(ctx, vx, vy + 22, 34, 6, shade(f.wall, 0.45));
+    if (k === 0) {
+      // Klimagerät mit Lüfter
+      box(ctx, vx, vy, 40, 24, '#8a9096');
+      box(ctx, vx, vy + 24, 40, 8, '#5f656b');
+      disc(ctx, vx + 20, vy + 12, 9, '#3a3e44');
+      line(ctx, vx + 12, vy + 12, vx + 28, vy + 12, 2, '#6a7076');
+      ellipse(ctx, vx + 24, vy + 36, 24, 5, 'rgba(0,0,0,0.25)');
+    } else {
+      box(ctx, vx, vy, 34, 22, shade(f.wall, 0.75));
+      box(ctx, vx, vy + 22, 34, 6, shade(f.wall, 0.45));
+      box(ctx, vx + 3, vy + 3, 28, 2, 'rgba(255,255,255,0.1)');
+    }
   }
-  if (b.entry === 'home') box(ctx, x + w - 60, y - H - 30, 24, 50, shade(f.trim, 0.7));
-  // Front
+  if (b.entry === 'home') {
+    box(ctx, x + w - 60, y - H - 30, 24, 50, shade(f.trim, 0.7));
+    box(ctx, x + w - 64, y - H - 34, 32, 6, shade(f.trim, 0.55));
+  }
+  // Front: Mauerwerk-Fugen, Sockel, Fallrohr
   vgrad(ctx, x, ft, w, H, [[0, f.wall], [1, shade(f.wall, 0.55)]]);
+  ctx.beginPath();
+  for (let yy = ft + 10, row = 0; yy < fy - 18; yy += 9, row++) {
+    ctx.moveTo(x, yy);
+    ctx.lineTo(x + w, yy);
+    for (let xx = x + (row % 2) * 12; xx < x + w; xx += 24) {
+      ctx.moveTo(xx, yy);
+      ctx.lineTo(xx, yy + 9);
+    }
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.13)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  box(ctx, x, fy - 18, w, 12, shade(f.wall, 0.42));
+  box(ctx, x, fy - 18, w, 2, 'rgba(255,255,255,0.08)');
   box(ctx, x, ft, w, 5, f.trim);
+  box(ctx, x, ft + 5, w, 3, 'rgba(0,0,0,0.25)');
   box(ctx, x, fy - 6, w, 6, shade(f.trim, 0.65));
+  const pipe = x + w - 10;
+  line(ctx, pipe, ft + 4, pipe, fy - 2, 4, shade(f.trim, 0.7), 'butt');
+  line(ctx, pipe - 1, ft + 4, pipe - 1, fy - 2, 1, 'rgba(255,255,255,0.15)', 'butt');
+  for (let yy = ft + 30; yy < fy - 10; yy += 50) box(ctx, pipe - 4, yy, 8, 3, shade(f.trim, 0.5));
   if (b.door) {
     windows(ctx, b, idx, t, ft + 14, fy - 134, null);
     windows(ctx, b, idx + 50, t, fy - 80, fy - 30, b.door.x);
@@ -301,6 +428,57 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, idx: number, t
     label(ctx, b.sign.text, cx, fy - 84, 17, b.sign.color, { glow: b.sign.color, alpha: 0.9 });
   } else {
     windows(ctx, b, idx, t, ft + 14, fy - 24, null);
+  }
+}
+
+// ---------- Autos ----------
+
+/** Geparktes Auto von schräg oben: Schatten, Räder, Karosserie mit Glanz, Kabine mit Scheiben, Lichter. */
+function drawCar(ctx: CanvasRenderingContext2D, car: Car): void {
+  const { x, y, w, h } = car.rect;
+  const c = car.color;
+  const glass = '#1b232c';
+  const rr = (rx: number, ry: number, rw: number, rh: number, r: number, col: string) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, rw, rh, r);
+    ctx.fill();
+  };
+  if (car.dir === 'h') {
+    ellipse(ctx, x + w / 2 + 4, y + h + 1, w / 2 + 8, 7, 'rgba(0,0,0,0.4)');
+    for (const wx of [x + 12, x + w - 28]) rr(wx, y + h - 10, 16, 11, 4, '#0e0e10');
+    rr(x + 1, y - 12, w - 2, 28, 9, c);
+    rr(x, y + 8, w, 16, 6, shade(c, 0.72));
+    box(ctx, x + 6, y + 9, w - 12, 2, 'rgba(255,255,255,0.18)');
+    // Kabine und Scheiben
+    rr(x + 24, y - 20, 44, 24, 7, shade(c, 1.08));
+    rr(x + 26, y - 1, 40, 8, 3, glass);
+    poly(ctx, [[x + 66, y - 18], [x + 74, y - 10], [x + 74, y + 4], [x + 66, y + 4]], glass);
+    poly(ctx, [[x + 26, y - 18], [x + 20, y - 10], [x + 20, y + 4], [x + 26, y + 4]], shade(glass, 1.3));
+    line(ctx, x + 29, y + 1, x + 40, y + 1, 1.5, 'rgba(255,255,255,0.3)', 'butt');
+    box(ctx, x + 46, y - 1, 2, 8, shade(c, 0.8));
+    box(ctx, x + 28, y - 18, 36, 3, 'rgba(255,255,255,0.22)');
+    // Tür, Griffe, Lichter
+    line(ctx, x + 46, y + 10, x + 46, y + 22, 1, 'rgba(0,0,0,0.4)', 'butt');
+    box(ctx, x + 36, y + 13, 6, 2, 'rgba(0,0,0,0.5)');
+    box(ctx, x + 56, y + 13, 6, 2, 'rgba(0,0,0,0.5)');
+    box(ctx, x + w - 5, y + 10, 4, 6, '#fff3c4');
+    box(ctx, x + 1, y + 10, 4, 6, '#b71c1c');
+  } else {
+    ellipse(ctx, x + w / 2 + 4, y + h + 2, w / 2 + 8, 6, 'rgba(0,0,0,0.4)');
+    for (const wy of [y + 10, y + h - 30]) {
+      rr(x - 3, wy, 6, 18, 2, '#0e0e10');
+      rr(x + w - 3, wy, 6, 18, 2, '#0e0e10');
+    }
+    rr(x, y - 10, w, h, 9, c);
+    rr(x, y + h - 16, w, 14, 5, shade(c, 0.72));
+    box(ctx, x + 3, y - 6, 3, h - 16, 'rgba(255,255,255,0.18)');
+    rr(x + 3, y + 22, w - 6, 40, 6, shade(c, 1.08));
+    rr(x + 4, y + 56, w - 8, 9, 3, glass);
+    rr(x + 5, y + 20, w - 10, 6, 2, shade(glass, 1.3));
+    line(ctx, x + 7, y + 58, x + 14, y + 58, 1.5, 'rgba(255,255,255,0.3)', 'butt');
+    box(ctx, x + 3, y + h - 12, 6, 4, '#fff3c4');
+    box(ctx, x + w - 9, y + h - 12, 6, 4, '#fff3c4');
   }
 }
 
@@ -518,7 +696,7 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: TownView): void {
     for (const d of DECOR) {
       if (d.kind !== 'lamp') continue;
       if (!meets({ x: d.x - 80, y: d.y - 40, w: 160, h: 80 }, v)) continue;
-      glow(ctx, d.x + 19, d.y + 6, 80, '255, 220, 150', 0.12);
+      lightPool(ctx, d.x + 19, d.y + 14, 120, 54, '255, 220, 150', 0.16);
     }
     if (view.saturday) glow(ctx, 3310, 1930, 260, '229, 57, 53', 0.16);
   }
@@ -533,6 +711,9 @@ export function drawTown(ctx: CanvasRenderingContext2D, view: TownView): void {
     if (meets({ x: s.r.x - 10, y: s.r.y - rise - 20, w: s.r.w + 20, h: s.r.h + rise + 30 }, v)) {
       items.push({ y: s.r.y + s.r.h, draw: () => drawSolid(ctx, s.r, s.kind, s.i, t) });
     }
+  }
+  for (const car of CARS) {
+    if (meets({ x: car.rect.x - 20, y: car.rect.y - 30, w: car.rect.w + 40, h: car.rect.h + 40 }, v)) items.push({ y: car.rect.y + car.rect.h, draw: () => drawCar(ctx, car) });
   }
   DECOR.forEach((d, i) => {
     const rise = DECOR_RISE[d.kind] ?? 60;

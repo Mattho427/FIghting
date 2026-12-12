@@ -143,6 +143,22 @@ export const SOLIDS: Rect[] = [
   { x: 3640, y: 1660, w: 170, h: 70 },
 ];
 
+export interface Car {
+  rect: Rect;
+  color: string;
+  /** Längs zur Straße: waagrecht ('h') oder senkrecht ('v'). */
+  dir: 'h' | 'v';
+}
+
+const CAR_COLORS = ['#8e2b20', '#1f4d6b', '#cfd2d6', '#2b2b2e', '#6b7a3a', '#a8742a', '#4a5a6a'];
+
+/** Geparkte Autos am oberen Bordstein der Querstraßen und am linken Rand der Längsstraße (feste Hindernisse), nie in der Laufbahn vor einer Tür. */
+export const CARS: Car[] = [
+  ...[300, 1150, 1360, 1900, 2800, 3150, 3620].map((x, i) => ({ rect: { x, y: ROW1 - 68, w: 96, h: 28 }, color: CAR_COLORS[i % 7], dir: 'h' as const })),
+  ...[700, 1100, 1500, 1880, 2560, 3000, 3600].map((x, i) => ({ rect: { x, y: ROW2 - 68, w: 96, h: 28 }, color: CAR_COLORS[(i + 3) % 7], dir: 'h' as const })),
+  ...[380, 1000, 1800].map((y, i) => ({ rect: { x: COL - 68, y, w: 28, h: 96 }, color: CAR_COLORS[(i + 5) % 7], dir: 'v' as const })),
+];
+
 export type DecorKind = 'lamp' | 'tree' | 'bench' | 'crate' | 'stall' | 'container' | 'fountain' | 'crane' | 'floodlight' | 'lights';
 
 export const DECOR: { kind: DecorKind; x: number; y: number }[] = [
@@ -213,7 +229,7 @@ export function buildingOf(e: HubEntry): Building {
 
 let cache: Rect[] | null = null;
 
-/** Alles, wodurch man nicht laufen kann: Gebäude plus feste Hindernisse. */
+/** Alles, wodurch man nicht laufen kann: Gebäude, feste Hindernisse und geparkte Autos. */
 export function obstacles(): Rect[] {
-  return (cache ??= [...BUILDINGS.map((b) => b.rect), ...SOLIDS]);
+  return (cache ??= [...BUILDINGS.map((b) => b.rect), ...SOLIDS, ...CARS.map((c) => c.rect)]);
 }
