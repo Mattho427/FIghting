@@ -98,7 +98,54 @@ export function tickAction(f: Fighter): void {
 export function isVulnerable(f: Fighter): boolean {
   const a = f.action;
   if (a.kind === 'strike') return a.frame < a.startup || a.frame >= a.startup + a.move.active;
-  return a.kind === 'grapple' || a.kind === 'stumble';
+  return a.kind === 'grapple' || a.kind === 'stumble' || a.kind === 'pivot';
+}
+
+/** Dauer des Herausdrehens: gute Beinarbeit dreht schneller. */
+export function pivotFrames(f: Fighter): number {
+  return Math.round(22 - (f.style.stats.footwork / 100) * 8);
+}
+
+export const PIVOT_STAMINA = 6;
+export const SWITCH_FRAMES = 10;
+
+/** Offene Auslage (beide verschieden): Schlaghand und Tritte härter, Führhand schwächer. */
+export function stanceMult(att: Fighter, def: Fighter, move: MoveDef): number {
+  if (att.stance === def.stance) return 1;
+  if (move === att.style.moves.j) return 0.9;
+  if (move === att.style.moves.k || move.kind === 'kick') return 1.1;
+  return 1;
+}
+
+/** W: in den Seilen herausdrehen, sonst die Auslage wechseln. */
+function startFootwork(f: Fighter, opp: Fighter): void {
+  if (atRopes(f, opp)) {
+    spendStamina(f, PIVOT_STAMINA);
+    setAction(f, { kind: 'pivot', frame: 0, total: pivotFrames(f) });
+  } else {
+    setAction(f, { kind: 'switch', frame: 0, total: SWITCH_FRAMES });
+  }
+}
+
+/** Zählt Herausdrehen und Auslagenwechsel weiter und schließt sie ab. */
+function tickFootwork(m: Match, f: Fighter, opp: Fighter): void {
+  const a = f.action;
+  if (a.kind !== 'pivot' && a.kind !== 'switch') return;
+  a.frame++;
+  if (a.frame < a.total) return;
+  setAction(f, { kind: 'idle' });
+  if (a.kind === 'switch') {
+    f.stance = f.stance === 'ortho' ? 'south' : 'ortho';
+    m.events.push({ type: 'stanceSwitch', side: f.side, x: f.x });
+    return;
+  }
+  // auf die andere Seite des Gegners, mindestens 60 px von ihm weg
+  const d = opp.x - f.x;
+  const s = d === 0 ? f.facing : Math.sign(d);
+  f.x = Math.max(ARENA_LEFT, Math.min(ARENA_RIGHT, opp.x + s * Math.max(Math.abs(d), 60)));
+  f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
+  opp.facing = (f.x >= opp.x ? 1 : -1) as Dir;
+  m.events.push({ type: 'pivot', side: f.side, x: f.x });
 }
 
 /** Prüft, ob ein laufender Schlag trifft. Gibt true zurück, wenn der Gegner getroffen wurde. */
@@ -124,7 +171,7 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   const blocked = defender.action.kind === 'block' || defender.action.kind === 'blockstun';
   const counter = !blocked && isVulnerable(defender);
   const stand = inClinch ? {} : { dist, ropes: atRopes(defender, attacker) };
-  applyHit(m, attacker.side, a.move, powerMult(attacker) * extraMult, { blocked, counter, ducking, ...stand });
+  applyHit(m, attacker.side, a.move, powerMult(attacker) * extraMult * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
   if (blocked) {
     setAction(defender, { kind: 'blockstun', frames: a.move.blockstun });
     spendStamina(defender, a.move.stamina * 0.4);
@@ -165,6 +212,10 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
     const i = intents[f.side];
     if (isActionable(f)) {
       f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
+      if (i.pressed.up) {
+        startFootwork(f, opp);
+        continue;
+      }
       if (tryStartGrappleFromDistance(f, i)) continue;
       const move = chooseStrike(f, i);
       if (move) {
@@ -178,6 +229,7 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
   // Aktionen weiterzählen (Griffe können die Phase wechseln)
   for (const f of fs) {
     if (f.action.kind === 'grapple') tickGrappleDistance(m, f);
+    else if (f.action.kind === 'pivot' || f.action.kind === 'switch') tickFootwork(m, f, fs[1 - f.side]);
     else tickAction(f);
     if (m.phase !== 'distance') return;
   }

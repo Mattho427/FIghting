@@ -137,6 +137,10 @@ export type FighterAction =
   | { kind: 'blockstun'; frames: number }
   | { kind: 'grapple'; grapple: GrappleKind; td: TakedownDef | null; frame: number; startup: number }
   | { kind: 'stumble'; frames: number }
+  /** Aus den Seilen herausdrehen (danach auf der anderen Seite des Gegners). */
+  | { kind: 'pivot'; frame: number; total: number }
+  /** Auslage wechseln. */
+  | { kind: 'switch'; frame: number; total: number }
   | { kind: 'down' }
   | { kind: 'ground' };
 
