@@ -18,6 +18,15 @@ const MAX_LAYERS = 6;
 const MAX_SCALE = 2;
 
 /**
+ * Mit welcher Auflösung eine Ebene neu gebaut wird, oder null: die vorhandene reicht.
+ * Braucht ein Zoom mehr Auflösung, wird gleich mit der höchsten gebaut; weniger führt nie zu einem Neubau.
+ */
+export function layerScale(needed: number, stored: number | undefined): number | null {
+  if (stored !== undefined && stored >= needed - 0.01) return null;
+  return stored === undefined ? Math.min(MAX_SCALE, Math.max(1, needed)) : MAX_SCALE;
+}
+
+/**
  * Zeichnet eine unbewegliche Ebene (Rechteck x, y, w, h) einmal in eine eigene Leinwand und danach nur noch als Bild.
  * Ohne `document` (Tests) wird direkt gezeichnet. Die Ebene folgt der Bildschirmskalierung des Ziels.
  */
@@ -34,7 +43,9 @@ export function cachedLayer(ctx: CanvasRenderingContext2D, key: string, x: numbe
     layers.delete(key);
     layers.set(key, layer);
   }
-  if (!layer || Math.abs(layer.scale - scale) > 0.01) {
+  const build = layerScale(scale, layer?.scale);
+  if (build !== null) {
+    const scale = build;
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(w * scale);
     canvas.height = Math.ceil(h * scale);
@@ -50,7 +61,25 @@ export function cachedLayer(ctx: CanvasRenderingContext2D, key: string, x: numbe
     layers.set(key, layer);
     while (layers.size > MAX_LAYERS) layers.delete(layers.keys().next().value!);
   }
-  ctx.drawImage(layer.canvas, x, y, w, h);
+  // nur den sichtbaren Teil zeichnen (unter der Kamera ist das oft viel weniger)
+  const inv = t && typeof t.inverse === 'function' ? t.inverse() : null;
+  const cw = ctx.canvas?.width ?? 0;
+  const ch = ctx.canvas?.height ?? 0;
+  if (inv && cw > 0 && ch > 0 && t!.b === 0 && t!.c === 0) {
+    const x0 = Math.max(x, inv.e);
+    const y0 = Math.max(y, inv.f);
+    const x1 = Math.min(x + w, inv.a * cw + inv.e);
+    const y1 = Math.min(y + h, inv.d * ch + inv.f);
+    if (x1 <= x0 || y1 <= y0) return;
+    const s = layer!.scale;
+    // unter der Kamera wird skaliert: ohne Glättung ist das im Software-Rasterer viel billiger
+    const smooth = ctx.imageSmoothingEnabled;
+    if (Math.abs(s - scale) > 0.01) ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(layer!.canvas, (x0 - x) * s, (y0 - y) * s, (x1 - x0) * s, (y1 - y0) * s, x0, y0, x1 - x0, y1 - y0);
+    ctx.imageSmoothingEnabled = smooth;
+    return;
+  }
+  ctx.drawImage(layer!.canvas, x, y, w, h);
 }
 
 /** Nur für Tests: Zwischenspeicher leeren. */

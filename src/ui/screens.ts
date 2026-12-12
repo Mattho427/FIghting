@@ -3,6 +3,7 @@ import { sound } from '../audio/sound';
 import { AiController } from '../ai/ai';
 import type { Intent, KeyboardInput } from '../core/input';
 import { Animator, drawTurned } from '../render/animator';
+import { Camera, toScreen } from '../render/camera';
 import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
@@ -189,6 +190,8 @@ export class SelectScreen implements Screen {
 
 // ---------------------------------------------------------------- Kampf
 interface Popup {
+  /** In Weltkoordinaten (an einem Kämpfer), wird mit der Kamera umgerechnet. */
+  world?: boolean;
   text: string;
   x: number;
   y: number;
@@ -299,6 +302,7 @@ export class FightScreen implements Screen {
           const sp = 2 + Math.random() * 4;
           this.sparks.push({ x: def.x - def.facing * 6, y: FLOOR_Y - 150 + Math.random() * 40, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 18 + Math.random() * 10, color: e.type === 'counter' ? '#ffeb3b' : '#ffffff' });
         }
+        if ((e.strength ?? 0) >= 4 || e.type === 'counter') this.camera.kick(0.05);
         const hard = (e.strength ?? 0) >= 2 || e.type === 'counter';
         if (hard) {
           // Schweiß spritzt vom Kopf weg, in Schlagrichtung
@@ -309,9 +313,9 @@ export class FightScreen implements Screen {
             this.drops.push({ x: def.x + away * 4, y: FLOOR_Y - 172 + Math.random() * 14, vx: away * sp, vy: -1.5 - Math.random() * 2.5, life: 22 + Math.random() * 14, color: 'rgba(210,232,255,0.9)' });
           }
         }
-        if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50);
+        if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50, true);
       }
-      if (e.type === 'whiff' && e.text) this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y - 230, 22, '#90caf9', 40);
+      if (e.type === 'whiff' && e.text) this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y - 230, 22, '#90caf9', 40, true);
       if (BIG_EVENTS.has(e.type) && e.text) {
         const good = e.side === 0;
         const neutral = e.side === undefined;
@@ -320,9 +324,9 @@ export class FightScreen implements Screen {
     }
   }
 
-  private popup(t: string, x: number, y: number, size: number, color: string, life: number): void {
+  private popup(t: string, x: number, y: number, size: number, color: string, life: number, world = false): void {
     this.popups = this.popups.filter((p) => !(p.y === y && p.size >= 40 && size >= 40));
-    this.popups.push({ text: t, x, y, size, color, life, max: life });
+    this.popups.push({ text: t, x, y, size, color, life, max: life, world });
   }
 
   /** Bewegt Funken, Tropfen und Einblendungen um einen Tick weiter. */
@@ -353,6 +357,8 @@ export class FightScreen implements Screen {
     const m = this.match;
     ctx.save();
     if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
+    const view = this.camera.at(renderAlpha());
+    this.camera.apply(ctx, view);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
     else drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill);
     const figs = this.history.at(renderAlpha());
@@ -386,7 +392,8 @@ export class FightScreen implements Screen {
     for (const p of this.popups) {
       ctx.globalAlpha = Math.min(1, p.life / 15);
       const grow = 1 + Math.max(0, (p.life - p.max + 8) / 8) * 0.3;
-      text(ctx, p.text, p.x, p.y, p.size * grow, p.color);
+      const at = p.world ? toScreen(view, p.x, p.y) : p;
+      text(ctx, p.text, at.x, Math.max(130, at.y), p.size * grow, p.color);
     }
     ctx.globalAlpha = 1;
     const hints = controlHints(m, 0);
@@ -417,10 +424,13 @@ export class FightScreen implements Screen {
   }
 
   private history = new FigureHistory();
+  /** Folgt den Kämpfern und zoomt heran (nur die Welt, nicht Anzeige und Einblendungen). */
+  readonly camera = new Camera();
 
   /** Nach jedem Tick aufgerufen, damit draw() die aktuellen Figuren hat (gezeichnet als Zwischenbild). */
   captureFigures(): void {
     this.history.push(this.anim.update(this.match), this.match.tick);
+    this.camera.update(this.match);
   }
 }
 
