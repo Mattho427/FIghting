@@ -11,6 +11,32 @@ export interface FigureLook {
   flash?: number;
   /** Nur Trainer und Statisten (Kämpfer tragen nie Pratzen). */
   accessories?: Accessory[];
+  /** 0..1: Schweiß – Glanzlichter auf der Haut, dunkle Flecken im Stoff. */
+  sweat?: number;
+  /** 0..1: Rötungen und Schwellungen im Gesicht. */
+  bruise?: number;
+}
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+
+/** Aussehen aus dem Kampfzustand: müde → verschwitzt, angeschlagen → gerötet. */
+export function fightLook(f: { stamina: number; health: number }): { sweat: number; bruise: number } {
+  return { sweat: clamp01(1 - f.stamina / 100), bruise: clamp01((100 - f.health) / 100) };
+}
+
+/** Glanzlicht auf nasser Haut (nur bei Schweiß). */
+function sheen(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, rot: number, look: FigureLook, k = 1): void {
+  const s = look.sweat ?? 0;
+  if (s < 0.05) return;
+  oval(ctx, c, rx, ry, rot);
+  ctx.fillStyle = `rgba(255,255,255,${(0.1 + s * 0.32) * k})`;
+  ctx.fill();
+}
+
+/** Lichtseite eines Glieds: die Normale, die nach oben zeigt. */
+function upSide(a: Vec, b: Vec): Vec {
+  const { n } = frame(a, b);
+  return n.y <= 0 ? n : { x: -n.x, y: -n.y };
 }
 
 const BASE_W = { thigh: 19, shin: 14, uArm: 13, fArm: 11.5, neck: 11, foot: 9, fist: 7.5 };
@@ -138,6 +164,12 @@ function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
     ctx.fillStyle = mix(p.skin, '#ffffff', 0.08);
     ctx.fill();
     crease(ctx, lerp(j.shoulder, elbow, 0.38), add(lerp(j.shoulder, elbow, 0.6), n, front * 1.5), lerp(j.shoulder, elbow, 0.82), shade(p.skin, 0.8), 1.2);
+  }
+  {
+    const ang = (a: Vec, b: Vec) => Math.atan2(b.y - a.y, b.x - a.x);
+    const uf = upSide(elbow, hand), uu = upSide(j.shoulder, elbow);
+    sheen(ctx, add(lerp(elbow, hand, 0.4), uf, W.fArm * 0.22), W.fArm * 0.9, 1.4, ang(elbow, hand), look);
+    sheen(ctx, add(lerp(j.shoulder, elbow, 0.45), uu, W.uArm * 0.24), W.uArm * 0.9, 1.6, ang(j.shoulder, elbow), look);
   }
   if (su > 0) {
     const end = lerp(j.shoulder, elbow, su);
@@ -273,6 +305,18 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
     crease(ctx, at(0.2, -wa * 0.6), at(0.28, 0), at(0.18, wa * 0.7), fold, 1.4);
     crease(ctx, at(0.4, -sh * 0.5), at(0.5, -sh * 0.1), at(0.42, sh * 0.3), fold, 1.2);
   }
+  const wet = look.sweat ?? 0;
+  if (wet > 0.3) {
+    // nasser Stoff: dunkle Flecken an Brust und Rücken
+    const rotT = Math.atan2(u.y, u.x);
+    for (const [t, k, rx, ry] of [[0.7, sh * 0.45, 9, 7], [0.55, -sh * 0.45, 11, 8], [0.42, 0, 6, 9]] as const) {
+      oval(ctx, at(t, k), rx * (0.6 + wet * 0.5), ry * (0.6 + wet * 0.5), rotT);
+      ctx.fillStyle = `rgba(0,0,0,${(wet - 0.3) * 0.22})`;
+      ctx.fill();
+    }
+  }
+  if (o.top === 'singlet') sheen(ctx, at(0.9, sh * 0.25), 6, 2, Math.atan2(u.y, u.x) + Math.PI / 2, look);
+  sheen(ctx, lerp(j.neck, j.head, 0.3), 2, 4, Math.atan2(u.y, u.x), look, 0.8);
   if (o.top === 'rashguard') {
     limb(ctx, at(0.1, -wa * 0.95), at(0.9, -sh * 0.9), { w0: 4, wm: 4, w1: 4, mid: 0.5 }, { fill: p.accent, line: null });
   } else {
@@ -333,6 +377,22 @@ function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): v
   ctx.stroke();
   // Wangenschatten unter dem Jochbein
   crease(ctx, at(4, -2.5), at(7.5, -5), at(10.5, -3.5), shade(p.skin, 0.84), 1.6);
+  // Rötungen: Jochbein, Braue, bei viel Schaden Schwellung unter dem Auge
+  const hurt = look.bruise ?? 0;
+  if (hurt > 0.08) {
+    const red = (al: number) => `rgba(160,30,40,${(al * Math.min(1, hurt * 1.4)).toFixed(3)})`;
+    oval(ctx, at(7.5, -3), 3.6, 2.6, rot);
+    ctx.fillStyle = red(0.4);
+    ctx.fill();
+    oval(ctx, at(9, 5.8), 3.2, 1.8, rot + Math.PI / 2);
+    ctx.fillStyle = red(0.35);
+    ctx.fill();
+    if (hurt > 0.55) {
+      oval(ctx, at(8.6, 0.2), 3.2, 1.6 + (hurt - 0.55) * 2.5, rot + Math.PI / 2);
+      ctx.fillStyle = `rgba(85,40,95,${((hurt - 0.55) * 0.8).toFixed(3)})`;
+      ctx.fill();
+    }
+  }
   // Auge: Weiß, Iris, Lid
   oval(ctx, at(8.2, 2.4), 2.9, 1.8, rot + Math.PI / 2);
   ctx.fillStyle = '#f3efe8';
@@ -350,6 +410,10 @@ function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): v
   ctx.fillStyle = shade(p.skin, 0.82);
   ctx.fill();
   crease(ctx, at(-4.6, 1.6), at(-3.2, -0.4), at(-4.4, -2.4), shade(p.skin, 0.62), 0.9);
+  // Schweiß: Glanz auf Stirn und Wange, Tropfen an der Schläfe
+  sheen(ctx, at(10.5, 9), 2.6, 1.2, rot + Math.PI / 2, look);
+  sheen(ctx, at(6, -1.5), 1.8, 1.1, rot, look, 0.8);
+  if ((look.sweat ?? 0) > 0.5) sheen(ctx, at(2, 4), 0.9, 1.5, rot, look, 1.6);
   // Haare: Volumen oben und hinten, Glanzlicht
   if (!hasAccessory(look, 'bald')) {
     ctx.beginPath();

@@ -5,7 +5,7 @@ import type { Intent, KeyboardInput } from '../core/input';
 import { Animator } from '../render/animator';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
 import type { Accessory } from '../render/accessories';
-import { drawFigure } from '../render/figure';
+import { drawFigure, fightLook } from '../render/figure';
 import { FONT, controlHints, drawControlHints, drawHud, newHudState, text, type HudState } from '../render/hud';
 import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
@@ -216,6 +216,8 @@ export class FightScreen implements Screen {
   private hud: HudState;
   private popups: Popup[] = [];
   private sparks: Spark[] = [];
+  /** Schweißtropfen, die bei harten Treffern vom Kopf fliegen. */
+  private drops: Spark[] = [];
   private intro = 110;
   private paused = false;
   private overTicks = 0;
@@ -278,7 +280,13 @@ export class FightScreen implements Screen {
     return this.setup.crowd ?? 1;
   }
 
-  private handleEvents(events: MatchEvent[]): void {
+  /** Wie viele Schweißtropfen gerade fliegen. */
+  get sweatDrops(): number {
+    return this.drops.length;
+  }
+
+  /** Reagiert auf Ereignisse eines Ticks: Ton, Funken, Tropfen, Einblendungen. */
+  handleEvents(events: MatchEvent[]): void {
     sound().cues(cuesFor(events));
     for (const e of events) {
       if ((e.type === 'hit' || e.type === 'counter') && e.side !== undefined) {
@@ -288,6 +296,16 @@ export class FightScreen implements Screen {
           const a = Math.random() * Math.PI * 2;
           const sp = 2 + Math.random() * 4;
           this.sparks.push({ x: def.x - def.facing * 6, y: FLOOR_Y - 150 + Math.random() * 40, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 18 + Math.random() * 10, color: e.type === 'counter' ? '#ffeb3b' : '#ffffff' });
+        }
+        const hard = (e.strength ?? 0) >= 2 || e.type === 'counter';
+        if (hard) {
+          // Schweiß spritzt vom Kopf weg, in Schlagrichtung
+          const away = -def.facing;
+          const k = Math.min(10, 3 + Math.round((e.strength ?? 2) * 1.2));
+          for (let i = 0; i < k; i++) {
+            const sp = 1.5 + Math.random() * 3.5;
+            this.drops.push({ x: def.x + away * 4, y: FLOOR_Y - 172 + Math.random() * 14, vx: away * sp, vy: -1.5 - Math.random() * 2.5, life: 22 + Math.random() * 14, color: 'rgba(210,232,255,0.9)' });
+          }
         }
         if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50);
       }
@@ -305,7 +323,8 @@ export class FightScreen implements Screen {
     this.popups.push({ text: t, x, y, size, color, life, max: life });
   }
 
-  private updateEffects(): void {
+  /** Bewegt Funken, Tropfen und Einblendungen um einen Tick weiter. */
+  updateEffects(): void {
     for (const p of this.popups) {
       p.life--;
       p.y -= 0.4;
@@ -318,6 +337,14 @@ export class FightScreen implements Screen {
       s.life--;
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
+    for (const d of this.drops) {
+      d.x += d.vx;
+      d.y += d.vy;
+      d.vy += 0.3;
+      d.vx *= 0.97;
+      d.life--;
+    }
+    this.drops = this.drops.filter((d) => d.life > 0 && d.y < FLOOR_Y);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -336,12 +363,19 @@ export class FightScreen implements Screen {
     for (const f of figs) {
       const fighter = m.fighters[f.side];
       drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror),
-        { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side] }, f.part);
+        { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter) }, f.part);
     }
     for (const s of this.sparks) {
       ctx.globalAlpha = Math.min(1, s.life / 12);
       ctx.fillStyle = s.color;
       ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
+    }
+    for (const d of this.drops) {
+      ctx.globalAlpha = Math.min(1, d.life / 10);
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y, 1.4, 2.4, Math.atan2(d.vy, d.vx) + Math.PI / 2, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
     ctx.restore();

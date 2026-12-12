@@ -356,3 +356,15 @@ test('kampf zeigt die hinweisleiste als tasten mit wort', () => {
   expect(fake.texts).toContain('Takedown');
   expect(fake.texts).toContain('D');
 });
+
+test('harter treffer: schweißtropfen fliegen', () => {
+  const s = new FightScreen(quickSetup('boxing', 'muaythai', 5));
+  s.handleEvents([{ type: 'block', side: 0, strength: 1 }]);
+  expect(s.sweatDrops).toBe(0);
+  s.handleEvents([{ type: 'hit', side: 0, strength: 6, strike: 'punch' }]);
+  expect(s.sweatDrops).toBeGreaterThan(0);
+  const f = fakeCtx();
+  s.draw(f.ctx);
+  for (let i = 0; i < 40; i++) s.updateEffects();
+  expect(s.sweatDrops).toBe(0);
+});

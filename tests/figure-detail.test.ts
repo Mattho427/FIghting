@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { frame } from '../src/render/body';
-import { drawFigure, type FigureLook } from '../src/render/figure';
+import { drawFigure, fightLook, type FigureLook } from '../src/render/figure';
 import { STANCES } from '../src/render/poses';
 import { solvePose } from '../src/render/skeleton';
 import { STYLES } from '../src/sim/styles';
@@ -74,4 +74,30 @@ test('glatze: keine haare, aber gesicht', () => {
   expect(withHair.fills).toContain(hair);
   expect(bald.fills).not.toContain(hair);
   expect(bald.fills).toContain('#f3efe8');
+});
+
+test('schweiß: weniger ausdauer → glanzlichter', () => {
+  const j = solvePose(STANCES.muaythai, 400, 600, 1);
+  const dry = record((ctx) => drawFigure(ctx, j, look({ sweat: 0 })));
+  const wet = record((ctx) => drawFigure(ctx, j, look({ sweat: 1 })));
+  expect(wet.f.draws()).toBeGreaterThan(dry.f.draws());
+});
+
+test('blaue flecken: bruise > 0 zeichnet rötung im gesicht', () => {
+  const j = solvePose(STANCES.muaythai, 400, 600, 1);
+  const fresh = record((ctx) => drawFigure(ctx, j, look({ bruise: 0 })));
+  const hurt = record((ctx) => drawFigure(ctx, j, look({ bruise: 1 })));
+  const red = (s: string) => s.startsWith('rgba(160,30,40');
+  expect(fresh.fills.some(red)).toBe(false);
+  const marks = hurt.ovals.filter((q) => red(q.fill));
+  expect(marks.length).toBeGreaterThan(0);
+  for (const q of marks) expect(Math.hypot(q.x - j.head.x, q.y - j.head.y)).toBeLessThan(16);
+});
+
+test('fightlook: sweat = 1 − ausdauer/100, bruise = (100 − gesundheit)/100', () => {
+  expect(fightLook({ stamina: 100, health: 100 })).toEqual({ sweat: 0, bruise: 0 });
+  const r = fightLook({ stamina: 25, health: 40 });
+  expect(r.sweat).toBeCloseTo(0.75);
+  expect(r.bruise).toBeCloseTo(0.6);
+  expect(fightLook({ stamina: -20, health: 150 })).toEqual({ sweat: 1, bruise: 0 });
 });
