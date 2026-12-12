@@ -1,8 +1,8 @@
 import { STYLES } from '../../sim/styles';
 import { STANCES, STRIKES } from '../poses';
 import {
-  VIEW_H, VIEW_W, WALL_BOTTOM, box, cyc, disc, ellipse, extra, figure, glow, label, line, mat, osc, poly, seeded, shadow,
-  sinceImpact, strikePose, vgrad, vignette, wobble,
+  VIEW_H, VIEW_W, WALL_BOTTOM, box, bricks, concrete, contactShadow, cyc, disc, ellipse, extra, figure, floorLayer, glow, label,
+  lightPool, line, mat, osc, poly, seeded, shadow, sinceImpact, speckle, strikePose, texturedMat, vgrad, vignette, wallLayer, wobble,
 } from './common';
 
 const KICKER = extra({ ...STYLES.kickboxing.outfit, topColor: '#37474f', accent: '#ff4081' }, 0.6);
@@ -47,17 +47,33 @@ function standingBag(ctx: CanvasRenderingContext2D, x: number, lean: number): vo
   ctx.restore();
 }
 
-/** Fight Factory: alte Werkhalle mit Stahlträgern, Neon, Graffiti, Spiegelwand und Kettenzug. */
-export function drawKickboxingGym(ctx: CanvasRenderingContext2D, t: number): void {
+/** Wand, Fenster und Graffiti der Werkhalle – ändert sich nie. */
+function kickboxingWall(ctx: CanvasRenderingContext2D): void {
   // Ziegel-/Betonwand in kaltem Licht
-  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, '#0e1116'], [0.55, '#1b2129'], [1, '#14181e']]);
-  for (let x = 0; x < VIEW_W; x += 160) box(ctx, x, 120, 2, WALL_BOTTOM - 120, 'rgba(0,0,0,0.35)');
-  for (let y = 150; y < WALL_BOTTOM; y += 70) box(ctx, 0, y, VIEW_W, 1, 'rgba(255,255,255,0.03)');
+  // oben Betonplatten, unten Ziegel; kaltes Licht
+  concrete(ctx, 0, 0, VIEW_W, 300, { seed: 51, base: '#1d232b' });
+  for (let x = 0; x < VIEW_W; x += 160) {
+    box(ctx, x, 0, 2, 300, 'rgba(0,0,0,0.4)');
+    for (const y of [40, 260]) disc(ctx, x + 20, y, 2.5, 'rgba(0,0,0,0.5)');
+  }
+  bricks(ctx, 0, 300, VIEW_W, WALL_BOTTOM - 300, { seed: 52, base: '#2a2f38', mortar: '#12161b', bw: 52, bh: 22, vary: 0.14 });
+  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, 'rgba(5,7,10,0.8)'], [0.55, 'rgba(14,18,24,0.35)'], [1, 'rgba(10,12,16,0.55)']]);
+  box(ctx, 0, 296, VIEW_W, 6, '#2b323b');
 
   // Hohe Fabrikfenster, nachts, mit Gitter
   for (const wx of [60, 1060]) {
     box(ctx, wx, 150, 160, 180, '#0a1a2c');
     vgrad(ctx, wx, 150, 160, 180, [[0, 'rgba(60,110,170,0.35)'], [1, 'rgba(10,20,40,0)']]);
+    // Stadt draußen: Dächer und ein paar Fenster
+    const r = seeded(wx);
+    for (let k = 0; k < 5; k++) {
+      const h = 30 + r() * 60;
+      box(ctx, wx + k * 34, 330 - h, 30, h, '#0d1622');
+      if (r() < 0.7) box(ctx, wx + k * 34 + 8, 330 - h + 10, 5, 6, 'rgba(255,214,140,0.5)');
+    }
+    // schmutzige Scheiben
+    speckle(ctx, wx, 150, 160, 180, wx + 1, 60, 0.08);
+    poly(ctx, [[wx + 10, 150], [wx + 60, 150], [wx + 10, 230]], 'rgba(255,255,255,0.05)');
     for (let i = 1; i < 4; i++) box(ctx, wx + i * 40, 150, 3, 180, '#2a3038');
     for (let i = 1; i < 4; i++) box(ctx, wx, 150 + i * 45, 160, 3, '#2a3038');
     ctx.strokeStyle = '#3a414b';
@@ -76,6 +92,11 @@ export function drawKickboxingGym(ctx: CanvasRenderingContext2D, t: number): voi
   }
   poly(ctx, [[1062, 370], [1102, 350], [1122, 390], [1082, 410]], 'rgba(255,64,129,0.55)');
   label(ctx, '★', 1250, 410, 40, '#ff4081', { alpha: 0.7 });
+}
+
+/** Fight Factory: alte Werkhalle mit Stahlträgern, Neon, Graffiti, Spiegelwand und Kettenzug. */
+export function drawKickboxingGym(ctx: CanvasRenderingContext2D, t: number): void {
+  wallLayer(ctx, 'gym-kickboxing-wall', kickboxingWall);
 
   // Spiegelwand rechts mit Schattenboxer und Spiegelbild
   const mx = 760;
@@ -144,10 +165,19 @@ export function drawKickboxingGym(ctx: CanvasRenderingContext2D, t: number): voi
   label(ctx, 'FIGHT FACTORY', 640, 234, 38, `rgba(255, 64, 129, ${0.4 + 0.6 * signOn})`, { glow: `rgba(255,64,129,${signOn})` });
 
   // Boden: Beton mit schwarzer Matte und rotem Rand
-  vgrad(ctx, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, '#1d2127'], [1, '#0b0d10']]);
-  line(ctx, 0, WALL_BOTTOM, VIEW_W, WALL_BOTTOM, 3, '#353d47');
-  mat(ctx, '#c62828', null, 596, 704, 140, 1140);
-  mat(ctx, '#161616', 'rgba(255,255,255,0.06)', 600, 700, 150, 1130);
+  floorLayer(ctx, 'gym-kickboxing-floor', (c) => {
+    concrete(c, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, { seed: 55, base: '#1f242b' });
+    vgrad(c, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.6)']]);
+    line(c, 0, WALL_BOTTOM, VIEW_W, WALL_BOTTOM, 3, '#353d47');
+    // gelb-schwarze Markierung an der Wand
+    for (let x = 0; x < VIEW_W; x += 40) poly(c, [[x, WALL_BOTTOM + 2], [x + 20, WALL_BOTTOM + 2], [x + 12, WALL_BOTTOM + 10], [x - 8, WALL_BOTTOM + 10]], 'rgba(249,168,37,0.35)');
+    mat(c, '#c62828', null, 596, 704, 140, 1140);
+    texturedMat(c, '#161616', 'rgba(255,255,255,0.06)', 57);
+  });
+  // Neonlicht spiegelt sich auf Boden und Matte
+  lightPool(ctx, 270, 600, 260, 40, '255, 64, 129', 0.12 * on1);
+  lightPool(ctx, 1010, 600, 260, 40, '0, 229, 255', 0.1 * on2);
+  contactShadow(ctx, 105, 558, 75, 6, 0.45);
 
   // Kicker am Standsack, Funken vom Schienbein beim Treffer
   const period = 72;

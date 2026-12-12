@@ -2,8 +2,8 @@ import { STYLES } from '../../sim/styles';
 import { shade } from '../color';
 import { STANCES, STRIKES } from '../poses';
 import {
-  VIEW_H, VIEW_W, WALL_BOTTOM, box, cone, cyc, disc, ellipse, extra, figure, glow, label, line, mat, osc, poly, seeded,
-  shadow, sinceImpact, strikePose, vgrad, vignette, wobble,
+  VIEW_H, VIEW_W, WALL_BOTTOM, box, bricks, concrete, cone, contactShadow, cyc, disc, ellipse, extra, figure, floorLayer, glow,
+  label, lightPool, line, osc, poly, seeded, shadow, sinceImpact, speckle, strikePose, texturedMat, vgrad, vignette, wallLayer, wobble,
 } from './common';
 
 const BOXER = extra({ ...STYLES.boxing.outfit, topColor: '#5d4037', bottomColor: '#263238', accent: '#ffca28' }, 0.6);
@@ -43,16 +43,16 @@ function bag(ctx: CanvasRenderingContext2D, x: number, top: number, len: number,
   ctx.restore();
 }
 
-/** Kalles Boxkeller: Gewölbekeller, alter Ring mit durchhängenden Seilen, Sandsäcke an Ketten, Plakate, nackte Glühbirne. */
-export function drawBoxingGym(ctx: CanvasRenderingContext2D, t: number): void {
-  // Backsteinwand
-  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, '#120c0a'], [0.5, '#2a1c16'], [1, '#1d1410']]);
-  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-  ctx.lineWidth = 2;
-  for (let y = 60; y < WALL_BOTTOM; y += 20) {
-    line(ctx, 0, y, VIEW_W, y, 2, 'rgba(0,0,0,0.32)');
-    const off = (y / 20) % 2 === 0 ? 0 : 22;
-    for (let x = off; x < VIEW_W; x += 44) line(ctx, x, y, x, y + 20, 2, 'rgba(0,0,0,0.25)');
+/** Gewölbe, Ziegel, Pfeiler und Plakate – ändert sich nie. */
+function boxingWall(ctx: CanvasRenderingContext2D): void {
+  // Backsteinwand: alte Ziegel, oben verrußt, unten feucht
+  bricks(ctx, 0, 0, VIEW_W, WALL_BOTTOM, { seed: 41, base: '#4a2c20', mortar: '#1c120d', bw: 44, bh: 20, vary: 0.18 });
+  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, 'rgba(10,6,5,0.85)'], [0.5, 'rgba(25,16,12,0.45)'], [1, 'rgba(18,12,9,0.6)']]);
+  vgrad(ctx, 0, WALL_BOTTOM - 90, VIEW_W, 90, [[0, 'rgba(30,40,40,0)'], [1, 'rgba(30,40,40,0.35)']]);
+  const r = seeded(43);
+  for (let i = 0; i < 6; i++) {
+    const x = r() * VIEW_W;
+    vgrad(ctx, x, 150, 18 + r() * 30, 300 + r() * 100, [[0, 'rgba(0,0,0,0.22)'], [1, 'rgba(0,0,0,0)']]);
   }
   // Gewölbe: drei Bögen, darüber Dunkel
   for (const cx of [213, 640, 1067]) {
@@ -72,8 +72,10 @@ export function drawBoxingGym(ctx: CanvasRenderingContext2D, t: number): void {
   }
   // Pfeiler
   for (const px of [426, 853]) {
-    vgrad(ctx, px - 30, 0, 60, WALL_BOTTOM, [[0, '#1a110d'], [1, '#2b1d16']]);
-    box(ctx, px - 30, 0, 6, WALL_BOTTOM, 'rgba(255,255,255,0.04)');
+    bricks(ctx, px - 30, 0, 60, WALL_BOTTOM, { seed: px, base: '#3a2419', mortar: '#140d0a', bw: 30, bh: 20, vary: 0.15 });
+    vgrad(ctx, px - 30, 0, 60, WALL_BOTTOM, [[0, 'rgba(8,5,4,0.85)'], [1, 'rgba(20,13,10,0.35)']]);
+    box(ctx, px - 30, 0, 6, WALL_BOTTOM, 'rgba(255,255,255,0.05)');
+    box(ctx, px + 22, 0, 8, WALL_BOTTOM, 'rgba(0,0,0,0.35)');
   }
   // Verblasste Plakate
   const poster = (x: number, y: number, rot: number, head: string, sub: string, col: string) => {
@@ -86,12 +88,22 @@ export function drawBoxingGym(ctx: CanvasRenderingContext2D, t: number): void {
     label(ctx, sub, 0, -4, 12, '#3a2c20', { font: 'Georgia, serif' });
     label(ctx, '1987', 0, 22, 22, '#5b4632');
     box(ctx, -48, 40, 96, 30, 'rgba(60,40,20,0.25)');
+    speckle(ctx, -48, -70, 96, 140, x, 70, 0.1);
     box(ctx, -48, -70, 96, 140, 'rgba(30,18,10,0.45)');
+    // Eselsohr und Reißzwecken
+    poly(ctx, [[48, 70], [30, 70], [48, 52]], '#7d6c52');
+    disc(ctx, -42, -64, 2, '#9e9e9e');
+    disc(ctx, 42, -64, 2, '#9e9e9e');
     ctx.restore();
   };
   poster(426, 300, -0.04, 'KAMPF', 'Kowalski/Brenner', '#8e2b20');
   poster(853, 280, 0.05, 'BOXEN', 'Großer Abend', '#284a6b');
   poster(250, 250, 0.02, 'K.O.!', 'Hafenhalle', '#7a5a14');
+}
+
+/** Kalles Boxkeller: Gewölbekeller, alter Ring mit durchhängenden Seilen, Sandsäcke an Ketten, Plakate, nackte Glühbirne. */
+export function drawBoxingGym(ctx: CanvasRenderingContext2D, t: number): void {
+  wallLayer(ctx, 'gym-boxing-wall', boxingWall);
 
   // Alter Ring hinten rechts
   box(ctx, 930, 470, 320, 34, '#2a2522');
@@ -143,10 +155,18 @@ export function drawBoxingGym(ctx: CanvasRenderingContext2D, t: number): void {
   }
 
   // Boden: Beton, Flecken, Pfütze unter dem Leck
-  vgrad(ctx, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, '#24201d'], [1, '#0e0c0b']]);
-  line(ctx, 0, WALL_BOTTOM, VIEW_W, WALL_BOTTOM, 4, '#3a2c22');
-  mat(ctx, '#2b3036', 'rgba(255,255,255,0.08)');
-  ellipse(ctx, 1010, 592, 46, 7, 'rgba(120,140,160,0.18)');
+  floorLayer(ctx, 'gym-boxing-floor', (c) => {
+    concrete(c, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, { seed: 45, base: '#26211e' });
+    vgrad(c, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, 'rgba(0,0,0,0.05)'], [1, 'rgba(0,0,0,0.6)']]);
+    line(c, 0, WALL_BOTTOM, VIEW_W, WALL_BOTTOM, 4, '#3a2c22');
+    texturedMat(c, '#2b3036', 'rgba(255,255,255,0.08)', 47);
+    ellipse(c, 1010, 592, 46, 7, 'rgba(120,140,160,0.18)');
+    ellipse(c, 1004, 590, 18, 2, 'rgba(255,240,210,0.15)');
+  });
+  // Licht der Birne auf Boden und Matte, Schatten unter Ring und Hocker
+  lightPool(ctx, bx, 610, 300, 55, '255, 214, 150', 0.2 * flick);
+  contactShadow(ctx, 1090, 506, 170, 12, 0.5);
+  contactShadow(ctx, 1170, 558, 60, 7, 0.45);
   // Tropfen aus der Decke
   const dp = cyc(t, 240, 40);
   if (dp < 0.6) {
@@ -165,6 +185,8 @@ export function drawBoxingGym(ctx: CanvasRenderingContext2D, t: number): void {
   const period = 44;
   const strike = Math.floor(t / period) % 2 === 0 ? STRIKES.jab : STRIKES.cross;
   const swing = -wobble(sinceImpact(t, period, strike), 22, 64, 0.05);
+  contactShadow(ctx, 358 + Math.sin(swing) * 480, 600, 44, 7, 0.35);
+  contactShadow(ctx, 130, 600, 40, 6, 0.3);
   bag(ctx, 358, 330, 150, swing + osc(t, 210) * 0.008, '#7b1f1a');
   bag(ctx, 130, 300, 160, osc(t, 190, 1) * 0.03, '#3e2723');
   const pose = strikePose(STANCES.boxing, strike, cyc(t, period));

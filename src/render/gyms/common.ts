@@ -1,4 +1,5 @@
 import { random } from '../../core/rng';
+import { cachedLayer, matFloor } from '../texture';
 import type { Outfit } from '../../sim/types';
 import { FLOOR_Y, VIEW_H, VIEW_W } from '../arena';
 import { shade } from '../color';
@@ -230,4 +231,32 @@ export function vignette(ctx: CanvasRenderingContext2D, a = 0.55): void {
   g.addColorStop(1, `rgba(0,0,0,${a})`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+}
+
+export { bricks, concrete, contactShadow, haze, lightPool, matFloor, planks, speckle, woodFloor } from '../texture';
+
+/** Unbewegliche Wand (0 bis WALL_BOTTOM), einmal gezeichnet und danach als Bild. */
+export function wallLayer(ctx: CanvasRenderingContext2D, key: string, paint: (c: CanvasRenderingContext2D) => void): void {
+  cachedLayer(ctx, key, 0, 0, VIEW_W, WALL_BOTTOM, paint);
+}
+
+/** Unbeweglicher Boden (WALL_BOTTOM bis unten), einmal gezeichnet und danach als Bild. */
+export function floorLayer(ctx: CanvasRenderingContext2D, key: string, paint: (c: CanvasRenderingContext2D) => void): void {
+  cachedLayer(ctx, key, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, paint);
+}
+
+/** Matte wie mat(), aber mit Bahnen, Körnung, Abrieb und sichtbarer Vorderkante. */
+export function texturedMat(ctx: CanvasRenderingContext2D, color: string, edge: string | null, seed: number, y0 = 600, y1 = 700, x0 = 150, x1 = 1130): void {
+  const spread = ((x0 - 60) * (y1 - y0)) / 100;
+  const pts: [number, number][] = [[x0, y0], [x1, y0], [x1 + spread, y1], [x0 - spread, y1]];
+  poly(ctx, [[x0 - spread, y1], [x1 + spread, y1], [x1 + spread, y1 + 6], [x0 - spread, y1 + 6]], shade(color, 0.5));
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (const [x, y] of pts.slice(1)) ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.clip();
+  matFloor(ctx, y0, y1, VIEW_W, { seed, base: color, plank: 150, cross: 1 });
+  ctx.restore();
+  if (edge) poly(ctx, pts, 'rgba(0,0,0,0)', edge, 3);
 }

@@ -2,7 +2,8 @@ import { STYLES } from '../../sim/styles';
 import { POSES, STANCES } from '../poses';
 import { lerpPose } from '../skeleton';
 import {
-  VIEW_H, VIEW_W, WALL_BOTTOM, box, clock, cyc, disc, ellipse, extra, figure, label, line, mat, osc, poly, shadow, vgrad, vignette,
+  VIEW_H, VIEW_W, WALL_BOTTOM, box, bricks, clock, contactShadow, cyc, disc, ellipse, extra, figure, floorLayer, label, lightPool, line,
+  mat, osc, planks, poly, shadow, texturedMat, vgrad, vignette, wallLayer, woodFloor,
 } from './common';
 
 const SHOOTER = extra({ ...STYLES.wrestling.outfit, topColor: '#c62828', bottomColor: '#c62828' }, 0.62);
@@ -16,25 +17,35 @@ function shootPhase(c: number): number {
   return 0;
 }
 
-/** Ringerhalle Nord: alte Schulturnhalle mit Sprossenwand, Kletterseil, hohen Fenstern und Ringermatte. */
-export function drawWrestlingGym(ctx: CanvasRenderingContext2D, t: number): void {
+/** Wand, Paneele und Fenster der Turnhalle – ändert sich nie. */
+function wrestlingWall(ctx: CanvasRenderingContext2D): void {
   // Wand: oben gestrichene Ziegel, unten Holzverkleidung
-  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, '#d9d2bf'], [1, '#c7bea8']]);
-  for (let y = 0; y < 400; y += 18) box(ctx, 0, y, VIEW_W, 1, 'rgba(0,0,0,0.06)');
-  vgrad(ctx, 0, 400, VIEW_W, WALL_BOTTOM - 400, [[0, '#b08a5a'], [1, '#8f6c43']]);
-  for (let x = 0; x < VIEW_W; x += 22) box(ctx, x, 400, 1, WALL_BOTTOM - 400, 'rgba(0,0,0,0.15)');
+  bricks(ctx, 0, 0, VIEW_W, 400, { seed: 71, base: '#d4ccb8', mortar: '#b5ac97', bw: 40, bh: 18, vary: 0.035 });
+  vgrad(ctx, 0, 0, VIEW_W, 400, [[0, 'rgba(60,50,40,0.25)'], [1, 'rgba(60,50,40,0)']]);
+  planks(ctx, 0, 400, VIEW_W, WALL_BOTTOM - 400, { seed: 72, base: '#a07a4c', plank: 22, vertical: true, vary: 0.1 });
+  vgrad(ctx, 0, 400, VIEW_W, WALL_BOTTOM - 400, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(40,25,10,0.3)']]);
   box(ctx, 0, 396, VIEW_W, 6, '#6d5232');
+  box(ctx, 0, 396, VIEW_W, 1.5, 'rgba(255,255,255,0.25)');
 
   // Hohe Fenster mit Lichtbahnen
   for (const wx of [380, 560, 740, 920]) {
     box(ctx, wx, 30, 120, 90, '#cfe8ff');
     vgrad(ctx, wx, 30, 120, 90, [[0, 'rgba(255,255,255,0.7)'], [1, 'rgba(160,200,240,0.4)']]);
+    // Baumkrone draußen, Spiegelung im Glas
+    ellipse(ctx, wx + 30, 110, 40, 24, 'rgba(110,150,90,0.45)');
+    poly(ctx, [[wx + 8, 30], [wx + 40, 30], [wx + 8, 80]], 'rgba(255,255,255,0.35)');
+    box(ctx, wx - 6, 122, 132, 6, '#9a958a');
     box(ctx, wx + 58, 30, 4, 90, '#8a8a80');
     box(ctx, wx, 73, 120, 4, '#8a8a80');
     ctx.strokeStyle = '#7a7a70';
     ctx.lineWidth = 5;
     ctx.strokeRect(wx, 30, 120, 90);
   }
+}
+
+/** Ringerhalle Nord: alte Schulturnhalle mit Sprossenwand, Kletterseil, hohen Fenstern und Ringermatte. */
+export function drawWrestlingGym(ctx: CanvasRenderingContext2D, t: number): void {
+  wallLayer(ctx, 'gym-wrestling-wall', wrestlingWall);
   ctx.save();
   ctx.globalAlpha = 0.1 + 0.025 * osc(t, 700);
   for (const wx of [380, 560, 740, 920]) poly(ctx, [[wx, 120], [wx + 120, 120], [wx + 40, 640], [wx - 120, 640]], '#fffbe6');
@@ -94,20 +105,26 @@ export function drawWrestlingGym(ctx: CanvasRenderingContext2D, t: number): void
   line(ctx, 1064, 532, 1096, 544, 2, 'rgba(0,0,0,0.3)');
 
   // Boden: Hallenparkett, darauf dicke blaue Matte mit rotem Kreis
-  vgrad(ctx, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, '#b98c55'], [1, '#7a5530']]);
-  line(ctx, 0, 576, VIEW_W, 576, 3, '#e8e2d0');
-  mat(ctx, '#0d47a1', null, 596, 708, 134, 1146);
-  mat(ctx, '#1565c0', 'rgba(255,255,255,0.12)', 602, 704, 150, 1130);
-  ctx.strokeStyle = '#d32f2f';
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.ellipse(640, 654, 420, 38, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.ellipse(640, 654, 60, 7, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  floorLayer(ctx, 'gym-wrestling-floor', (c) => {
+    woodFloor(c, WALL_BOTTOM, VIEW_H, VIEW_W, { seed: 73, base: '#b98c55', plank: 34, vary: 0.08 });
+    line(c, 0, 576, VIEW_W, 576, 3, '#e8e2d0');
+    mat(c, '#0d47a1', null, 596, 708, 134, 1146);
+    texturedMat(c, '#1565c0', 'rgba(255,255,255,0.12)', 74, 602, 704, 150, 1130);
+    c.strokeStyle = '#d32f2f';
+    c.lineWidth = 10;
+    c.beginPath();
+    c.ellipse(640, 654, 420, 38, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.55)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(640, 654, 60, 7, 0, 0, Math.PI * 2);
+    c.stroke();
+  });
+  // Fensterlicht fällt auf Parkett und Matte, Schatten unter Matten und Sprossenwand
+  for (const wx of [380, 560, 740, 920]) lightPool(ctx, wx - 40, 630, 90, 30, '255, 251, 230', 0.12 + 0.03 * osc(t, 700));
+  contactShadow(ctx, 1185, 560, 90, 8, 0.4);
+  contactShadow(ctx, 145, 560, 140, 8, 0.35);
 
   // Paar am Shoot-Drill (auf dem Parkett hinten)
   const c = cyc(t, 96);

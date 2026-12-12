@@ -1,6 +1,7 @@
 import { STYLES } from '../../sim/styles';
 import {
-  VIEW_H, VIEW_W, WALL_BOTTOM, box, clock, cyc, disc, ellipse, extra, groundPair, label, line, mat, osc, poly, shadow, vgrad, vignette,
+  VIEW_H, VIEW_W, WALL_BOTTOM, box, clock, concrete, cyc, disc, ellipse, extra, floorLayer, groundPair, label, lightPool, line,
+  matFloor, osc, poly, seeded, shadow, texturedMat, vgrad, vignette, wallLayer,
 } from './common';
 
 const ROLL_A = extra({ ...STYLES.bjj.outfit }, 0.66);
@@ -44,9 +45,10 @@ function sketch(ctx: CanvasRenderingContext2D, x: number, y: number, kind: numbe
   disc(ctx, x + 36, y - 10, 4, '#c62828');
 }
 
-/** No-Gi Lab: helle Halle, Matten bis an die Wand, Whiteboard mit Positionen, Pflanzen, Rundenuhr, rollendes Paar. */
-export function drawBjjGym(ctx: CanvasRenderingContext2D, t: number): void {
-  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, '#f4f6f6'], [1, '#e3e8ea']]);
+/** Wand, Decke, Fenster, Schild, Whiteboard und Wandpolster – ändert sich nie. */
+function bjjWall(ctx: CanvasRenderingContext2D): void {
+  concrete(ctx, 0, 0, VIEW_W, WALL_BOTTOM, { seed: 91, base: '#e9eded' });
+  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, 'rgba(255,255,255,0.4)'], [1, 'rgba(180,190,195,0.25)']]);
   // Deckenpaneele mit LED-Leisten
   box(ctx, 0, 0, VIEW_W, 46, '#dfe4e6');
   for (const x of [120, 470, 820, 1170]) {
@@ -55,7 +57,15 @@ export function drawBjjGym(ctx: CanvasRenderingContext2D, t: number): void {
   }
   // Große Fensterfront oben rechts
   box(ctx, 860, 90, 360, 170, '#b3d4e6');
+  // Stadt draußen im Tageslicht
+  const r = seeded(92);
+  for (let k = 0; k < 9; k++) {
+    const h = 40 + r() * 90;
+    box(ctx, 860 + k * 40, 260 - h, 36, h, k % 2 ? '#8fa9b8' : '#a3bccb');
+    for (let w = 0; w < 4; w++) box(ctx, 866 + k * 40 + (w % 2) * 14, 270 - h + Math.floor(w / 2) * 16, 8, 8, 'rgba(255,255,255,0.35)');
+  }
   vgrad(ctx, 860, 90, 360, 170, [[0, 'rgba(255,255,255,0.5)'], [1, 'rgba(120,170,200,0.3)']]);
+  poly(ctx, [[880, 90], [940, 90], [880, 200]], 'rgba(255,255,255,0.3)');
   for (let i = 1; i < 4; i++) box(ctx, 860 + i * 90, 90, 4, 170, '#90a4ae');
   ctx.strokeStyle = '#90a4ae';
   ctx.lineWidth = 6;
@@ -81,6 +91,25 @@ export function drawBjjGym(ctx: CanvasRenderingContext2D, t: number): void {
   label(ctx, 'Rahmen > Kraft', 300, 316, 16, '#2e7d32', { rotate: 0.03 });
   for (const [x, c] of [[110, '#c62828'], [130, '#1565c0'], [150, '#2e7d32']] as const) box(ctx, x, 336, 14, 5, c);
 
+  // Wandpolster
+  for (let x = 0; x < VIEW_W; x += 80) {
+    box(ctx, x + 2, 420, 76, 140, '#2b3236');
+    vgrad(ctx, x + 2, 420, 76, 140, [[0, 'rgba(255,255,255,0.1)'], [0.3, 'rgba(255,255,255,0.02)'], [1, 'rgba(0,0,0,0.25)']]);
+    box(ctx, x + 2, 420, 76, 6, '#3b4449');
+    box(ctx, x + 8, 430, 4, 120, 'rgba(255,255,255,0.08)');
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 6, 426, 68, 130);
+    ctx.setLineDash([]);
+  }
+  box(ctx, 0, 414, VIEW_W, 6, '#66bb6a');
+}
+
+/** No-Gi Lab: helle Halle, Matten bis an die Wand, Whiteboard mit Positionen, Pflanzen, Rundenuhr, rollendes Paar. */
+export function drawBjjGym(ctx: CanvasRenderingContext2D, t: number): void {
+  wallLayer(ctx, 'gym-bjj-wall', bjjWall);
+
   // Rundenuhr: zählt von 5:00 herunter, Pause in Rot
   const round = 300 * 60;
   const rest = 60 * 60;
@@ -92,21 +121,18 @@ export function drawBjjGym(ctx: CanvasRenderingContext2D, t: number): void {
   label(ctx, txt, 640, 238, 40, resting ? '#ef5350' : '#76ff03', { font: '"Courier New", monospace', glow: resting ? 'rgba(239,83,80,0.8)' : 'rgba(118,255,3,0.8)' });
   clock(ctx, 790, 214, 26, t);
 
-  // Wandpolster
-  for (let x = 0; x < VIEW_W; x += 80) {
-    box(ctx, x + 2, 420, 76, 140, '#2b3236');
-    box(ctx, x + 2, 420, 76, 6, '#3b4449');
-  }
-  box(ctx, 0, 414, VIEW_W, 6, '#66bb6a');
-
   plant(ctx, 470, t, 0);
   plant(ctx, 1210, t, 2);
 
   // Matten bis an die Wand
-  vgrad(ctx, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, '#30373b'], [1, '#1c2124']]);
-  for (let x = -600; x < 1900; x += 200) line(ctx, x, WALL_BOTTOM, 640 + (x - 640) * 1.45, VIEW_H, 2, 'rgba(0,0,0,0.35)', 'butt');
-  line(ctx, 0, 600, VIEW_W, 600, 2, 'rgba(0,0,0,0.35)');
-  mat(ctx, '#3a4348', 'rgba(102,187,106,0.5)');
+  floorLayer(ctx, 'gym-bjj-floor', (c) => {
+    matFloor(c, WALL_BOTTOM, VIEW_H, VIEW_W, { seed: 93, base: '#30373b', plank: 200, cross: 2 });
+    vgrad(c, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.4)']]);
+    texturedMat(c, '#3a4348', 'rgba(102,187,106,0.5)', 94);
+  });
+  // LED-Licht spiegelt sich in den Matten, Schatten an der Wand
+  for (const x of [120, 470, 820, 1170]) lightPool(ctx, x, 610, 170, 30, '255, 255, 255', 0.07);
+  vgrad(ctx, 0, WALL_BOTTOM, VIEW_W, 14, [[0, 'rgba(0,0,0,0.35)'], [1, 'rgba(0,0,0,0)']]);
 
   // Rollendes Paar: Guard → Half Guard → Side Control → Mount
   const stage = Math.floor(t / STAGE) % FLOW.length;

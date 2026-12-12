@@ -4,8 +4,8 @@ import { BODO } from '../fitness/coach';
 import { FITNESS_INTRO, beatGap, createSession, type FitnessKind, type FitnessSession } from '../fitness/sessions';
 import { FITNESS_CAP, FITNESS_ENERGY, trainFitness, type FitnessGain } from '../fitness/train';
 import { STAT_LABELS } from '../progress/labels';
-import { VIEW_H, VIEW_W } from '../render/arena';
 import { drawFigure, type FigureLook } from '../render/figure';
+import { FITNESS_SIGN, drawFitnessHall } from '../render/fitnessScene';
 import { text } from '../render/hud';
 import { STANCES } from '../render/poses';
 import { P, grounded, solvePose, withAngles } from '../render/skeleton';
@@ -18,7 +18,7 @@ import { UI_FONT, footer, inRect, panel, pick, playerLook, speech, wrap, type Re
 
 export type FitnessMode = 'menu' | 'lift' | 'run' | 'result';
 const ITEMS = 3;
-const SIGN = '#4fc3f7';
+const SIGN = FITNESS_SIGN;
 /** So viele Pixel pro Tick wandern die Takt-Marken auf die Trefferlinie zu. */
 const LANE_SPEED = 5;
 
@@ -159,54 +159,6 @@ export class FitnessScreen implements Screen {
   }
 
   // ---------- Zeichnen ----------
-
-  private drawHall(ctx: CanvasRenderingContext2D): void {
-    // Wand
-    const wall = ctx.createLinearGradient(0, 0, 0, 520);
-    wall.addColorStop(0, '#1d2226');
-    wall.addColorStop(1, '#2b3035');
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, VIEW_W, 520);
-    // Spiegel
-    for (let i = 0; i < 4; i++) {
-      const x = 80 + i * 300;
-      ctx.fillStyle = '#3a4650';
-      ctx.fillRect(x, 120, 240, 300);
-      const g = ctx.createLinearGradient(x, 120, x + 240, 420);
-      g.addColorStop(0, 'rgba(255,255,255,0.10)');
-      g.addColorStop(0.5, 'rgba(255,255,255,0.02)');
-      g.addColorStop(1, 'rgba(255,255,255,0.08)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, 120, 240, 300);
-      ctx.strokeStyle = '#90a4ae';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x, 120, 240, 300);
-    }
-    // Leuchtschrift
-    text(ctx, 'EISENWERK', VIEW_W - 60, 70, 40, SIGN, 'right');
-    // Boden: Gummimatten
-    ctx.fillStyle = '#16191c';
-    ctx.fillRect(0, 520, VIEW_W, VIEW_H - 520);
-    ctx.strokeStyle = '#23282c';
-    ctx.lineWidth = 2;
-    for (let x = 0; x < VIEW_W; x += 160) {
-      ctx.beginPath();
-      ctx.moveTo(x, 520);
-      ctx.lineTo(x - 60, VIEW_H);
-      ctx.stroke();
-    }
-    // Hantelständer links hinten
-    ctx.fillStyle = '#455a64';
-    ctx.fillRect(40, 440, 180, 10);
-    ctx.fillRect(48, 450, 8, 80);
-    ctx.fillRect(204, 450, 8, 80);
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = i % 2 ? '#212121' : '#37474f';
-      ctx.beginPath();
-      ctx.arc(64 + i * 26, 430, 11, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
 
   /** Spieler mit Langhantel; lift 0 = Hantel auf der Brust, 1 = über dem Kopf. */
   private drawLifter(ctx: CanvasRenderingContext2D, x: number, y: number, lift: number, look: FigureLook): void {
@@ -378,7 +330,7 @@ export class FitnessScreen implements Screen {
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
-    this.drawHall(ctx);
+    drawFitnessHall(ctx);
     if (this._mode === 'lift' || this._mode === 'run') {
       this.drawPlay(ctx);
       return;

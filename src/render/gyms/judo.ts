@@ -2,8 +2,10 @@ import { STYLES } from '../../sim/styles';
 import { POSES } from '../poses';
 import { lerpPose } from '../skeleton';
 import {
-  VIEW_H, VIEW_W, WALL_BOTTOM, box, cyc, disc, ellipse, extra, figure, glow, label, line, osc, poly, seeded, shadow, vgrad, vignette,
+  VIEW_H, VIEW_W, WALL_BOTTOM, box, contactShadow, cyc, disc, ellipse, extra, figure, floorLayer, glow, label, lightPool, line, osc,
+  planks, poly, seeded, shadow, speckle, vgrad, vignette, wallLayer,
 } from './common';
+import { shade } from '../color';
 
 const TORI = extra({ ...STYLES.judo.outfit }, 0.62);
 const UKE = extra({ ...STYLES.judo.outfit, topColor: '#eceff1', bottomColor: '#263238', skin: '#d9a77f', hair: '#2b2b2b' }, 0.6);
@@ -51,17 +53,21 @@ function garden(ctx: CanvasRenderingContext2D, x: number, w: number, t: number):
   ctx.restore();
 }
 
-/** Dojo Mori: Tatami, Holzbalken, Shoji-Wände mit Blick in den Garten, Kamidana, Andon-Licht, Uchikomi-Paar. */
-export function drawJudoGym(ctx: CanvasRenderingContext2D, t: number): void {
-  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, '#2a1d14'], [1, '#3a291c']]);
-
-  // Shoji-Wand: Garten hinter dem offenen Teil, sonst Papier mit Holzgitter
+/** Shoji-Wand, Balken, Tafel und Schrein – ändert sich nie (der offene Teil bleibt durchsichtig). */
+function judoShoji(ctx: CanvasRenderingContext2D): void {
   const open0 = 840;
   const open1 = 1080;
-  garden(ctx, open0, open1 - open0, t);
   for (let x = 40; x < 1240; x += 120) {
     if (x >= open0 && x < open1) continue;
     box(ctx, x, 160, 120, 380, '#efe6cf');
+    // Reispapier: Fasern und Licht von hinten
+    speckle(ctx, x, 160, 120, 380, x + 7, 90, 0.05);
+    const r = seeded(x);
+    for (let f = 0; f < 10; f++) {
+      const fx = x + r() * 120;
+      const fy = 160 + r() * 380;
+      line(ctx, fx, fy, fx + 6 + r() * 10, fy + (r() - 0.5) * 4, 0.6, 'rgba(160,140,100,0.25)');
+    }
     glow(ctx, x + 60, 340, 150, '255, 230, 180', 0.12);
     for (let i = 1; i < 3; i++) box(ctx, x + i * 40 - 1, 160, 3, 380, '#6d4c33');
     for (let y = 160 + 54; y < 540; y += 54) box(ctx, x, y - 1, 120, 3, '#6d4c33');
@@ -89,25 +95,55 @@ export function drawJudoGym(ctx: CanvasRenderingContext2D, t: number): void {
   for (const zx of [150, 195, 240]) poly(ctx, [[zx, 166], [zx + 6, 166], [zx + 3, 178]], '#f5f5f5');
   disc(ctx, 135, 190, 6, '#2e7d32');
   disc(ctx, 255, 190, 6, '#2e7d32');
+}
+
+/** Tatami in Perspektive: Matten mit Farbschwankung, gewebter Oberfläche und dunklen Stoffkanten. */
+function tatami(ctx: CanvasRenderingContext2D): void {
+  const r = seeded(83);
+  const y0 = WALL_BOTTOM + 6;
+  const xAt = (xb: number, y: number) => 640 + (xb - 640) * (1 + ((y - y0) / (VIEW_H - y0)) * 0.5);
+  box(ctx, 0, WALL_BOTTOM, VIEW_W, 6, '#4e3424');
+  const rows = [y0, 596, 648, VIEW_H];
+  for (let ri = 0; ri < rows.length - 1; ri++) {
+    const ya = rows[ri];
+    const yb = rows[ri + 1];
+    for (let xb = -400 + (ri % 2) * 80; xb < 1700; xb += 160) {
+      const base = r() < 0.5 ? '#a69f72' : '#9d9668';
+      const c = shade(base, 0.92 + r() * 0.14 - (ri === 0 ? 0.06 : 0));
+      poly(ctx, [[xAt(xb, ya), ya], [xAt(xb + 160, ya), ya], [xAt(xb + 160, yb), yb], [xAt(xb, yb), yb]], c);
+      // Gewebe: feine Querlinien
+      for (let y = ya + 3; y < yb; y += 4) line(ctx, xAt(xb, y) + 2, y, xAt(xb + 160, y) - 2, y, 1, 'rgba(70,60,30,0.12)', 'butt');
+      // Stoffkanten (Heri) an den Längsseiten
+      line(ctx, xAt(xb, ya), ya, xAt(xb, yb), yb, 3, '#2b2a22', 'butt');
+    }
+    line(ctx, 0, yb, VIEW_W, yb, 2, 'rgba(60,50,30,0.5)', 'butt');
+  }
+  speckle(ctx, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, 84, 500, 0.04);
+  vgrad(ctx, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, 'rgba(0,0,0,0.1)'], [1, 'rgba(0,0,0,0.35)']]);
+}
+
+/** Dojo Mori: Tatami, Holzbalken, Shoji-Wände mit Blick in den Garten, Kamidana, Andon-Licht, Uchikomi-Paar. */
+export function drawJudoGym(ctx: CanvasRenderingContext2D, t: number): void {
+  wallLayer(ctx, 'gym-judo-back', (c) => {
+    planks(c, 0, 0, VIEW_W, WALL_BOTTOM, { seed: 81, base: '#3a291c', plank: 34, vertical: true, vary: 0.1 });
+    vgrad(c, 0, 0, VIEW_W, WALL_BOTTOM, [[0, 'rgba(20,12,8,0.5)'], [1, 'rgba(20,12,8,0)']]);
+  });
+
+  // Shoji-Wand: Garten hinter dem offenen Teil, sonst Papier mit Holzgitter
+  const open0 = 840;
+  const open1 = 1080;
+  garden(ctx, open0, open1 - open0, t);
+  wallLayer(ctx, 'gym-judo-shoji', judoShoji);
 
   // Tatami
-  vgrad(ctx, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, '#a69f72'], [1, '#7f7a52']]);
-  box(ctx, 0, WALL_BOTTOM, VIEW_W, 6, '#4e3424');
-  ctx.strokeStyle = 'rgba(60,50,30,0.45)';
-  ctx.lineWidth = 2;
-  for (let x = -400; x < 1700; x += 160) {
-    const x1 = 640 + (x - 640) * 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x, WALL_BOTTOM + 6);
-    ctx.lineTo(x1, VIEW_H);
-    ctx.stroke();
-  }
-  for (const y of [596, 648]) line(ctx, 0, y, VIEW_W, y, 2, 'rgba(60,50,30,0.45)');
-  for (let y = WALL_BOTTOM + 12; y < VIEW_H; y += 6) box(ctx, 0, y, VIEW_W, 1, 'rgba(255,255,230,0.05)');
+  floorLayer(ctx, 'gym-judo-floor', tatami);
 
   // Andon-Laterne rechts, flackert leicht
   const fl = 0.85 + 0.15 * osc(t, 37) * osc(t, 13);
   glow(ctx, 1190, 470, 160, '255, 200, 120', 0.35 * fl);
+  lightPool(ctx, 1150, 600, 220, 40, '255, 200, 120', 0.22 * fl);
+  lightPool(ctx, 960, 590, 140, 30, '255, 250, 220', 0.14);
+  contactShadow(ctx, 1190, 560, 34, 5, 0.5);
   box(ctx, 1170, 520, 40, 40, '#3e2a1e');
   box(ctx, 1166, 430, 48, 92, `rgba(255, 228, 170, ${0.7 + 0.25 * fl})`);
   for (const y of [452, 476, 500]) box(ctx, 1166, y, 48, 2, '#5d4030');

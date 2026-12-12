@@ -2,8 +2,8 @@ import { STYLES } from '../../sim/styles';
 import { STANCES, STRIKES } from '../poses';
 import { P, grounded, solvePose, withAngles } from '../skeleton';
 import {
-  VIEW_H, VIEW_W, WALL_BOTTOM, box, cyc, disc, ellipse, extra, figure, glow, label, line, mat, osc, poly, seeded, shadow,
-  sinceImpact, strikePose, vgrad, vignette, wobble,
+  VIEW_H, VIEW_W, WALL_BOTTOM, box, contactShadow, cyc, disc, ellipse, extra, figure, floorLayer, glow, label, lightPool, line, osc,
+  planks, poly, seeded, shadow, sinceImpact, strikePose, texturedMat, vgrad, vignette, wallLayer, wobble, woodFloor,
 } from './common';
 
 const KNEER = extra({ ...STYLES.muaythai.outfit, topColor: '#ef6c00', bottomColor: '#b71c1c' }, 0.62);
@@ -62,6 +62,11 @@ function tire(ctx: CanvasRenderingContext2D, x: number, y: number, w: number): v
   ellipse(ctx, x, y - 5, w * 0.55, 6, '#0b0b0b');
 }
 
+/** Wo der Schatten der schwingenden Thai-Tasche liegt (x-Versatz). */
+function swingShadow(t: number): number {
+  return -wobble(sinceImpact(t, 64, STRIKES.knee), 24, 80, 0.05) * 380;
+}
+
 function thaiBag(ctx: CanvasRenderingContext2D, x: number, angle: number): void {
   ctx.save();
   ctx.translate(x, 140);
@@ -81,12 +86,23 @@ function thaiBag(ctx: CanvasRenderingContext2D, x: number, angle: number): void 
   ctx.restore();
 }
 
-/** Tiger-Camp: offene Holzhalle mit Wellblechdach, Palmen draußen, Deckenventilatoren, Reifen und Seilspringer. */
-export function drawMuayThaiGym(ctx: CanvasRenderingContext2D, t: number): void {
-  // Himmel und Dschungel hinter der offenen Halle
-  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, '#f8a65a'], [0.45, '#f7c98a'], [1, '#e9d6a8']]);
+/** Abendhimmel, Sonne, zwei Hügelketten mit Dschungel – ändert sich nie. */
+function muayThaiSky(ctx: CanvasRenderingContext2D): void {
+  vgrad(ctx, 0, 0, VIEW_W, WALL_BOTTOM, [[0, '#f29a52'], [0.45, '#f7c98a'], [1, '#e9d6a8']]);
+  // Wolkenschleier
+  const r = seeded(61);
+  for (let i = 0; i < 8; i++) ellipse(ctx, r() * VIEW_W, 130 + r() * 140, 90 + r() * 120, 8 + r() * 10, 'rgba(255,240,220,0.35)');
   disc(ctx, 980, 250, 46, 'rgba(255, 240, 200, 0.9)');
   glow(ctx, 980, 250, 200, '255, 220, 150', 0.45);
+  // ferne Hügel, im Dunst
+  ctx.fillStyle = '#9aa77a';
+  ctx.beginPath();
+  ctx.moveTo(0, 360);
+  for (let x = 0; x <= VIEW_W; x += 40) ctx.lineTo(x, 330 + Math.sin(x / 140 + 1) * 24 + Math.sin(x / 47) * 6);
+  ctx.lineTo(VIEW_W, WALL_BOTTOM);
+  ctx.lineTo(0, WALL_BOTTOM);
+  ctx.fill();
+  // naher Dschungel mit Blattwerk
   ctx.fillStyle = '#5b7a3c';
   ctx.beginPath();
   ctx.moveTo(0, 380);
@@ -94,26 +110,47 @@ export function drawMuayThaiGym(ctx: CanvasRenderingContext2D, t: number): void 
   ctx.lineTo(VIEW_W, WALL_BOTTOM);
   ctx.lineTo(0, WALL_BOTTOM);
   ctx.fill();
+  for (let i = 0; i < 160; i++) {
+    const x = r() * VIEW_W;
+    const y = 360 + Math.sin(x / 90) * 18 + r() * 90;
+    ellipse(ctx, x, y, 8 + r() * 14, 5 + r() * 8, r() < 0.5 ? 'rgba(120,160,70,0.5)' : 'rgba(40,70,30,0.45)', r() * 3);
+  }
   vgrad(ctx, 0, 380, VIEW_W, 180, [[0, 'rgba(40,70,30,0)'], [1, 'rgba(40,60,25,0.6)']]);
+}
+
+/** Halbhohe Holzwand, Pfosten und Wellblechdach – ändert sich nie (dazwischen durchsichtig). */
+function muayThaiHall(ctx: CanvasRenderingContext2D): void {
+  planks(ctx, 0, 440, VIEW_W, WALL_BOTTOM - 440, { seed: 62, base: '#7a5232', plank: 28, vertical: true, vary: 0.14 });
+  vgrad(ctx, 0, 440, VIEW_W, WALL_BOTTOM - 440, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(30,15,5,0.4)']]);
+  box(ctx, 0, 436, VIEW_W, 8, '#8d6340');
+  box(ctx, 0, 436, VIEW_W, 2, 'rgba(255,240,200,0.3)');
+  for (const px of [0, 300, 640, 980, 1272]) {
+    planks(ctx, px - 8, 60, 16, WALL_BOTTOM - 60, { seed: px + 3, base: '#5d3e24', plank: 16, vertical: true, vary: 0.08 });
+    box(ctx, px - 8, 60, 4, WALL_BOTTOM - 60, 'rgba(255,230,180,0.14)');
+    box(ctx, px + 4, 60, 4, WALL_BOTTOM - 60, 'rgba(0,0,0,0.25)');
+  }
+  // Wellblech: Wellen, Rostspuren, Schrauben
+  box(ctx, 0, 0, VIEW_W, 64, '#7d8a8f');
+  for (let x = 0; x < VIEW_W; x += 16) {
+    box(ctx, x, 0, 6, 64, 'rgba(0,0,0,0.18)');
+    box(ctx, x + 8, 0, 2, 64, 'rgba(255,255,255,0.12)');
+  }
+  const r = seeded(63);
+  for (let i = 0; i < 14; i++) vgrad(ctx, r() * VIEW_W, 20 + r() * 20, 6 + r() * 14, 44, [[0, 'rgba(140,70,30,0.5)'], [1, 'rgba(140,70,30,0)']]);
+  for (let x = 24; x < VIEW_W; x += 96) disc(ctx, x, 10, 2, '#4b555a');
+  vgrad(ctx, 0, 40, VIEW_W, 24, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.35)']]);
+  planks(ctx, 0, 60, VIEW_W, 14, { seed: 64, base: '#4a321e', plank: 14 });
+  for (let x = 40; x < VIEW_W; x += 160) line(ctx, x, 74, x + 80, 110, 6, '#4a321e', 'butt');
+}
+
+/** Tiger-Camp: offene Holzhalle mit Wellblechdach, Palmen draußen, Deckenventilatoren, Reifen und Seilspringer. */
+export function drawMuayThaiGym(ctx: CanvasRenderingContext2D, t: number): void {
+  wallLayer(ctx, 'gym-muaythai-sky', muayThaiSky);
   palm(ctx, 120, 470, 260, t, 0);
   palm(ctx, 690, 470, 220, t, 1.7);
   palm(ctx, 1180, 470, 280, t, 3.1);
 
-  // Halbhohe Holzwand und Pfosten
-  vgrad(ctx, 0, 440, VIEW_W, WALL_BOTTOM - 440, [[0, '#7a5232'], [1, '#5a3a22']]);
-  for (let x = 0; x < VIEW_W; x += 28) box(ctx, x, 440, 2, WALL_BOTTOM - 440, 'rgba(0,0,0,0.2)');
-  box(ctx, 0, 436, VIEW_W, 8, '#8d6340');
-  for (const px of [0, 300, 640, 980, 1272]) {
-    box(ctx, px - 8, 60, 16, WALL_BOTTOM - 60, '#5d3e24');
-    box(ctx, px - 8, 60, 4, WALL_BOTTOM - 60, 'rgba(255,255,255,0.1)');
-  }
-
-  // Wellblechdach mit Sparren
-  box(ctx, 0, 0, VIEW_W, 64, '#7d8a8f');
-  for (let x = 0; x < VIEW_W; x += 16) box(ctx, x, 0, 6, 64, 'rgba(0,0,0,0.18)');
-  vgrad(ctx, 0, 40, VIEW_W, 24, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.35)']]);
-  box(ctx, 0, 60, VIEW_W, 14, '#4a321e');
-  for (let x = 40; x < VIEW_W; x += 160) line(ctx, x, 74, x + 80, 110, 6, '#4a321e', 'butt');
+  wallLayer(ctx, 'gym-muaythai-hall', muayThaiHall);
 
   // Banner mit Tigerstreifen
   ctx.save();
@@ -140,9 +177,14 @@ export function drawMuayThaiGym(ctx: CanvasRenderingContext2D, t: number): void 
   ctx.restore();
 
   // Boden: Holzdielen und blaue Matte
-  vgrad(ctx, 0, WALL_BOTTOM, VIEW_W, VIEW_H - WALL_BOTTOM, [[0, '#6d4a2c'], [1, '#3e2a18']]);
-  for (let y = WALL_BOTTOM + 10; y < VIEW_H; y += 14) box(ctx, 0, y, VIEW_W, 1, 'rgba(0,0,0,0.2)');
-  mat(ctx, '#1e4f8f', 'rgba(255,255,255,0.15)');
+  floorLayer(ctx, 'gym-muaythai-floor', (c) => {
+    woodFloor(c, WALL_BOTTOM, VIEW_H, VIEW_W, { seed: 65, base: '#6d4a2c', plank: 60, vary: 0.12 });
+    texturedMat(c, '#1e4f8f', 'rgba(255,255,255,0.15)', 66);
+  });
+  // Sonne auf den Dielen, Schatten unter Reifen und Tasche
+  lightPool(ctx, 820, 640, 260, 40, '255, 236, 190', 0.16 + 0.04 * osc(t, 500));
+  contactShadow(ctx, 100, 556, 110, 12, 0.5);
+  contactShadow(ctx, 1090 + swingShadow(t), 590, 36, 6, 0.35);
 
   // Reifenstapel links
   for (let i = 0; i < 4; i++) tire(ctx, 70, 552 - i * 20, 46);

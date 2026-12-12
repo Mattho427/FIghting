@@ -1,6 +1,9 @@
 import { STYLES } from '../../sim/styles';
 import type { StyleId } from '../../sim/types';
+import { drawArena } from '../arena';
 import { drawFigure } from '../figure';
+import { drawFitnessHall } from '../fitnessScene';
+import { drawHomeScene } from '../homeScene';
 import { POSES, STANCES } from '../poses';
 import { solvePose } from '../skeleton';
 import { TRAINER_LOOKS } from '../trainers';
@@ -32,4 +35,16 @@ export function runGymPreview(canvas: HTMLCanvasElement, gym: StyleId, freeze: n
     }
   };
   frame();
+}
+
+/** Entwicklungsansicht der übrigen Kulissen (?scene=arena|home|morning|fitness), angehalten bei Tick 500. */
+export function runScenePreview(canvas: HTMLCanvasElement, scene: string): void {
+  canvas.width = VIEW_W;
+  canvas.height = VIEW_H;
+  canvas.style.width = `${VIEW_W}px`;
+  canvas.style.height = `${VIEW_H}px`;
+  const ctx = canvas.getContext('2d')!;
+  if (scene === 'home' || scene === 'morning') drawHomeScene(ctx, 500, scene === 'morning');
+  else if (scene === 'fitness') drawFitnessHall(ctx);
+  else drawArena(ctx, 500, 0.3, 1);
 }
