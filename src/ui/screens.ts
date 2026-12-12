@@ -3,7 +3,7 @@ import { sound } from '../audio/sound';
 import { AiController } from '../ai/ai';
 import type { Intent, KeyboardInput } from '../core/input';
 import { Animator, drawTurned } from '../render/animator';
-import { Camera, toScreen } from '../render/camera';
+import { Camera, toScreen, visibleX } from '../render/camera';
 import { Ropes } from '../render/ropes';
 import { Fx, bloodDrops, impactY } from '../render/fx';
 import { hitClass } from '../render/motion/reaction';
@@ -221,6 +221,8 @@ export class FightScreen implements Screen {
   private fx = new Fx();
   /** K.o.-Zeitlupe: verbleibende Bildschirm-Ticks und Phase (0 = Animationsschritt). */
   private slowTicks = 0;
+  /** 0..1: wie sehr die vordere Reihe gerade aufspringt (harter Treffer, Niederschlag). */
+  private _cheer = 0;
   private slowPhase = 0;
   /** Animationsschritte (für Zwischenbilder, Kamera und Seile), auch nach Kampfende. */
   private frame = 0;
@@ -317,6 +319,11 @@ export class FightScreen implements Screen {
     return this.setup.crowd ?? 1;
   }
 
+  /** Wie sehr die Zuschauer gerade jubeln (0..1). */
+  get cheer(): number {
+    return this._cheer;
+  }
+
   /** Wie viele Schweißtropfen gerade fliegen. */
   get sweatDrops(): number {
     return this.fx.flying;
@@ -336,6 +343,7 @@ export class FightScreen implements Screen {
         const hy = FLOOR_Y - impactY(cls);
         this.fx.impact(hx, hy, strength, counter);
         if (strength >= 4 || counter) this.camera.kick(0.05);
+        if (strength >= 4) this._cheer = 1;
         const head = cls === 'straight' || cls === 'hook';
         if (strength >= 2 || counter) {
           // Schweiß (und bei sehr harten Kopftreffern Blut) spritzt weg, in Schlagrichtung
@@ -349,6 +357,7 @@ export class FightScreen implements Screen {
         }
         if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50, true);
       }
+      if (e.type === 'knockdown') this._cheer = 1;
       if (e.type === 'whiff' && e.text) this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y - 230, 22, '#90caf9', 40, true);
       if (BIG_EVENTS.has(e.type) && e.text) {
         const good = e.side === 0;
@@ -371,6 +380,7 @@ export class FightScreen implements Screen {
     }
     this.popups = this.popups.filter((p) => p.life > 0);
     this.fx.step(dt);
+    this._cheer *= Math.pow(0.9, dt);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -383,7 +393,7 @@ export class FightScreen implements Screen {
     this.camera.apply(ctx, view);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
     else {
-      drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill);
+      drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill, { view: visibleX(view), cheer: this._cheer });
       this.ropes.drawBack(ctx);
     }
     this.fx.drawFloor(ctx);

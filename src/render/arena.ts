@@ -6,39 +6,57 @@ export const VIEW_W = 1280;
 export const VIEW_H = 720;
 export const FLOOR_Y = 640;
 
-interface Spectator {
+export interface Spectator {
   x: number;
   y: number;
   s: number;
-  shade: number;
   phase: number;
   arms: boolean;
   phone: boolean;
   /** 0 = vorne, 2 = hinten. */
   row: number;
-  /** Helligkeitsstufe innerhalb der Reihe (0 oder 1), damit die Menge nicht einfarbig wirkt. */
-  tone: number;
+  /** Indizes in SKINS, HAIRS, SHIRTS. */
+  skin: number;
+  hair: number;
+  shirt: number;
+  hat: 'none' | 'cap' | 'hood';
+}
+
+/** Gedämpfte Farben: die Halle ist dunkel, die Leute sitzen im Schatten. */
+const SKINS = ['#e0b48e', '#c18a5e', '#8d5a3a', '#5a3824'];
+const HAIRS = ['#1b1512', '#3b2516', '#6b4a2b', '#8a8178'];
+const SHIRTS = ['#2f3b52', '#5a2324', '#2e4a35', '#4d4d52', '#6b5a2a', '#3d2f4f', '#22333a', '#7a6f62', '#1e1e22'];
+/** Wie stark jede Reihe abgedunkelt wird (vorne heller, hinten dunkler). */
+const ROW_LIGHT = [0.62, 0.48, 0.38];
+
+/** Wie weit die vordere Reihe beim Jubeln aufspringt (px). */
+export function crowdLift(row: number, cheer: number): number {
+  return row === 0 ? 12 * cheer : 0;
 }
 
 let crowd: Spectator[] | null = null;
 
-function makeCrowd(): Spectator[] {
+/** Die Zuschauer, immer gleich (feste Saat). */
+export function makeCrowd(): Spectator[] {
   const r = { seed: 1234 };
   const out: Spectator[] = [];
   for (let row = 0; row < 3; row++) {
     const y = 548 - row * 26;
     const n = 30 + row * 4;
     for (let i = 0; i < n; i++) {
+      const hatRoll = random(r);
       out.push({
         x: (i + random(r) * 0.8) * (VIEW_W / n) - 10,
         y: y + random(r) * 8,
         s: 1 - row * 0.12 + random(r) * 0.15,
-        shade: 0.12 + row * -0.025 + random(r) * 0.06,
         phase: random(r) * Math.PI * 2,
         arms: random(r) < 0.25,
         phone: random(r) < 0.08,
         row,
-        tone: i % 2,
+        skin: Math.floor(random(r) * SKINS.length),
+        hair: Math.floor(random(r) * HAIRS.length),
+        shirt: Math.floor(random(r) * SHIRTS.length),
+        hat: hatRoll < 0.14 ? 'cap' : hatRoll < 0.24 ? 'hood' : 'none',
       });
     }
   }
@@ -257,72 +275,117 @@ function arenaFront(ctx: CanvasRenderingContext2D): void {
 }
 
 /**
- * Zuschauer, gebündelt: je Reihe und Helligkeitsstufe ein Pfad für Körper, Haare, Arme, Randlicht.
- * So bleiben es wenige Zeichenaufrufe, auch bei voller Halle.
+ * Zuschauer, gebündelt: je Reihe und Farbe ein Pfad (Kleidung, Haut, Haare), damit es wenige Zeichenaufrufe bleiben.
+ * `view` lässt alle weg, die die Kamera nicht zeigt; `cheer` lässt die vordere Reihe aufspringen.
  */
-function drawCrowd(ctx: CanvasRenderingContext2D, t: number, hype: number, fill: number, lamps: number): void {
+function drawCrowd(ctx: CanvasRenderingContext2D, t: number, hype: number, fill: number, lamps: number, view?: [number, number], cheer = 0): void {
   if (!crowd) crowd = makeCrowd();
-  const shown = crowd.filter((_, i) => ((i * 37) % 100) / 100 < fill);
+  const lo = view ? view[0] - 40 : -Infinity;
+  const hi = view ? view[1] + 40 : Infinity;
+  const shown = crowd.filter((c, i) => ((i * 37) % 100) / 100 < fill && c.x >= lo && c.x <= hi);
   const armsUp = hype > 0.6;
   const phones: { hx: number; hy: number; s: number }[] = [];
-  for (const row of [2, 1, 0]) {
-    const inRow = shown.filter((c) => c.row === row);
-    const pos = inRow.map((c) => {
-      const bob = Math.sin(t * (0.08 + hype * 0.12) + c.phase) * (1.5 + hype * 4);
-      return { c, hx: c.x, hy: c.y - 70 * c.s + bob, s: c.s };
-    });
-    for (const tone of [0, 1]) {
-      const group = pos.filter((p) => p.c.tone === tone);
-      if (group.length === 0) continue;
-      const col = Math.round(255 * (0.15 - row * 0.025 + tone * 0.025));
-      const body = `rgb(${col}, ${col - 2}, ${col + 3})`;
-      // Rumpf, Schultern, Hals, Kopf
-      ctx.fillStyle = body;
-      ctx.beginPath();
-      for (const { hx, hy, s } of group) {
-        ctx.moveTo(hx - 24 * s, hy + 170 * s);
-        ctx.lineTo(hx - 23 * s, hy + 40 * s);
-        ctx.quadraticCurveTo(hx - 22 * s, hy + 18 * s, hx - 8 * s, hy + 16 * s);
-        ctx.lineTo(hx - 4 * s, hy + 16 * s);
-        ctx.lineTo(hx - 4 * s, hy + 6 * s);
-        ctx.lineTo(hx + 4 * s, hy + 6 * s);
-        ctx.lineTo(hx + 4 * s, hy + 16 * s);
-        ctx.lineTo(hx + 8 * s, hy + 16 * s);
-        ctx.quadraticCurveTo(hx + 22 * s, hy + 18 * s, hx + 23 * s, hy + 40 * s);
-        ctx.lineTo(hx + 24 * s, hy + 170 * s);
-        ctx.closePath();
-        ctx.moveTo(hx + 10 * s, hy);
-        ctx.ellipse(hx, hy, 10 * s, 11.5 * s, 0, 0, Math.PI * 2);
-      }
-      ctx.fill();
-      // Haare / Mützen
-      ctx.fillStyle = `rgb(${col - 14}, ${col - 15}, ${col - 12})`;
-      ctx.beginPath();
-      for (const { hx, hy, s } of group) {
-        ctx.moveTo(hx - 10.5 * s, hy - 4 * s);
-        ctx.ellipse(hx, hy - 4 * s, 10.5 * s, 8 * s, 0, Math.PI, 0);
-      }
-      ctx.fill();
-      // Arme hoch
-      const up = group.filter((p) => p.c.arms || armsUp);
-      if (up.length > 0) {
-        ctx.strokeStyle = body;
-        ctx.lineWidth = 7 * (1 - row * 0.12);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (const { c, hx, hy, s } of up) {
-          const lift = Math.sin(t * 0.15 + c.phase) * 8;
-          ctx.moveTo(hx - 16 * s, hy + 30 * s);
-          ctx.lineTo(hx - 24 * s, hy - 18 * s + lift);
-          ctx.moveTo(hx + 16 * s, hy + 30 * s);
-          ctx.lineTo(hx + 22 * s, hy - 14 * s - lift);
-        }
-        ctx.stroke();
-      }
+  /** Füllt einen Pfad je Farbe: `key` wählt die Farbe, `shape` zeichnet eine Person. */
+  const batch = <T extends { c: Spectator }>(items: T[], key: (p: T) => string, shape: (p: T) => void) => {
+    const groups = new Map<string, T[]>();
+    for (const p of items) {
+      const k = key(p);
+      const g = groups.get(k);
+      if (g) g.push(p);
+      else groups.set(k, [p]);
     }
-    // Randlicht von der nächsten Lampe: drei Stufen nach Abstand
+    for (const [color, g] of groups) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const p of g) shape(p);
+      ctx.fill();
+    }
+  };
+  for (const row of [2, 1, 0]) {
+    const light = ROW_LIGHT[row];
+    const jump = crowdLift(row, cheer);
+    const pos = shown.filter((c) => c.row === row).map((c) => {
+      const bob = Math.sin(t * (0.08 + hype * 0.12) + c.phase) * (1.5 + hype * 4);
+      // beim Aufspringen nicht alle gleich hoch
+      const up = jump * (0.6 + 0.4 * Math.abs(Math.sin(c.phase * 3)));
+      return { c, hx: c.x, hy: c.y - 70 * c.s + bob - up, s: c.s };
+    });
+    if (pos.length === 0) continue;
+    const cloth = (p: { c: Spectator }) => shade(SHIRTS[p.c.shirt], light);
+    // Arme hoch (hinter dem Körper), in Ärmelfarbe
+    const up = pos.filter((p) => p.c.arms || armsUp || (row === 0 && cheer > 0.3));
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 7 * (1 - row * 0.12);
+    const byColor = new Map<string, typeof up>();
+    for (const p of up) {
+      const k = cloth(p);
+      byColor.set(k, [...(byColor.get(k) ?? []), p]);
+    }
+    for (const [color, g] of byColor) {
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      for (const { c, hx, hy, s } of g) {
+        const lift = Math.sin(t * 0.15 + c.phase) * 8;
+        ctx.moveTo(hx - 16 * s, hy + 30 * s);
+        ctx.lineTo(hx - 24 * s, hy - 18 * s + lift);
+        ctx.moveTo(hx + 16 * s, hy + 30 * s);
+        ctx.lineTo(hx + 22 * s, hy - 14 * s - lift);
+      }
+      ctx.stroke();
+    }
+    // Rumpf mit Schultern (Kapuzen gehören zum Pullover)
+    batch(pos, cloth, ({ c, hx, hy, s }) => {
+      // unten endet alles an der Absperrung (der Boden darüber verdeckt den Rest)
+      const foot = Math.min(hy + 170 * s, 562);
+      ctx.moveTo(hx - 24 * s, foot);
+      ctx.lineTo(hx - 23 * s, hy + 40 * s);
+      ctx.quadraticCurveTo(hx - 22 * s, hy + 18 * s, hx - 8 * s, hy + 16 * s);
+      ctx.lineTo(hx + 8 * s, hy + 16 * s);
+      ctx.quadraticCurveTo(hx + 22 * s, hy + 18 * s, hx + 23 * s, hy + 40 * s);
+      ctx.lineTo(hx + 24 * s, foot);
+      ctx.closePath();
+      if (c.hat === 'hood') {
+        ctx.moveTo(hx + 13 * s, hy - 1 * s);
+        ctx.ellipse(hx, hy - 1 * s, 13 * s, 15 * s, 0, 0, Math.PI * 2);
+      }
+    });
+    // die hinterste Reihe liegt fast im Dunkeln: dort nur Umrisse (spart Zeichenzeit)
+    const detail = row < 2;
+    // Kragen-Schatten
+    if (detail) {
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath();
+      for (const { hx, hy, s } of pos) {
+        ctx.moveTo(hx - 8 * s, hy + 16 * s);
+        ctx.quadraticCurveTo(hx, hy + 24 * s, hx + 8 * s, hy + 16 * s);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    // Hals und Kopf in Hautfarbe
+    batch(pos, (p) => shade(SKINS[p.c.skin], light * 0.9), ({ c, hx, hy, s }) => {
+      ctx.rect(hx - 4 * s, hy + 6 * s, 8 * s, 10 * s);
+      const r = c.hat === 'hood' ? 8.5 : 10;
+      ctx.moveTo(hx + r * s, hy);
+      ctx.ellipse(hx, hy, r * s, (r + 1.5) * s, 0, 0, Math.PI * 2);
+    });
+    // Haare (nicht unter Kapuze oder Mütze)
+    if (detail) batch(pos.filter((p) => p.c.hat === 'none'), (p) => shade(HAIRS[p.c.hair], light), ({ hx, hy, s }) => {
+      ctx.moveTo(hx - 10.5 * s, hy - 3 * s);
+      ctx.ellipse(hx, hy - 3 * s, 10.5 * s, 8 * s, 0, Math.PI, 0);
+    });
+    // Mützen mit Schirm
+    batch(pos.filter((p) => p.c.hat === 'cap'), (p) => shade(SHIRTS[(p.c.shirt + 3) % SHIRTS.length], light * 1.1), ({ c, hx, hy, s }) => {
+      const dir = c.phase > Math.PI ? 1 : -1;
+      ctx.moveTo(hx - 11 * s, hy - 3 * s);
+      ctx.ellipse(hx, hy - 3 * s, 11 * s, 9 * s, 0, Math.PI, 0);
+      ctx.rect(dir > 0 ? hx : hx - 18 * s, hy - 4 * s, 18 * s, 3 * s);
+    });
+    // Randlicht von der nächsten Lampe: drei Stufen nach Abstand;
+    // flache Enden, denn runde Kappen an hunderten kurzer Striche kosten spürbar Zeit
     ctx.lineWidth = 2 * (1 - row * 0.12);
-    for (let band = 0; band < 3; band++) {
+    ctx.lineCap = 'butt';
+    for (let band = 0; band < (detail ? 3 : 0); band++) {
       ctx.strokeStyle = `rgba(255, 205, 140, ${(0.1 + band * 0.14) * lamps})`;
       ctx.beginPath();
       for (const { hx, hy, s } of pos) {
@@ -365,8 +428,9 @@ function drawCrowd(ctx: CanvasRenderingContext2D, t: number, hype: number, fill:
 /**
  * Lagerhallen-Hintergrund mit Zuschauern, Lampen und Matte. `t` in Ticks, `hype` 0..1 bewegt die Menge,
  * `fill` 0..1 ist der Anteil der besetzten Plätze (Karriere: je bekannter, desto voller).
+ * `opts.view` ist der sichtbare Welt-x-Bereich (Kamera), `opts.cheer` 0..1 lässt die vordere Reihe aufspringen.
  */
-export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fill = 1): void {
+export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fill = 1, opts: { view?: [number, number]; cheer?: number } = {}): void {
   cachedLayer(ctx, 'arena-back', 0, 0, VIEW_W, 560, arenaBack);
   // Lampen: Birne flackert; kurze Aussetzer dunkeln den Kegel ab
   let lampLight = 0;
@@ -389,7 +453,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fi
     ctx.fill();
   }
 
-  drawCrowd(ctx, t, hype, fill, lampLight);
+  drawCrowd(ctx, t, hype, fill, lampLight, opts.view, opts.cheer ?? 0);
   // Absperrung: Holzbohlen auf Böcken
   ctx.fillStyle = '#2e2116';
   ctx.fillRect(0, 548, VIEW_W, 14);

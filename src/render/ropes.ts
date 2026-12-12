@@ -45,7 +45,8 @@ export class Ropes {
   /** Hinten: Pfosten, hintere und seitliche Seile (hinter den Kämpfern). */
   drawBack(ctx: CanvasRenderingContext2D): void {
     for (const [x, y] of [...BACK, ...FRONT]) post(ctx, x, y, y === 700 ? 1 : 0.8);
-    rope(ctx, BACK[0], BACK[1], 0, 3, 1, 0.85);
+    // hinten und vorn ohne Glanzkante: lange Striche über die ganze Breite kosten Zeichenzeit
+    rope(ctx, BACK[0], BACK[1], 0, 3, 1, 0);
     // seitlich: vom hinteren zum vorderen Pfosten, nach außen ausgebeult
     rope(ctx, BACK[0], FRONT[0], -this.bulge[0], 3, 1, 0.9);
     rope(ctx, BACK[1], FRONT[1], this.bulge[1], 3, 1, 0.9);
@@ -53,11 +54,11 @@ export class Ropes {
 
   /** Vorn: die vorderen Seile, schmal und durchscheinend, damit man die Kämpfer gut sieht. */
   drawFront(ctx: CanvasRenderingContext2D): void {
-    rope(ctx, FRONT[0], FRONT[1], 0, 2, 0.5, 1);
+    rope(ctx, FRONT[0], FRONT[1], 0, 2, 0.5, 0);
   }
 }
 
-/** Drei Seile zwischen zwei Mattenpunkten; `bulge` schiebt die Mitte waagrecht. */
+/** Drei Seile zwischen zwei Mattenpunkten; `bulge` schiebt die Mitte waagrecht. `light` 0 lässt die Glanzkante weg. */
 function rope(ctx: CanvasRenderingContext2D, a: [number, number], b: [number, number], bulge: number, width: number, alpha: number, light: number): void {
   const colors = ['#8e1b1b', '#d8d2c8', '#8e1b1b'];
   ctx.globalAlpha = alpha;
@@ -72,6 +73,7 @@ function rope(ctx: CanvasRenderingContext2D, a: [number, number], b: [number, nu
     ctx.moveTo(a[0], a[1] - h);
     ctx.quadraticCurveTo(mx, my + SAG, b[0], b[1] - h);
     ctx.stroke();
+    if (light <= 0) return;
     // Glanzkante oben
     ctx.lineWidth = Math.min(width, 1);
     ctx.strokeStyle = `rgba(${shade},${shade},${shade},0.25)`;
