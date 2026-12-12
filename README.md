@@ -71,15 +71,31 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
   - Samstags ist vor dem Underground viel los.
 - **Ton:** leise Schritte beim Laufen; die Pfeiltasten piepen in der Stadt nicht mehr.
 
+## Etappe 6: Einfachere Steuerung
+
+- **Jede Taste hat einen festen Job:**
+  - J, K und L schlagen; am Boden setzt L die Submission an.
+  - I greift; das Spiel sucht die passende Technik aus:
+    - im Stand: Clinch, oder Takedown, wenn du dabei auf den Gegner zuläufst;
+    - im Clinch: Takedown oder Wurf;
+    - am Boden: Pass, Sweep oder Befreien.
+  - Die Leertaste wehrt ab.
+  - ↑ bringt dich raus: halten löst den Clinch, tippen steht vom Boden auf.
+- **Abwehr am Boden ist Timing:** Der Zeitbalken einer gegnerischen Aktion hat eine gelbe Zone. Leertaste in der Zone wehrt ab, davor ist sie zu früh. Die Richtung spielt keine Rolle mehr.
+- **Sprawl:** Das Zeitfenster ist etwas großzügiger.
+- **Submission:** Ein Ring gibt den Takt vor; nach jedem Druck steht da „GUT“, „ZU SCHNELL“ oder „ZU LANGSAM“.
+- **Hinweisleiste:** Unten im Kampf zeigt eine Leiste höchstens vier Tasten mit dem, was sie gerade tun, z. B. welche Submission L gerade ansetzt.
+- **Alte Kombos:** ↓+I, ↑+I und ↓+K/L funktionieren weiter, stehen aber nicht mehr im Hinweis. Nur Guard ziehen (BJJ) bleibt ↓+I im Clinch.
+
 ## Steuerung
 
 | Lage | Tasten |
 |---|---|
-| Stand | ←/→ bewegen · J leicht · K schwer · L Kick/Haken · ↓ ducken · ↓+K/L Varianten · Leertaste blocken |
-| Greifen | I Clinch · ↓+I Takedown · Sprawl: Leertaste kurz bevor der Takedown ankommt |
-| Clinch | I Takedown/Wurf · ↓+I Guard ziehen (BJJ) · J/K/L kurze Schläge, Knie · vom Gegner weg halten: lösen |
-| Boden | I Pass/Sweep/Befreien (mit ←/→ Richtung) · L Submission · J/K Schläge · ↑+I aufstehen · Leertaste + gleiche Richtung wie der Gegner: abwehren |
-| Submission | J im Rhythmus drücken (Hämmern zählt kaum) |
+| Stand | ←/→ bewegen · J leicht · K schwer · L Kick · ↓ ducken · Leertaste blocken |
+| Greifen | I Clinch · zum Gegner laufen + I Takedown · Sprawl: Leertaste, wenn er schießt |
+| Clinch | I Takedown/Wurf · ↓+I Guard ziehen (BJJ) · J/K/L kurze Schläge, Knie · ↑ halten: lösen |
+| Boden | I Pass/Sweep/Befreien · L Submission · J/K Schläge · ↑ aufstehen · Leertaste in der gelben Zone: abwehren |
+| Submission | im Takt des Rings drücken (Hämmern zählt kaum) |
 | Stadt | Pfeiltasten laufen (auch schräg) · Enter/Leertaste/J hinein · Tab Stadtplan · Esc Titelbild |
 | Allgemein | Esc Pause · M Ton laut/leise/aus |
 
@@ -98,4 +114,4 @@ node tests/e2e/week.mjs http://localhost:5173/     # Browser-Test Woche: Angebot
 
 `?gym=boxing` (oder ein anderer Stil) zeigt die Kulisse eines Gyms, `&t=30` hält sie bei einem festen Zeitpunkt an.
 
-Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und die Stadt (`townScene`, `townFigure`) auf Canvas, `src/town` die Stadt als Daten (Gebäude, Hindernisse, Treffpunkte), Laufen mit Kollision und wer wo steht, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2), `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3) und `docs/superpowers/specs/2026-12-12-stadt-design.md` (Etappe 5).
+Aufbau: `src/sim` deterministische Simulation (60 Ticks/s, Stile als Daten in `src/sim/styles`), `src/ai` Computergegner, `src/render` Skelett-Figuren, Arena, HUD, Gym-Kulissen (`src/render/gyms`) und die Stadt (`townScene`, `townFigure`) auf Canvas, `src/town` die Stadt als Daten (Gebäude, Hindernisse, Treffpunkte), Laufen mit Kollision und wer wo steht, `src/drills` Übungen auf der echten Simulation, `src/progress` Profil, Techniken, Ränge und Training, `src/gyms` Gyms und Trainer, `src/audio` Ton (Geräusche aus Kampf-Ereignissen, Musik als Schrittmuster, Web-Audio-Klangerzeugung), `src/career` Karriere (Woche, Energie, Angebote, Kampfabend, die zwölf Gegner), `src/save` Speichern (Datenbank oder Browser), `src/ui` Bildschirme. Design: `docs/superpowers/specs/2026-12-10-kampf-kern-design.md` (Etappe 1), `docs/superpowers/specs/2026-12-10-gyms-training-design.md` (Etappe 2), `docs/superpowers/specs/2026-12-11-karriere-design.md` (Etappe 3) `docs/superpowers/specs/2026-12-12-stadt-design.md` (Etappe 5) und `docs/superpowers/specs/2026-12-12-steuerung-design.md` (Etappe 6).
