@@ -66,6 +66,20 @@ describe('fitness-ertrag', () => {
     expect(decayMuscle(p)).toBe(0);
   });
 
+  test('morgenmeldung nennt den muskelabbau, aber nur wenn wirklich etwas schwindet', () => {
+    const p = fresh();
+    trainFitness(p, 'lift', 1);
+    for (let d = 0; d < 6; d++) {
+      sleep(p);
+      expect(p.career.news.some((n) => n.includes('Muskeln'))).toBe(false);
+    }
+    sleep(p);
+    expect(p.career.news.some((n) => n.includes('Muskeln') && n.includes('Krafttraining'))).toBe(true);
+    const q = fresh();
+    for (let d = 0; d < 9; d++) sleep(q);
+    expect(q.career.news.some((n) => n.includes('Muskeln'))).toBe(false);
+  });
+
   test('training zählt für revanche-sperren wie gym-training', () => {
     const p = fresh();
     p.career.blocks = { kralle: { untilDay: 10, units: 0 } };

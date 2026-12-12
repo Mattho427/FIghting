@@ -1,5 +1,5 @@
 import { emptyButtons, type Buttons, type Intent } from '../src/core/input';
-import { FITNESS_INTRO, createSession, type FitnessSession } from '../src/fitness/sessions';
+import { FITNESS_INTRO, beatGap, createSession, type FitnessSession } from '../src/fitness/sessions';
 
 function press(keys: Partial<Buttons>): Intent {
   return { held: { ...emptyButtons(), ...keys }, pressed: { ...emptyButtons(), ...keys } };
@@ -76,4 +76,14 @@ describe('fitness-taktspiele', () => {
     expect(late(9)).toBe(0);
     expect(late(-9)).toBe(0);
   });
+});
+
+test('beatGap: abstand der anstehenden takte, nach dem letzten takt bleibt der letzte abstand', () => {
+  const run = createSession('run');
+  const b = run.beats;
+  expect(beatGap(b, 0)).toBe(b[1] - b[0]);
+  expect(beatGap(b, b[5] - 1)).toBe(b[5] - b[4]);
+  const last = b[b.length - 1] - b[b.length - 2];
+  expect(beatGap(b, b[b.length - 1] + 20)).toBe(last);
+  expect(last).toBeLessThan(b[1] - b[0]);
 });

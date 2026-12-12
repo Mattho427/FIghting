@@ -148,7 +148,7 @@ export class HubScreen implements Screen {
 
   private info(e: HubEntry): [string, string, string] {
     if (e === 'underground') return ['UNDERGROUND', 'Rangliste, Angebote des Veranstalters, Kampfabend am Samstag', 'Trainingskampf: freie Wahl von Stil und Stärke, kein Fortschritt'];
-    if (e === 'fitness') return ['EISENWERK', 'Bodo · Fitnessstudio', 'Krafttraining: Kraft und Muskeln · Kardio: Kondition · je 25 Energie'];
+    if (e === 'fitness') return ['EISENWERK', 'Bodo · Fitnessstudio', 'Krafttraining: Schlagkraft und Muskeln · Kardio: Kondition · je 25 Energie'];
     if (e === 'home') return ['ZUHAUSE', 'Bett, Spind und Kalender', 'Schlafen beendet den Tag · im Spind legst du fest, was auf J, K, L liegt'];
     const g = GYMS[e];
     const p = activeProfile(this.ctx);

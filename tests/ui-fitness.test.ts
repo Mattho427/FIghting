@@ -103,3 +103,20 @@ test('esc im menü geht zurück', () => {
 test('im studio läuft die gym-musik', () => {
   expect(sceneFor('fitness')).toBe('gym');
 });
+
+test('im taktspiel sind die tasten still (kein menü-klick), im menü nicht', () => {
+  const { ctx, k, back } = setup();
+  let s: Screen = new FitnessScreen(ctx, back);
+  expect(s.quietKeys).toBeFalsy();
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  expect((s as FitnessScreen).mode).toBe('run');
+  expect(s.quietKeys).toBe(true);
+});
+
+test('beschriftung: krafttraining bringt schlagkraft und muskeln', () => {
+  const { ctx, back } = setup();
+  const f = fakeCtx();
+  new FitnessScreen(ctx, back).draw(f.ctx);
+  expect(f.texts.join(' | ')).toContain('Schlagkraft + Muskeln');
+});

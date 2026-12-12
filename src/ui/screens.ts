@@ -21,6 +21,8 @@ export interface Screen {
   tick(input: KeyboardInput): Screen | null;
   draw(ctx: CanvasRenderingContext2D): void;
   click?(x: number, y: number): Screen | null;
+  /** true, solange Pfeil- und Lauftasten gespielt werden (Taktspiel): dann kein Menü-Klickton. */
+  readonly quietKeys?: boolean;
 }
 
 export type FightMode = 'quick' | 'underground' | 'sparring' | 'career';

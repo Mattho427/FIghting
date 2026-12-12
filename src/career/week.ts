@@ -144,7 +144,8 @@ export function sleep(p: FighterProfile): void {
   }
   c.day += 1;
   c.energy = c.recovery.shift() ?? 100;
-  decayMuscle(p);
+  const lost = decayMuscle(p);
+  if (lost > 0) news.push(`Seit über einer Woche kein Krafttraining: Muskeln −${lost} (jetzt ${Math.round(p.fitness.muscle)}).`);
   if (weekdayOf(c) === 0) {
     c.offers = [];
     const idle = weekOf(c) - 1 - c.lastFightWeek;

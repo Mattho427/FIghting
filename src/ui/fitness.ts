@@ -1,7 +1,7 @@
 import type { KeyboardInput } from '../core/input';
 import { energyFactor } from '../career/week';
 import { BODO } from '../fitness/coach';
-import { FITNESS_INTRO, createSession, type FitnessKind, type FitnessSession } from '../fitness/sessions';
+import { FITNESS_INTRO, beatGap, createSession, type FitnessKind, type FitnessSession } from '../fitness/sessions';
 import { FITNESS_CAP, FITNESS_ENERGY, trainFitness, type FitnessGain } from '../fitness/train';
 import { STAT_LABELS } from '../progress/labels';
 import { VIEW_H, VIEW_W } from '../render/arena';
@@ -57,6 +57,10 @@ export class FitnessScreen implements Screen {
 
   get mode(): FitnessMode {
     return this._mode;
+  }
+
+  get quietKeys(): boolean {
+    return this._mode === 'lift' || this._mode === 'run';
   }
 
   get session(): FitnessSession | null {
@@ -119,7 +123,7 @@ export class FitnessScreen implements Screen {
         this.seenGood = s.good;
         this.lastGoodAt = s.tick;
       }
-      if (s.kind === 'run' && s.tick > FITNESS_INTRO - 30) this.runPhase += Math.PI / this.currentGap(s);
+      if (s.kind === 'run' && s.tick > FITNESS_INTRO - 30) this.runPhase += Math.PI / beatGap(s.beats, s.tick);
       if (s.done) this.finish();
       return null;
     }
@@ -152,13 +156,6 @@ export class FitnessScreen implements Screen {
       this.index = i;
     }
     return null;
-  }
-
-  /** Abstand zwischen den Takten, die gerade anstehen. */
-  private currentGap(s: FitnessSession): number {
-    const b = s.beats;
-    const i = Math.max(1, b.findIndex((v) => v >= s.tick));
-    return i <= 0 || i >= b.length ? b[b.length - 1] - b[b.length - 2] : b[i] - b[i - 1];
   }
 
   // ---------- Zeichnen ----------
@@ -408,7 +405,7 @@ export class FitnessScreen implements Screen {
       const sel = i === this.index;
       panel(ctx, r, sel, 0.82);
       text(ctx, this.label(i), r.x + 18, r.y + r.h / 2 + 1, 24, sel ? '#ffffff' : '#cfcfcf', 'left');
-      if (i < 2) text(ctx, i === 0 ? `Kraft + Muskeln · ${FITNESS_ENERGY} Energie` : `Kondition · ${FITNESS_ENERGY} Energie`,
+      if (i < 2) text(ctx, i === 0 ? `${STAT_LABELS.power} + Muskeln · ${FITNESS_ENERGY} Energie` : `Kondition · ${FITNESS_ENERGY} Energie`,
         r.x + r.w - 14, r.y + r.h / 2 + 1, 14, '#9e9e9e', 'right', UI_FONT, false);
     }
     this.drawStats(ctx, { x: 60, y: 430, w: 420, h: 136 });

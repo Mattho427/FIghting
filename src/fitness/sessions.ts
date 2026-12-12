@@ -115,6 +115,14 @@ class Session implements FitnessSession {
   }
 }
 
+/** Abstand der Takte, die bei tick anstehen; nach dem letzten Takt bleibt es beim letzten Abstand. */
+export function beatGap(beats: readonly number[], tick: number): number {
+  const i = beats.findIndex((v) => v >= tick);
+  if (i === -1) return beats[beats.length - 1] - beats[beats.length - 2];
+  const k = Math.max(1, i);
+  return beats[k] - beats[k - 1];
+}
+
 export function createSession(kind: FitnessKind): FitnessSession {
   return new Session(kind);
 }
