@@ -381,11 +381,11 @@ function drawCrowd(ctx: CanvasRenderingContext2D, t: number, hype: number, fill:
       ctx.ellipse(hx, hy - 3 * s, 11 * s, 9 * s, 0, Math.PI, 0);
       ctx.rect(dir > 0 ? hx : hx - 18 * s, hy - 4 * s, 18 * s, 3 * s);
     });
-    // Randlicht von der nächsten Lampe: drei Stufen nach Abstand;
+    // Randlicht von der nächsten Lampe (nur vordere Reihe): drei Stufen nach Abstand;
     // flache Enden, denn runde Kappen an hunderten kurzer Striche kosten spürbar Zeit
     ctx.lineWidth = 2 * (1 - row * 0.12);
     ctx.lineCap = 'butt';
-    for (let band = 0; band < (detail ? 3 : 0); band++) {
+    for (let band = 0; band < (row === 0 ? 3 : 0); band++) {
       ctx.strokeStyle = `rgba(255, 205, 140, ${(0.1 + band * 0.14) * lamps})`;
       ctx.beginPath();
       for (const { hx, hy, s } of pos) {
