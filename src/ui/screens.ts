@@ -6,7 +6,7 @@ import { Animator } from '../render/animator';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
 import type { Accessory } from '../render/accessories';
 import { drawFigure } from '../render/figure';
-import { FONT, controlsHint, drawHud, newHudState, text, type HudState } from '../render/hud';
+import { FONT, controlHints, drawControlHints, drawHud, newHudState, text, type HudState } from '../render/hud';
 import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
 import { createMatchFromDefs, stepMatch } from '../sim/match';
@@ -173,11 +173,11 @@ export class SelectScreen implements Screen {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(140, 574, VIEW_W - 280, 126);
     const lines = [
-      'STAND:  ← → bewegen   J leicht   K schwer   L Kick/Haken   ↓ ducken   LEERTASTE blocken',
-      'GREIFEN:  I Clinch   ↓+I Takedown   –   Sprawl: LEERTASTE kurz bevor der Takedown ankommt',
-      'CLINCH:  I Takedown/Wurf   ↓+I Guard ziehen   J/K/L kurze Schläge, Knie   weg halten: lösen',
-      'BODEN:  I Pass/Sweep/Befreien   L Submission   J/K Schläge   ↑+I Aufstehen   LEERTASTE + ←/→ Abwehr',
-      'SUBMISSION:  im Rhythmus J drücken   ·   ESC im Kampf: Pause',
+      'STAND:  ← → bewegen   J leicht   K schwer   L Kick   ↓ ducken   LEERTASTE blocken',
+      'GREIFEN:  I Clinch   zum Gegner laufen + I Takedown   –   LEERTASTE, wenn er schießt: Sprawl',
+      'CLINCH:  J/K/L kurze Schläge, Knie   I Takedown/Wurf   ↑ halten: lösen   (BJJ: ↓+I Guard ziehen)',
+      'BODEN:  I Pass/Sweep/Befreien   L Submission   J/K Schläge   ↑ aufstehen   LEERTASTE in der gelben Zone',
+      'SUBMISSION:  im Takt des Rings drücken   ·   ESC im Kampf: Pause',
     ];
     lines.forEach((l, i) => text(ctx, l, VIEW_W / 2, 592 + i * 22, 15, '#eeeeee', 'center', UI, false));
   }
@@ -351,11 +351,11 @@ export class FightScreen implements Screen {
       text(ctx, p.text, p.x, p.y, p.size * grow, p.color);
     }
     ctx.globalAlpha = 1;
-    const hint = controlsHint(m, 0);
-    if (hint) {
+    const hints = controlHints(m, 0);
+    if (hints.length > 0) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(0, VIEW_H - 30, VIEW_W, 30);
-      text(ctx, hint, VIEW_W / 2, VIEW_H - 15, 15, '#e0e0e0', 'center', UI, false);
+      ctx.fillRect(0, VIEW_H - 34, VIEW_W, 34);
+      drawControlHints(ctx, hints, VIEW_H - 17);
     }
     if (this.intro > 0 && !this.paused) {
       const spar = this.mode === 'sparring';

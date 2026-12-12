@@ -17,7 +17,7 @@ import { ACCENT, UI_FONT, appearanceLook, backdrop, drawFighterIdle, footer, hea
 export const LOCKER_SLOTS: SlotId[] = ['j', 'k', 'l', 'downK', 'downL', 'clinchJ', 'clinchK', 'clinchL', 'shoot', 'clinchTakedown', 'pullGuard'];
 const SLOT_LABEL: Record<SlotId, string> = {
   j: 'J', k: 'K', l: 'L', downK: '↓ + K', downL: '↓ + L', clinchJ: 'Clinch J', clinchK: 'Clinch K', clinchL: 'Clinch L',
-  shoot: 'Shoot ↓ + I', clinchTakedown: 'Clinch I', pullGuard: 'Clinch ↓ + I',
+  shoot: 'Shoot: zum Gegner + I', clinchTakedown: 'Clinch I', pullGuard: 'Clinch ↓ + I',
 };
 const SUB_ORDER = Object.keys(SUB_NAMES) as SubFamily[];
 

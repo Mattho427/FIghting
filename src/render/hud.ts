@@ -1,5 +1,5 @@
 import { labelColor } from './color';
-import { POSITIONS } from '../sim/ground';
+import { POSITIONS, availableSub, defenseZoneStart } from '../sim/ground';
 import { SUBMISSIONS } from '../sim/submission';
 import type { Fighter, Match, Side } from '../sim/types';
 import { VIEW_W } from './arena';
@@ -112,28 +112,28 @@ function drawPending(ctx: CanvasRenderingContext2D, m: Match, player: Side): voi
   const p = m.ground!.pending!;
   const names: Record<string, string> = { advance: 'PASS', sweep: 'SWEEP', escape: 'BEFREIEN', standup: 'AUFSTEHEN', submission: 'SUBMISSION' };
   const k = p.frame / p.window;
+  const zone = defenseZoneStart(p.window) / p.window;
   const y = 172;
-  // Zeitbalken
+  const bx = VIEW_W / 2 - 150;
+  // Zeitbalken mit gelb markierter Abwehrzone
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(VIEW_W / 2 - 150, y + 30, 300, 8);
+  ctx.fillRect(bx, y + 30, 300, 8);
+  ctx.fillStyle = 'rgba(255, 213, 79, 0.45)';
+  ctx.fillRect(bx + 300 * zone, y + 30, 300 * (1 - zone), 8);
   ctx.fillStyle = p.by === player ? '#66bb6a' : '#ef5350';
-  ctx.fillRect(VIEW_W / 2 - 150, y + 30, 300 * (1 - k), 8);
+  ctx.fillRect(bx, y + 30, 300 * k, 8);
   if (p.by === player) {
-    text(ctx, `${names[p.kind]} ${p.dirKey === 'right' ? '→' : '←'}`, VIEW_W / 2, y, 30, '#a5d6a7');
+    text(ctx, names[p.kind], VIEW_W / 2, y, 30, '#a5d6a7');
     return;
   }
-  // Gegneraktion: Pfeil erscheint nach kurzer Verzögerung (wer den Körper liest, ist schneller)
-  const reveal = k >= 0.35;
-  const label = `${names[p.kind]}!`;
-  text(ctx, label, VIEW_W / 2, y - 6, 30, '#ef9a9a');
+  text(ctx, `${names[p.kind]}!`, VIEW_W / 2, y - 6, 30, '#ef9a9a');
   if (p.defense) {
-    text(ctx, p.defense === 'ok' ? 'ABWEHR GESETZT' : 'ZU FRÜH', VIEW_W / 2, y + 56, 20, '#ffffff', 'center', UI);
-  } else if (reveal) {
-    const arrow = p.dirKey === 'right' ? '→' : '←';
+    text(ctx, p.defense === 'ok' ? 'ABWEHR GESETZT' : 'ZU FRÜH', VIEW_W / 2, y + 60, 22, p.defense === 'ok' ? '#a5d6a7' : '#ef5350', 'center', UI);
+  } else if (k >= zone) {
     const pulse = 1 + Math.sin(m.tick * 0.8) * 0.08;
-    text(ctx, `LEERTASTE + ${arrow}`, VIEW_W / 2, y + 60, 28 * pulse, '#ffeb3b');
+    text(ctx, 'LEERTASTE!', VIEW_W / 2, y + 60, 28 * pulse, '#ffeb3b');
   } else {
-    text(ctx, 'LIES DIE BEWEGUNG …', VIEW_W / 2, y + 60, 20, '#bdbdbd', 'center', UI);
+    text(ctx, 'GLEICH …', VIEW_W / 2, y + 60, 20, '#bdbdbd', 'center', UI);
   }
 }
 
@@ -169,21 +169,74 @@ function drawStruggle(ctx: CanvasRenderingContext2D, m: Match, player: Side): vo
   text(ctx, attackerIsPlayer ? 'IM TAKT DES RINGS DRÜCKEN – ZUDRÜCKEN!' : 'IM TAKT DES RINGS DRÜCKEN – BEFREIEN!', VIEW_W / 2, y + 112, 18, '#ffffff', 'center', UI);
 }
 
-export function controlsHint(m: Match, player: Side): string {
+/** Ein Eintrag der Hinweisleiste: Tasten (als Kästchen) und was sie gerade tun. */
+export interface ControlHint {
+  keys: string[];
+  label: string;
+}
+
+/** Was in der aktuellen Lage geht – höchstens 4 Einträge. */
+export function controlHints(m: Match, player: Side): ControlHint[] {
+  const me = m.fighters[player];
   switch (m.phase) {
     case 'distance':
-      return '←→ bewegen · J/K/L Schläge · ↓ ducken · ↓+K/L Varianten · LEER Block · I Clinch · ↓+I Takedown (LEER kurz vorher: Sprawl)';
+      return [
+        { keys: ['J', 'K', 'L'], label: 'Schläge' },
+        { keys: ['I'], label: 'Clinch' },
+        { keys: [me.facing === 1 ? '→' : '←', 'I'], label: 'Takedown' },
+        { keys: ['LEER'], label: 'Block · Sprawl' },
+      ];
     case 'clinch':
-      return 'J/K/L kurze Schläge & Knie · I Takedown/Wurf · ↓+I Guard ziehen · LEER Abwehr · vom Gegner weg halten: lösen';
+      return [
+        { keys: ['J', 'K', 'L'], label: 'Knie · kurze Schläge' },
+        { keys: ['I'], label: me.style.grappling.clinchTakedown.kind === 'throw' ? 'Wurf' : 'Takedown' },
+        { keys: ['LEER'], label: 'Abwehr' },
+        { keys: ['↑'], label: 'lösen (halten)' },
+      ];
     case 'ground': {
-      const top = m.ground?.top === player;
-      return top
-        ? 'OBEN: I Pass · J/K Schläge · L Submission · ↑+I Aufstehen · ←/→ halten = Seite · LEER+←/→ Abwehr'
-        : 'UNTEN: I Sweep/Befreien · ↓+I Befreien · L / ↓+L Submission · ↑+I Aufstehen · LEER+←/→ Abwehr · LEER halten: decken';
+      const g = m.ground!;
+      const pos = POSITIONS[g.position];
+      const top = g.top === player;
+      const out: ControlHint[] = [];
+      const grab = top ? (pos.advance ? 'Pass' : null) : pos.sweep ? 'Sweep' : pos.escape ? 'Befreien' : null;
+      if (grab) out.push({ keys: ['I'], label: grab });
+      const sub = availableSub(me, g.position, top, false);
+      if (sub) out.push({ keys: ['L'], label: SUBMISSIONS[sub].name });
+      if ((top ? pos.strikeTop : pos.strikeBottom) > 0) out.push({ keys: ['J', 'K'], label: 'Schläge' });
+      if (top ? pos.topCanStand : pos.bottomCanStand) out.push({ keys: ['↑'], label: 'Aufstehen' });
+      return out.slice(0, 4);
     }
     case 'submission':
-      return 'Im Rhythmus J drücken – zu schnelles Hämmern bringt kaum etwas';
+      return [{ keys: ['J'], label: 'im Takt des Rings' }];
+    case 'knockdown':
+      return m.knockdown && m.knockdown.downed !== player ? [{ keys: ['I'], label: 'nachsetzen' }] : [];
     default:
-      return '';
+      return [];
   }
+}
+
+/** Zeichnet die Hinweisleiste unten: jede Taste als Kästchen, daneben das Wort. */
+export function drawControlHints(ctx: CanvasRenderingContext2D, hints: ControlHint[], y: number): void {
+  if (hints.length === 0) return;
+  const KEY = 22;
+  const GAP = 34;
+  const keyW = (k: string) => (k === 'LEER' ? KEY + 26 : KEY);
+  ctx.font = `15px ${UI}`;
+  const labelW = hints.map((h) => ctx.measureText(h.label).width);
+  const widths = hints.map((h, i) => h.keys.reduce((a, k) => a + keyW(k) + 4, 0) + 2 + labelW[i]);
+  let x = VIEW_W / 2 - (widths.reduce((a, b) => a + b, 0) + GAP * (hints.length - 1)) / 2;
+  hints.forEach((h, i) => {
+    for (const k of h.keys) {
+      const w = keyW(k);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(x, y - KEY / 2, w, KEY);
+      ctx.strokeStyle = '#e0e0e0';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 0.5, y - KEY / 2 + 0.5, w - 1, KEY - 1);
+      text(ctx, k, x + w / 2, y + 1, 13, '#ffffff', 'center', UI, false);
+      x += w + 4;
+    }
+    text(ctx, h.label, x + 2, y, 15, '#e0e0e0', 'left', UI, false);
+    x += 2 + labelW[i] + GAP;
+  });
 }

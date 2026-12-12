@@ -342,3 +342,17 @@ test('spind: mit allen submissions bleibt die liste über der fußzeile', () => 
   expect(s.rows.length).toBe(LOCKER_SLOTS.length + 4 + 2);
   expect(s.listBottom).toBeLessThanOrEqual(672);
 });
+
+test('kampf zeigt die hinweisleiste als tasten mit wort', () => {
+  const k = new FakeKeys();
+  let s: Screen = new SelectScreen(STYLE_ORDER, () => new Marker('title'));
+  s = key(s, k, 'Enter');
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('fight');
+  s = step(s, k, 10);
+  const fake = fakeCtx();
+  s.draw(fake.ctx);
+  expect(fake.texts).toContain('Clinch');
+  expect(fake.texts).toContain('Takedown');
+  expect(fake.texts).toContain('→');
+});
