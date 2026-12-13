@@ -30,7 +30,7 @@ export const boxing: StyleDef = {
   stance: 'boxing',
   outfit: {
     top: 'compression', topColor: '#b71c1c', accent: '#f5d142', bottom: 'shorts', bottomColor: '#1b1b1b',
-    skin: '#c68e63', hair: '#1a120c',
+    wraps: true, skin: '#c68e63', hair: '#1a120c',
   },
   altColors: { topColor: '#1565c0', bottomColor: '#e0e0e0', accent: '#ffffff' },
   ai: { preferredRange: 88, aggression: 0.65, grappleBias: 0.02, groundStrikeBias: 0.75, subBias: 0.02, standUpBias: 0.9 },

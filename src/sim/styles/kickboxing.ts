@@ -30,7 +30,7 @@ export const kickboxing: StyleDef = {
   stance: 'kickboxing',
   outfit: {
     top: 'rashguard', topColor: '#ef6c00', accent: '#ffe0b2', bottom: 'longPants', bottomColor: '#202020',
-    skin: '#d9a07a', hair: '#2b1d12',
+    wraps: true, skin: '#d9a07a', hair: '#2b1d12',
   },
   altColors: { topColor: '#00838f', bottomColor: '#e8eaed', accent: '#004d40' },
   ai: { preferredRange: 100, aggression: 0.6, grappleBias: 0.03, groundStrikeBias: 0.7, subBias: 0.03, standUpBias: 0.85 },

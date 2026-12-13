@@ -47,6 +47,23 @@ export function tensed(s: LimbShape, t: number, dent = 0): LimbShape {
 }
 
 /** Rötung auf der Haut (Treffer, Blocks). */
+/** Farbe der Bandagen an Handgelenk und Knöcheln. */
+export const WRAP = '#f2efe6';
+
+/** Breite des Hosensaums am Knie; kurze Hosen weiten sich am schwingenden Bein (kick 0..1). */
+export function hemWidth(thigh: number, cover: number, kick: number): number {
+  return cover < 1 ? thigh + 8 + 5 * Math.min(1, Math.abs(kick)) : thigh + 5;
+}
+
+/** Gürtelende: hängt auf dem Bildschirm nach unten und schwingt gegen die Bewegung (sway -1..1). */
+export function beltTail(knot: Vec, mirror: 1 | -1, sway: number): [Vec, Vec] {
+  const s = Math.max(-1, Math.min(1, sway));
+  return [
+    { x: knot.x + mirror * 2 - s * 3 * mirror, y: knot.y + 7 },
+    { x: knot.x + mirror * 3 - s * 8 * mirror, y: knot.y + 15 },
+  ];
+}
+
 const red = (alpha: number) => `rgba(200,40,45,${alpha.toFixed(3)})`;
 
 /** Glanzlicht auf nasser Haut (nur bei Schweiß). */
@@ -144,10 +161,32 @@ function legCover(o: Outfit): [number, number] {
 const FRONT = (j: Joints): 1 | -1 => (j.mirror === 1 ? -1 : 1);
 const BACK = (j: Joints): 1 | -1 => (j.mirror === 1 ? 1 : -1);
 
-function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: number, p: Palette): void {
+function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: number, p: Palette, look: FigureLook): void {
   const { d, n } = frame(elbow, hand);
   const c = add(hand, d, r * 0.55);
   const rot = Math.atan2(d.y, d.x);
+  const wraps = !!look.outfit.wraps;
+  const wet = look.sweat ?? 0;
+  const wrapFill = (): void => {
+    ctx.fillStyle = WRAP;
+    ctx.fill();
+    if (wet > 0.3) {
+      ctx.fillStyle = `rgba(0,0,0,${(wet - 0.3) * 0.22})`;
+      ctx.fill();
+    }
+  };
+  if (wraps) {
+    // Bandage ums Handgelenk
+    limb(ctx, add(hand, d, -r * 0.9), add(hand, d, r * 0.25), { w0: r * 1.25, wm: r * 1.3, w1: r * 1.35, mid: 0.5, cap0: 'flat', cap1: 'flat' }, { fill: WRAP, line: shade(WRAP, 0.7) });
+    if (wet > 0.3) {
+      ctx.fillStyle = `rgba(0,0,0,${(wet - 0.3) * 0.22})`;
+      ctx.fill();
+    }
+    for (const k of [-0.55, -0.15]) {
+      const q = add(hand, d, r * k);
+      crease(ctx, add(q, n, r * 0.62), add(add(q, d, r * 0.12), n, 0), add(q, n, -r * 0.62), shade(WRAP, 0.78), 1);
+    }
+  }
   // Faust: gerundeter Block, Knöchel vorn, Daumen oben
   oval(ctx, c, r * 1.12, r * 0.95, rot);
   ctx.strokeStyle = p.skinLine;
@@ -164,6 +203,12 @@ function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: numbe
   oval(ctx, add(add(c, n, up * r * 0.62), d, -r * 0.05), r * 0.5, r * 0.3, rot);
   ctx.fillStyle = shade(p.skin, 0.9);
   ctx.fill();
+  if (wraps) {
+    // Bandage über den Knöcheln, quer gewickelt
+    oval(ctx, add(c, d, r * 0.25), r * 0.62, r * 0.9, rot);
+    wrapFill();
+    crease(ctx, add(add(c, d, r * 0.05), n, r * 0.75), add(c, d, r * 0.35), add(add(c, d, r * 0.15), n, -r * 0.75), shade(WRAP, 0.78), 1);
+  }
 }
 
 function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: FigureLook): void {
@@ -226,7 +271,7 @@ function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
     const at = lerp(j.shoulder, elbow, 0.45);
     limb(ctx, lerp(at, elbow, -0.07), lerp(at, elbow, 0.08), { w0: W.uArm + 5, wm: W.uArm + 5, w1: W.uArm + 5, mid: 0.5, cap0: 'flat', cap1: 'flat' }, { fill: p.accent, line: shade(look.colors.accent, 0.4) });
   }
-  drawFist(ctx, elbow, hand, W.fist, p);
+  drawFist(ctx, elbow, hand, W.fist, p, look);
 }
 
 function drawFoot(ctx: CanvasRenderingContext2D, foot: Vec, toe: Vec, w: number, p: Palette): void {
@@ -268,7 +313,11 @@ function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
   ctx.fill();
   if (ct > 0) {
     const end = lerp(j.pelvis, knee, ct);
-    const wide = ct < 1 ? W.thigh + 8 : W.thigh + 5;
+    // der Saum weitet sich am schwingenden Bein und weht gegen die Bewegung
+    const kick = st ? st.kick[near ? 0 : 1] : 0;
+    const wide = hemWidth(W.thigh, ct, kick);
+    const flap = st && ct < 1 ? Math.max(-1, Math.min(1, st.sway)) * -2 * j.mirror : 0;
+    if (flap !== 0) end.x += flap;
     limb(ctx, j.pelvis, end, { w0: W.thigh + 6, wm: W.thigh + 6, w1: wide, mid: 0.5, cap1: ct >= 1 ? 'round' : 'flat' }, { fill: p.bottom, line: p.bottomLine });
     // Falten im Stoff
     const { n } = frame(j.pelvis, knee);
@@ -308,7 +357,10 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
   ctx.fill();
   // Oberkörper: Rücken mit Latissimus, Brust vorn, schmale Taille
   ctx.beginPath();
+  // T-Shirt-Saum flattert gegen die Bewegung
+  const hemX = o.top === 'tee' && look.state ? Math.max(-1, Math.min(1, look.state.sway)) * -4 * j.mirror : 0;
   const P0 = at(0.04, wa);
+  P0.x += hemX;
   ctx.moveTo(P0.x, P0.y);
   // ein Körpertreffer drückt den Bauch kurz ein
   const dent = look.state?.dent ?? 0;
@@ -322,7 +374,7 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
   ctx.lineTo(shB.x, shB.y);
   ctx.quadraticCurveTo(at(1.0, -sh).x, at(1.0, -sh).y, at(0.82, -sh * 0.98).x, at(0.82, -sh * 0.98).y);
   const lat = at(0.55, -(wa + 3 + 3 * m));
-  ctx.quadraticCurveTo(lat.x, lat.y, at(0.04, -wa).x, at(0.04, -wa).y);
+  ctx.quadraticCurveTo(lat.x, lat.y, at(0.04, -wa).x + hemX, at(0.04, -wa).y);
   ctx.closePath();
   ctx.strokeStyle = p.topLine;
   ctx.lineWidth = LINE * 2;
@@ -377,10 +429,25 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
   // Bund
   const bandColor = o.belt ? p.accent : o.bottom === 'singlet' ? p.top : shade(look.colors.bottomColor, 0.75);
   crease(ctx, at(0.08, wa + 1), at(0.06, 0), at(0.08, -wa - 1), bandColor, o.belt ? 6 : 4);
-  if (o.belt) {
-    const k = at(0.07, wa * 0.6);
-    crease(ctx, k, at(0.0, wa * 0.9), at(-0.1, wa + 2), p.accent, 4);
-  }
+}
+
+/** Gürtelknoten vorn am Bund; die Enden kommen nach dem vorderen Bein, damit sie davor hängen. */
+function drawBeltTails(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
+  if (!look.outfit.belt) return;
+  const W = bodyWidths(look.outfit.muscle);
+  const p = palette(look, false);
+  const { d: u, n, len } = frame(j.pelvis, j.neck);
+  const wa = 14.5 * (1 + (W.torso - 1) * 0.4);
+  const k = { x: j.pelvis.x + u.x * len * 0.07 + n.x * j.mirror * wa * 0.7, y: j.pelvis.y + u.y * len * 0.07 + n.y * j.mirror * wa * 0.7 };
+  // hängen nach unten (auch liegend) und schwingen gegen die Bewegung
+  const sway = look.state?.sway ?? 0;
+  const [c1, e1] = beltTail(k, j.mirror, sway);
+  crease(ctx, k, c1, e1, p.accent, 4);
+  const [c2, e2] = beltTail({ x: k.x - j.mirror * 3, y: k.y }, j.mirror, sway * 0.7);
+  crease(ctx, k, c2, { x: e2.x, y: e2.y - 3 }, p.accent, 3.5);
+  oval(ctx, k, 3.2, 2.6, 0);
+  ctx.fillStyle = p.accent;
+  ctx.fill();
 }
 
 function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
@@ -552,6 +619,7 @@ export function drawFigure(ctx: CanvasRenderingContext2D, j: Joints, look: Figur
   }
   if (part !== 'back') {
     drawLeg(ctx, j, true, look);
+    drawBeltTails(ctx, j, look);
     drawArm(ctx, j, true, look);
     drawAccessories(ctx, j, look, 'front');
   }

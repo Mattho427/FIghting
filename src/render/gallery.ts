@@ -15,9 +15,9 @@ function look(s: StyleDef, alt = false) {
 /** Zeigt alle Posen auf einer großen Fläche (Entwicklungsansicht: ?gallery). */
 export function runGallery(canvas: HTMLCanvasElement): void {
   canvas.width = 2000;
-  canvas.height = 3300;
+  canvas.height = 3700;
   canvas.style.width = '2000px';
-  canvas.style.height = '3300px';
+  canvas.style.height = '3700px';
   document.body.style.overflow = 'auto';
   document.body.style.display = 'block';
   const ctx = canvas.getContext('2d')!;
@@ -129,5 +129,20 @@ export function runGallery(canvas: HTMLCanvasElement): void {
     drawFigure(ctx, solvePose(withAngles(STANCES.muaythai, { uArmF: 85, fArmF: 90 }), 0, 0, 1), { ...look(mt), state: st(e), mouthguard: mt.outfit.accent, legRed });
     ctx.restore();
     label(name, 170 + i * 320, 3250);
+  });
+  // Kleidung (Etappe 14): Saum, Gürtel, Bandagen – ruhig, vorwärts, rückwärts, Tritt, liegend
+  const kb = STYLES.karate ?? faceStyle;
+  const cloth: [string, StyleDef, Partial<FigureState>, 1 | -1, Pose][] = [
+    ['karate ruhig', kb, {}, 1, STANCES[kb.stance]], ['karate vorwärts', kb, { sway: 1 }, 1, STANCES[kb.stance]],
+    ['nach links, vorwärts', kb, { sway: 1 }, -1, STANCES[kb.stance]], ['karate liegend', kb, {}, 1, PAIRS.mount.bottom],
+    ['muay thai tritt', mt, { kick: [1, 0], sway: 1 }, 1, STRIKES.roundhouse.hit(STANCES.muaythai)], ['bandagen nass', mt, {}, -1, STANCES.muaythai],
+  ];
+  cloth.forEach(([name, sd, e, mirror, pose], i) => {
+    ctx.save();
+    ctx.translate(170 + i * 320, 3620);
+    ctx.scale(2, 2);
+    drawFigure(ctx, solvePose(pose, 0, 0, mirror), { ...look(sd), state: st(e), mouthguard: sd.outfit.accent, sweat: name === 'bandagen nass' ? 1 : 0 });
+    ctx.restore();
+    label(name, 170 + i * 320, 3660);
   });
 }

@@ -30,7 +30,7 @@ export const muaythai: StyleDef = {
   stance: 'muaythai',
   outfit: {
     top: 'tee', topColor: '#d81b60', accent: '#ffd600', bottom: 'shorts', bottomColor: '#0d47a1', armbands: true,
-    skin: '#b97a50', hair: '#120c08',
+    wraps: true, skin: '#b97a50', hair: '#120c08',
   },
   altColors: { topColor: '#2e7d32', bottomColor: '#b71c1c', accent: '#ffffff' },
   ai: { preferredRange: 92, aggression: 0.6, grappleBias: 0.15, groundStrikeBias: 0.75, subBias: 0.03, standUpBias: 0.85 },
