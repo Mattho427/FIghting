@@ -229,6 +229,8 @@ export interface GroundState {
   cooldown: [number, number];
   idleTicks: number;
   changedAt: number;
+  /** Gewicht: −100..100, plus = oben hat Druck, minus = unten hat Raum. */
+  weight: number;
 }
 
 export interface SubmissionState {

@@ -12,8 +12,21 @@ import type {
 
 export const GROUND_MARGIN = 60;
 const STANDUP_SPREAD = 140;
+/** So schnell läuft das Gewicht ohne Arbeit zum Grundwert der Position (je Tick). */
+const WEIGHT_SETTLE = 0.3;
+const WEIGHT_RATE = 0.9;
+const WEIGHT_STAMINA = 0.05;
+const MIN_WINDOW = 12;
+
+/** Eigener Vorteil am Boden −1..1: oben aus dem Druck, unten aus dem Raum. */
+export function advantageOf(g: GroundState, side: Side): number {
+  const w = g.weight / 100;
+  return g.top === side ? w : -w;
+}
 
 export interface PositionDef {
+  /** Grundwert des Gewichts: dorthin läuft es ohne Arbeit (Guard: unten hat die Haltung). */
+  settle: number;
   name: string;
   advance: GroundPosition | null;
   sweep: GroundPosition | null;
@@ -31,26 +44,31 @@ export interface PositionDef {
 
 export const POSITIONS: Record<GroundPosition, PositionDef> = {
   closedGuard: {
+    settle: -30,
     name: 'Geschlossene Guard', advance: 'halfGuard', sweep: 'mount', escape: null, escapeReverses: false,
     topSub: null, bottomSub: 'triangle', bottomSubAlt: 'armbarGuard',
     strikeTop: 0.6, strikeBottom: 0.3, topCanStand: true, bottomCanStand: true, points: 0,
   },
   halfGuard: {
+    settle: -10,
     name: 'Half Guard', advance: 'sideControl', sweep: 'halfGuard', escape: 'closedGuard', escapeReverses: false,
     topSub: null, bottomSub: 'kimuraHalf', bottomSubAlt: null,
     strikeTop: 0.8, strikeBottom: 0.3, topCanStand: true, bottomCanStand: true, points: 0,
   },
   sideControl: {
+    settle: 20,
     name: 'Side Control', advance: 'mount', sweep: null, escape: 'halfGuard', escapeReverses: false,
     topSub: 'kimura', bottomSub: null, bottomSubAlt: null,
     strikeTop: 1.0, strikeBottom: 0.2, topCanStand: true, bottomCanStand: false, points: 2,
   },
   mount: {
+    settle: 30,
     name: 'Mount', advance: 'backControl', sweep: null, escape: 'halfGuard', escapeReverses: false,
     topSub: 'armbar', bottomSub: null, bottomSubAlt: null,
     strikeTop: 1.4, strikeBottom: 0.1, topCanStand: true, bottomCanStand: false, points: 3,
   },
   backControl: {
+    settle: 30,
     name: 'Back Control', advance: null, sweep: null, escape: 'closedGuard', escapeReverses: true,
     topSub: 'rnc', bottomSub: null, bottomSubAlt: null,
     strikeTop: 1.1, strikeBottom: 0, topCanStand: true, bottomCanStand: false, points: 3,
@@ -87,6 +105,7 @@ export function enterGround(m: Match, top: Side, position: GroundPosition, dir: 
     cooldown: [GROUND_COOLDOWN, GROUND_COOLDOWN],
     idleTicks: 0,
     changedAt: m.tick,
+    weight: POSITIONS[position].settle,
   };
   for (const f of m.fighters) {
     f.x = anchorX;
@@ -179,16 +198,43 @@ export function defenseZoneStart(window: number): number {
   return Math.ceil(window * 0.5);
 }
 
-export function actionWindow(kind: GroundActionKind, att: Fighter, def: Fighter, attIsTop: boolean): number {
+/** Zeitfenster einer Duell-Aktion; mit Vorteil (`adv` > 0) schneller, dem Gegner bleibt weniger Zeit. */
+export function actionWindow(kind: GroundActionKind, att: Fighter, def: Fighter, attIsTop: boolean, adv = 0): number {
   const [as, ds] = skills(kind, att, def, attIsTop);
-  return Math.round(clamp(26 + ((ds - as) / 100) * 14, 14, 40));
+  const base = clamp(26 + ((ds - as) / 100) * 14, 14, 40);
+  return Math.max(MIN_WINDOW, Math.round(base * (1 - 0.25 * Math.max(0, adv))));
 }
 
-export function groundSuccessChance(kind: GroundActionKind, att: Fighter, def: Fighter, defended: boolean, attIsTop: boolean): number {
+/** Erfolgschance einer Duell-Aktion; `adv`: eigener Vorteil aus dem Gewicht (−1..1). */
+export function groundSuccessChance(kind: GroundActionKind, att: Fighter, def: Fighter, defended: boolean, attIsTop: boolean, adv = 0): number {
   const [as, ds] = skills(kind, att, def, attIsTop);
   const tired = staminaFactor(att) < 1 ? 0.15 : 0;
-  if (defended) return clamp(0.05 + (as - ds) / 250 - tired, 0.02, 0.3);
-  return clamp(0.88 + (as - ds) / 300 - tired, 0.55, 0.98);
+  if (defended) return clamp(0.05 + (as - ds) / 250 - tired + 0.1 * adv, 0.02, 0.35);
+  return clamp(0.66 + (as - ds) / 300 - tired + 0.3 * adv, 0.3, 0.98);
+}
+
+/** A oder D gehalten: oben Druck aufbauen, unten Raum schaffen. Ohne Arbeit läuft das Gewicht zum Grundwert. */
+function shiftWeight(m: Match, intents: [Intent, Intent]): [boolean, boolean] {
+  const g = m.ground!;
+  const working: [boolean, boolean] = [false, false];
+  let delta = 0;
+  for (const f of m.fighters) {
+    const i = intents[f.side];
+    if (!i.held.left && !i.held.right) continue;
+    if ((g.pending && g.pending.by === f.side) || (g.strike && g.strike.by === f.side)) continue;
+    working[f.side] = true;
+    const top = g.top === f.side;
+    const stat = top ? f.style.stats.groundOffense : f.style.stats.groundDefense;
+    delta += (top ? 1 : -1) * WEIGHT_RATE * (0.5 + stat / 100);
+    spendStamina(f, WEIGHT_STAMINA);
+  }
+  if (working[0] || working[1]) g.weight = clamp(g.weight + delta, -100, 100);
+  else {
+    const settle = POSITIONS[g.position].settle;
+    const d = settle - g.weight;
+    g.weight = Math.abs(d) <= WEIGHT_SETTLE ? settle : g.weight + Math.sign(d) * WEIGHT_SETTLE;
+  }
+  return working;
 }
 
 function sideKey(i: Intent): SideKey | 'none' {
@@ -211,7 +257,7 @@ function resolvePending(m: Match, p: PendingAction): void {
   const att = m.fighters[p.by];
   const def = m.fighters[1 - p.by];
   const defended = p.defense === 'ok';
-  const ok = random(m.rng) < groundSuccessChance(p.kind, att, def, defended, g.top === p.by);
+  const ok = random(m.rng) < groundSuccessChance(p.kind, att, def, defended, g.top === p.by, advantageOf(g, p.by));
   g.pending = null;
   g.cooldown = [GROUND_COOLDOWN, GROUND_COOLDOWN];
   g.idleTicks = 0;
@@ -225,6 +271,7 @@ function resolvePending(m: Match, p: PendingAction): void {
     case 'advance': {
       g.position = pos.advance!;
       g.changedAt = m.tick;
+      g.weight = POSITIONS[g.position].settle;
       addPoints(m, p.by, POSITIONS[g.position].points, 'grapple');
       m.events.push({ type: 'position', side: p.by, x: g.anchorX, text: POSITIONS[g.position].name.toUpperCase() });
       break;
@@ -234,6 +281,7 @@ function resolvePending(m: Match, p: PendingAction): void {
       g.top = p.by;
       g.dir = (-g.dir) as Dir;
       g.changedAt = m.tick;
+      g.weight = POSITIONS[g.position].settle;
       addPoints(m, p.by, 3, 'grapple');
       m.events.push({ type: 'sweep', side: p.by, x: g.anchorX, text: 'SWEEP!' });
       break;
@@ -245,6 +293,7 @@ function resolvePending(m: Match, p: PendingAction): void {
         g.dir = (-g.dir) as Dir;
       }
       g.changedAt = m.tick;
+      g.weight = POSITIONS[g.position].settle;
       m.events.push({ type: 'escape', side: p.by, x: g.anchorX, text: 'BEFREIT!' });
       break;
     }
@@ -265,6 +314,8 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
   const g = m.ground!;
   let activity = false;
   g.cooldown = [Math.max(0, g.cooldown[0] - 1), Math.max(0, g.cooldown[1] - 1)];
+  // Gewicht verlagern zählt nicht als Arbeit (der Ringrichter holt trotzdem hoch)
+  const working = shiftWeight(m, intents);
 
   // Abwehr gegen laufende Aktion (nur Timing: Leertaste in der Zone) bzw. Anti-Hämmern
   for (const f of m.fighters) {
@@ -305,7 +356,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
       spendStamina(att, 6);
       g.pending = {
         by: s.side, kind: s.kind, sub: s.sub, dirKey, frame: 0,
-        window: actionWindow(s.kind, att, def, g.top === s.side), defense: null,
+        window: actionWindow(s.kind, att, def, g.top === s.side, advantageOf(g, s.side)), defense: null,
       };
       activity = true;
       m.events.push({ type: 'groundAction', side: s.side, x: g.anchorX, text: ACTION_NAMES[s.kind] });
@@ -326,7 +377,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
       const att = m.fighters[st.by];
       const def = m.fighters[1 - st.by];
       const pos = POSITIONS[g.position];
-      const mult = (g.top === st.by ? pos.strikeTop : pos.strikeBottom) * powerMult(att);
+      const mult = (g.top === st.by ? pos.strikeTop : pos.strikeBottom) * powerMult(att) * (1 + 0.3 * advantageOf(g, st.by));
       const move = st.heavy ? GROUND_HEAVY : GROUND_LIGHT;
       applyHit(m, st.by, move, mult, { blocked: intents[def.side].held.block, counter: false });
       activity = true;
@@ -346,7 +397,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
   if (m.phase !== 'ground' || !m.ground) return;
 
   for (const f of m.fighters) {
-    const busy = (g.pending && g.pending.by === f.side) || (g.strike && g.strike.by === f.side);
+    const busy = (g.pending && g.pending.by === f.side) || (g.strike && g.strike.by === f.side) || working[f.side];
     if (!busy) regenStamina(f, 0.5);
   }
 

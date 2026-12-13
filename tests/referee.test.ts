@@ -63,7 +63,7 @@ describe('ringrichter', () => {
   test('ringrichter: am boden schaut er zu', () => {
     const m = at(600, 600);
     m.phase = 'ground';
-    m.ground = { position: 'mount', top: 0, anchorX: 620, dir: 1, pending: null, strike: null, cooldown: [0, 0], idleTicks: 0, changedAt: 0 };
+    m.ground = { position: 'mount', top: 0, anchorX: 620, dir: 1, pending: null, strike: null, cooldown: [0, 0], idleTicks: 0, changedAt: 0, weight: 30 };
     const t = refereeTarget(m, NONE);
     expect(t.gesture).toBe('watch');
     expect(t.x).toBe(620);

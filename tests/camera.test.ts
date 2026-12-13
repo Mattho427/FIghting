@@ -43,7 +43,7 @@ describe('kamera', () => {
     expect(MAX_ZOOM).toBeCloseTo(1.9, 5);
     const g = at(300);
     g.phase = 'ground';
-    g.ground = { position: 'mount', top: 0, anchorX: 640, dir: 1, pending: null, strike: null, cooldown: [0, 0], idleTicks: 0, changedAt: 0 };
+    g.ground = { position: 'mount', top: 0, anchorX: 640, dir: 1, pending: null, strike: null, cooldown: [0, 0], idleTicks: 0, changedAt: 0, weight: 30 };
     g.fighters[0].x = 640;
     g.fighters[1].x = 640;
     expect(cameraTarget(g).zoom).toBeCloseTo(MAX_ZOOM, 5);
