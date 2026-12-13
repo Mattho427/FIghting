@@ -1,6 +1,6 @@
 import { ARENA_LEFT, ARENA_RIGHT, KNOCKDOWN_TICKS } from '../sim/constants';
 import type { Match, Side } from '../sim/types';
-import { FLOOR_Y, drawShadow } from './arena';
+import { FLOOR_Y } from './arena';
 import { drawFigure, type FigureLook } from './figure';
 import { P, grounded, solvePose, type Pose } from './skeleton';
 
@@ -68,18 +68,41 @@ const LOOK: FigureLook = {
   colors: { topColor: '#f4f4f2', bottomColor: '#191919', accent: '#1b1b1b' },
 };
 
-/** Haltung zur Geste; t: Animationsschritt (für Pumpen und Winken), walk: Gangphase, moving: 0..1. */
-function poseFor(g: RefGesture, t: number, walk: number, moving: number): Pose {
-  const sw = Math.sin(walk) * 24 * moving;
+/** Animationsphasen, gerastert (damit sich gezeichnete Haltungen wiederholen und zwischengespeichert werden können). */
+interface Phases {
+  /** 0..1 im Zähltakt. */
+  beat: number;
+  /** -1..1: Winken. */
+  wave: number;
+  /** Gangphase (Bogenmaß) und ob er gerade geht (0 oder 1). */
+  walk: number;
+  moving: number;
+}
+
+const BEAT_STEPS = 6;
+const WAVE_STEPS = 8;
+const WALK_STEPS = 8;
+
+/** Rastert die Phasen eines Animationsschritts. */
+function phasesAt(frame: number, walk: number, moving: boolean): Phases {
+  const period = KNOCKDOWN_TICKS / 8;
+  const beat = Math.floor(((frame % period) / period) * BEAT_STEPS) / BEAT_STEPS;
+  const w = Math.floor((((frame * 0.35) / (Math.PI * 2)) % 1) * WAVE_STEPS) / WAVE_STEPS;
+  const wk = moving ? Math.floor(((walk / (Math.PI * 2)) % 1) * WALK_STEPS) / WALK_STEPS : 0;
+  return { beat, wave: Math.sin(w * Math.PI * 2), walk: wk * Math.PI * 2, moving: moving ? 1 : 0 };
+}
+
+/** Haltung zur Geste. */
+function poseFor(g: RefGesture, ph: Phases): Pose {
+  const sw = Math.sin(ph.walk) * 24 * ph.moving;
   const legs = [84 + sw, 92 + Math.max(0, sw) * 0.6, 96 - sw, 92 + Math.max(0, -sw) * 0.6] as const;
-  const wave = Math.sin(t * 0.35);
+  const wave = ph.wave;
   switch (g) {
     case 'separate':
       return grounded(P(0, -98, -84, -86, -4, -2, 176, 180, ...legs));
     case 'count': {
       // Arm pumpt im Takt nach unten, Oberkörper über den Niedergeschlagenen gebeugt
-      const beat = (t % (KNOCKDOWN_TICKS / 8)) / (KNOCKDOWN_TICKS / 8);
-      const arm = beat < 0.35 ? -40 + beat * 140 : 10;
+      const arm = ph.beat < 0.35 ? -40 + ph.beat * 140 : 10;
       return grounded(P(0, -94, -66, -50, arm, arm - 10, 70, 80, 70, 100, 104, 92));
     }
     case 'watch':
@@ -95,6 +118,60 @@ function poseFor(g: RefGesture, t: number, walk: number, moving: number): Pose {
     default:
       return grounded(P(0, -98, -90, -88, 82, 96, 98, 88, ...legs));
   }
+}
+
+/** Zeichnet ihn mit den Füßen im Ursprung. */
+function paintReferee(ctx: CanvasRenderingContext2D, g: RefGesture, ph: Phases, face: 1 | -1): void {
+  const j = solvePose(poseFor(g, ph), 0, 0, face);
+  drawFigure(ctx, j, LOOK);
+  // Fliege: zwei kleine Dreiecke am Hals
+  const nx = j.neck.x;
+  const ny = j.neck.y + 4;
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.moveTo(nx, ny);
+  ctx.lineTo(nx - 6, ny - 3.5);
+  ctx.lineTo(nx - 6, ny + 3.5);
+  ctx.closePath();
+  ctx.moveTo(nx, ny);
+  ctx.lineTo(nx + 6, ny - 3.5);
+  ctx.lineTo(nx + 6, ny + 3.5);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Zwischenspeicher fertig gezeichneter Haltungen (eine Figur kostet so viel wie ein Kämpfer). */
+const sprites = new Map<string, HTMLCanvasElement>();
+const MAX_SPRITES = 40;
+/** Rahmen um die Figur, Füße im Ursprung. */
+const BOX = { x: -115, y: -285, w: 230, h: 305 };
+
+function drawCached(ctx: CanvasRenderingContext2D, g: RefGesture, ph: Phases, face: 1 | -1): void {
+  if (typeof document === 'undefined' || typeof ctx.getTransform !== 'function') {
+    paintReferee(ctx, g, ph, face);
+    return;
+  }
+  const t = ctx.getTransform();
+  const scale = Math.min(2, Math.max(1, Math.ceil(Math.hypot(t.a, t.b) * 4) / 4));
+  const key = `${g}|${face}|${ph.beat}|${ph.wave.toFixed(3)}|${ph.walk.toFixed(3)}|${ph.moving}|${scale}`;
+  let c = sprites.get(key);
+  if (c) {
+    sprites.delete(key);
+  } else {
+    c = document.createElement('canvas');
+    c.width = Math.ceil(BOX.w * scale);
+    c.height = Math.ceil(BOX.h * scale);
+    const cc = c.getContext('2d');
+    if (!cc) {
+      paintReferee(ctx, g, ph, face);
+      return;
+    }
+    cc.setTransform(scale, 0, 0, scale, -BOX.x * scale, -BOX.y * scale);
+    paintReferee(cc, g, ph, face);
+    while (sprites.size >= MAX_SPRITES) sprites.delete(sprites.keys().next().value!);
+  }
+  sprites.set(key, c);
+  ctx.drawImage(c, BOX.x, BOX.y, BOX.w, BOX.h);
 }
 
 /** Der Ringrichter: geht zu seinem Ziel, zählt an, trennt, winkt ab, hebt die Hand des Siegers. */
@@ -138,28 +215,17 @@ export class Referee {
 
   /** Zeichnet ihn etwas kleiner und höher (steht hinter den Kämpfern im Ring). */
   draw(ctx: CanvasRenderingContext2D): void {
-    const g = this.moving > 0.5 && this.target.gesture === 'idle' ? 'idle' : this.target.gesture;
-    const j = solvePose(poseFor(g, this.frame, this.walk, this.moving), this.x, FLOOR_Y, this.face);
+    const g = this.target.gesture;
+    // Gesten, die nichts mit den Armen anfangen, brauchen keine eigene Phase
+    const ph = phasesAt(g === 'count' || g === 'waveOff' || g === 'boxOn' ? this.frame : 0, this.walk, this.moving > 0.5);
     ctx.save();
     ctx.translate(this.x, FLOOR_Y - 14);
     ctx.scale(0.92, 0.92);
-    ctx.translate(-this.x, -FLOOR_Y);
-    drawShadow(ctx, this.x, 30);
-    drawFigure(ctx, j, LOOK);
-    // Fliege: zwei kleine Dreiecke am Hals
-    const nx = j.neck.x;
-    const ny = j.neck.y + 4;
-    ctx.fillStyle = '#111';
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.beginPath();
-    ctx.moveTo(nx, ny);
-    ctx.lineTo(nx - 6, ny - 3.5);
-    ctx.lineTo(nx - 6, ny + 3.5);
-    ctx.closePath();
-    ctx.moveTo(nx, ny);
-    ctx.lineTo(nx + 6, ny - 3.5);
-    ctx.lineTo(nx + 6, ny + 3.5);
-    ctx.closePath();
+    ctx.ellipse(0, 4, 30, 8, 0, 0, Math.PI * 2);
     ctx.fill();
+    drawCached(ctx, g, ph, this.face);
     ctx.restore();
   }
 }
