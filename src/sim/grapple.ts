@@ -74,7 +74,7 @@ export function enterClinch(m: Match, by?: Side): void {
   const anchorX = clamp((a.x + b.x) / 2, ARENA_LEFT + CLINCH_DISTANCE, ARENA_RIGHT - CLINCH_DISTANCE);
   m.phase = 'clinch';
   const control = by === undefined ? 0 : by === 0 ? OPENER_CONTROL : -OPENER_CONTROL;
-  m.clinch = { ticks: 0, idleTicks: 0, anchorX, control, pummelCd: [0, 0], pummelAt: [-1, -1] };
+  m.clinch = { ticks: 0, idleTicks: 0, anchorX, control, pummelCd: [0, 0], pummelAt: [-1, -1], insideScored: [false, false] };
   placeInClinch(m);
   for (const f of m.fighters) {
     setAction(f, { kind: 'idle' });
@@ -197,7 +197,9 @@ function tryPummel(m: Match, f: Fighter, i: Intent): boolean {
   c.pummelCd[f.side] = PUMMEL_COOLDOWN;
   c.pummelAt[f.side] = m.tick;
   spendStamina(f, PUMMEL_STAMINA);
-  if (before < INSIDE && controlOf(m, f.side) * 100 >= INSIDE) {
+  if (before < INSIDE && controlOf(m, f.side) * 100 >= INSIDE && !c.insideScored[f.side]) {
+    // nur ein Punkt je echtem Umschwung: knapp über 50 halten bringt keine Punktserie
+    c.insideScored[f.side] = true;
     addPoints(m, f.side, 1, 'grapple');
     m.events.push({ type: 'inside', side: f.side, x: c.anchorX, text: 'INNENPOSITION' });
   }
@@ -230,6 +232,9 @@ export function stepClinch(m: Match, intents: [Intent, Intent]): void {
   c.ticks++;
   c.control *= 1 - CONTROL_DECAY;
   c.pummelCd = [Math.max(0, c.pummelCd[0] - 1), Math.max(0, c.pummelCd[1] - 1)];
+  // der Gegner hat die Kontrolle bis zur Mitte zurückgeholt: die Innenposition zählt wieder
+  if (c.control <= 0) c.insideScored[0] = false;
+  if (c.control >= 0) c.insideScored[1] = false;
   let busy = false;
   for (const f of m.fighters) {
     const i = intents[f.side];

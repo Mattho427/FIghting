@@ -91,6 +91,23 @@ describe('clinch: griffkampf um die innenposition', () => {
     expect(m.score[0][0]).toBe(before + 1);
   });
 
+  test('clinch: knapp über 50 halten sammelt keine punkte, erst nach einem echten umschwung wieder', () => {
+    const m = clinch();
+    // immer dann tippen, wenn die Kontrolle unter 50 zurückgefallen ist
+    for (let t = 0; t < 300 && m.phase === 'clinch'; t++) {
+      const want = controlOf(m, 0) * 100 < INSIDE && m.clinch!.pummelCd[0] === 0;
+      run(m, 1, want ? tap({ right: true }) : undefined);
+    }
+    expect(m.phase).toBe('clinch');
+    expect(m.rounds[0].grapple[0]).toBe(1);
+    // der Gegner drückt die Kontrolle bis über die Mitte zurück: dann zählt die Innenposition wieder
+    m.clinch!.control = -5;
+    for (let t = 0; t < 60 && controlOf(m, 0) * 100 < INSIDE; t++) {
+      run(m, 1, m.clinch!.pummelCd[0] === 0 ? tap({ right: true }) : undefined);
+    }
+    expect(m.rounds[0].grapple[0]).toBe(2);
+  });
+
   test('clinch: innen trifft härter', () => {
     const loss = (control: number) => {
       const m = clinch('muaythai', 'boxing');

@@ -194,6 +194,8 @@ export interface ClinchState {
   pummelCd: [number, number];
   /** Tick des letzten Pummelns je Seite (−1: nie), fürs Bild. */
   pummelAt: [number, number];
+  /** Hat die Innenposition schon einen Punkt gebracht? Erst wenn der Gegner die Kontrolle zur Mitte zurückdrückt, zählt sie wieder. */
+  insideScored: [boolean, boolean];
 }
 
 export type GroundActionKind = 'advance' | 'sweep' | 'escape' | 'standup' | 'submission';
