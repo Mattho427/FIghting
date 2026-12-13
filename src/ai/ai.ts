@@ -5,6 +5,7 @@ import { POSITIONS, availableSub, defenseZoneStart } from '../sim/ground';
 import { atRopes, duckFrames } from '../sim/standup';
 import type { Fighter, Match, MoveDef, Side } from '../sim/types';
 import { closeRange } from '../sim/zones';
+import { behindOnCards } from '../sim/corner';
 import { AttackMemory } from './memory';
 
 type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block' | 'up';
@@ -217,7 +218,9 @@ export class AiController {
     // Angreifen; Gegner in den Seilen setzen Aggressive stärker unter Druck
     const pressRopes = atRopes(opp, me) && p.aggression > 0.5;
     const moves = punish;
-    if (moves.length > 0 && this.r() < p.aggression * (tired ? 0.015 : 0.035) * (pressRopes ? 1.5 : 1)) {
+    // in der letzten Runde hinten auf den Zetteln: mehr Risiko
+    const chasing = m.config.rounds > 1 && m.round === m.config.rounds && behindOnCards(m, me.side) ? 1.3 : 1;
+    if (moves.length > 0 && this.r() < p.aggression * (tired ? 0.015 : 0.035) * (pressRopes ? 1.5 : 1) * chasing) {
       if (!tired && this.r() < 0.15) {
         hold.down = true;
         press.push('light');

@@ -2,11 +2,15 @@ import type { Intent } from '../core/input';
 import { FOLLOW_RANGE, KNOCKDOWNS_FOR_TKO, KNOCKDOWN_DAZE, KNOCKDOWN_TICKS, START_X } from './constants';
 import { setAction } from './fighter';
 import { enterGround } from './ground';
+import { cornerWork } from './corner';
 import { scoreRound, verdict } from './judges';
 import { addPoints } from './scoring';
 import { applyStance, separate } from './standup';
 import type { Dir, Match, ResultMethod, Side } from './types';
 import { ZONE_RECOVERY, maxStamina } from './zones';
+
+/** Begründung, wenn der Ringarzt wegen eines Cuts abbricht. */
+export const DOCTOR_STOP = 'Ringarzt bricht ab (Cut)';
 
 export function endMatch(m: Match, winner: Side | null, method: ResultMethod, detail: string): void {
   if (m.result) return;
@@ -25,6 +29,13 @@ export function checkFinish(m: Match): void {
       endMatch(m, (1 - f.side) as Side, 'KO', 'Niedergeschlagen');
       return;
     }
+  }
+  for (const f of m.fighters) {
+    if (f.cut < 100) continue;
+    // Der Ringrichter unterbricht, der Ringarzt sieht sich den Cut an und bricht ab
+    m.events.push({ type: 'doctor', side: f.side, x: f.x, text: 'RINGARZT!' });
+    endMatch(m, (1 - f.side) as Side, 'TKO', DOCTOR_STOP);
+    return;
   }
   for (const f of m.fighters) {
     if (f.daze < KNOCKDOWN_DAZE) continue;
@@ -87,6 +98,11 @@ export function endRound(m: Match): void {
     const r = verdict(m);
     endMatch(m, r.winner, r.method, r.detail);
     m.result!.cards = r.cards;
+    return;
+  }
+  const stopped = cornerWork(m);
+  if (stopped !== null) {
+    endMatch(m, (1 - stopped) as Side, 'TKO', DOCTOR_STOP);
     return;
   }
   m.phase = 'roundBreak';

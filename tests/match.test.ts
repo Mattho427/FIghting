@@ -2,7 +2,7 @@ import { createMatch, createMatchFromDefs } from '../src/sim/match';
 import { scaleStyle } from '../src/sim/scale';
 import { STYLES } from '../src/sim/styles';
 import { enterGround } from '../src/sim/ground';
-import { START_X } from '../src/sim/constants';
+import { BREAK_TICKS, START_X } from '../src/sim/constants';
 import { IDLE, intent, place, run, seedWhere, tap } from './helpers';
 
 describe('kampfablauf', () => {
@@ -69,7 +69,7 @@ describe('kampfablauf', () => {
     const ev = run(m, 7200);
     expect(ev.some((e) => e.type === 'roundEnd')).toBe(true);
     expect(m.phase).toBe('roundBreak');
-    run(m, 181);
+    run(m, BREAK_TICKS + 1);
     expect(m.round).toBe(2);
     expect(m.phase).toBe('distance');
     expect(m.fighters[0].x).toBe(START_X[0]);
@@ -88,7 +88,7 @@ describe('kampfablauf', () => {
     expect(m.phase).toBe('roundBreak');
     expect(m.submission).toBeNull();
     expect(m.ground).toBeNull();
-    run(m, 200);
+    run(m, BREAK_TICKS + 20);
     expect(m.phase).toBe('distance');
     expect(m.round).toBe(2);
   });

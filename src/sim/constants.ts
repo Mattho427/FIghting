@@ -16,7 +16,7 @@ export const LOW_STAMINA = 25;
 
 export const ROUND_TICKS = 7200;
 export const ROUNDS = 3;
-export const BREAK_TICKS = 180;
+export const BREAK_TICKS = 240;
 
 export const CLINCH_IDLE_BREAK = 360;
 export const CLINCH_BREAK_HOLD = 24;

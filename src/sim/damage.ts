@@ -1,7 +1,7 @@
 import { random } from '../core/rng';
 import { BLOCK_DAMAGE, BLOCK_DAZE, COUNTER_MULT, HEALTH_DAMAGE_SCALE, KNOCKDOWN_DAZE } from './constants';
 import { addPoints } from './scoring';
-import type { Match, MoveDef, Side } from './types';
+import type { Fighter, Match, MoveDef, Side } from './types';
 import { LEG_BUCKLE, LIVER_DELAY, LIVER_MIN, reachFactor, zoneOf } from './zones';
 
 export interface HitOptions {
@@ -47,7 +47,14 @@ export function applyHit(m: Match, attacker: Side, move: MoveDef, mult: number, 
   const w = move.damage * mult * m.config.damageScale * (o.blocked ? BLOCK_ZONE : 1);
   const key = zone === 'leg' ? 'leg' : zone === 'body' ? 'body' : 'swell';
   def[key] = Math.min(100, def[key] + ZONE_RATE[zone] * w);
-  if (!o.blocked) addPoints(m, attacker, move.damage <= 6 ? 1 : 2);
+  if (!o.blocked) {
+    addPoints(m, attacker, move.damage <= 6 ? 1 : 2);
+    if (m.phase === 'distance' || m.phase === 'clinch') {
+      const landed = m.rounds[Math.min(m.round, m.rounds.length) - 1].landed[attacker];
+      landed[move.id] = (landed[move.id] ?? 0) + 1;
+    }
+    if (zone === 'head' && m.config.damageScale >= 1) cutCheck(m, def, move);
+  }
   m.events.push({
     type: o.blocked ? 'block' : o.counter ? 'counter' : 'hit',
     side: attacker,
@@ -67,6 +74,20 @@ export function applyHit(m: Match, attacker: Side, move: MoveDef, mult: number, 
     }
   }
   return dmg;
+}
+
+/** Cuts: ein offener wächst mit jedem sauberen Kopftreffer, ein neuer braucht Schwellung und Wucht. */
+function cutCheck(m: Match, def: Fighter, move: MoveDef): void {
+  if (def.cut > 0) {
+    def.cut = Math.min(100, def.cut + move.damage * 0.8);
+    return;
+  }
+  const elbow = move.kind === 'elbow';
+  if (def.swell < 30 || (move.damage < 9 && !elbow)) return;
+  if (random(m.rng) < ((def.swell - 20) / 600) * (elbow ? 2 : 1)) {
+    def.cut = 20;
+    m.events.push({ type: 'cut', side: (1 - def.side) as Side, x: def.x, text: 'CUT!' });
+  }
 }
 
 /** Löst fällige Lebertreffer aus: nur im Stand, sonst verfallen sie. */

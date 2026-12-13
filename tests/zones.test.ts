@@ -179,7 +179,7 @@ describe('abstand und wucht', () => {
     expect(regenGain(true) / regenGain(false)).toBeCloseTo(0.5, 5);
   });
 
-  test('pause: bein und körper sinken um 8, schwellung bleibt', () => {
+  test('pause: bein und körper sinken um 8, eis nimmt 10 schwellung', () => {
     const m = fight();
     const d = m.fighters[1];
     d.leg = 50;
@@ -192,7 +192,7 @@ describe('abstand und wucht', () => {
     expect(m.round).toBe(2);
     expect(d.leg).toBe(42);
     expect(d.body).toBe(42);
-    expect(d.swell).toBe(50);
+    expect(d.swell).toBe(40);
     expect(d.stamina).toBeLessThanOrEqual(maxStamina(d));
   });
 

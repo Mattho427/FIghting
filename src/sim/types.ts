@@ -178,6 +178,8 @@ export interface Fighter {
   openUntil: number;
   /** Tick, an dem ein Lebertreffer umwirft (−1: keiner). */
   liverAt: number;
+  /** Cut über dem Auge, 0 = keiner, 100 = der Ringarzt bricht ab. */
+  cut: number;
 }
 
 export type Phase = 'distance' | 'clinch' | 'ground' | 'submission' | 'knockdown' | 'roundBreak' | 'over';
@@ -260,7 +262,7 @@ export type MatchEventType =
   | 'knockdown' | 'followDown' | 'getUp'
   | 'groundAction' | 'defended' | 'position' | 'sweep' | 'escape' | 'standup' | 'refStandup' | 'groundHit'
   | 'subStart' | 'tap' | 'subEscape'
-  | 'legBuckle' | 'liverShot' | 'feinted' | 'pivot' | 'stanceSwitch'
+  | 'legBuckle' | 'liverShot' | 'feinted' | 'pivot' | 'stanceSwitch' | 'cut' | 'doctor'
   | 'roundEnd' | 'roundStart' | 'ko' | 'tko' | 'decision';
 
 export interface MatchEvent {

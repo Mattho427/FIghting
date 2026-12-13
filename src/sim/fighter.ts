@@ -28,6 +28,7 @@ export function createFighter(style: StyleDef, side: Side, x: number, alt: boole
     stance: 'ortho',
     openUntil: -1,
     liverAt: -1,
+    cut: 0,
   };
 }
 
