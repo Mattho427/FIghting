@@ -165,7 +165,8 @@ function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: numbe
   const { d, n } = frame(elbow, hand);
   const c = add(hand, d, r * 0.55);
   const rot = Math.atan2(d.y, d.x);
-  const wraps = !!look.outfit.wraps;
+  // Bandagen nur im Kampf: ohne Zustand (Gym, Stadt, Spind) bleibt die Figur wie bisher
+  const wraps = !!look.outfit.wraps && !!look.state;
   const wet = look.sweat ?? 0;
   const wrapFill = (): void => {
     ctx.fillStyle = WRAP;
@@ -429,11 +430,16 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
   // Bund
   const bandColor = o.belt ? p.accent : o.bottom === 'singlet' ? p.top : shade(look.colors.bottomColor, 0.75);
   crease(ctx, at(0.08, wa + 1), at(0.06, 0), at(0.08, -wa - 1), bandColor, o.belt ? 6 : 4);
+  if (o.belt && !look.state) {
+    // ohne Zustand das alte Gürtelende (Gym, Stadt, Spind sehen aus wie bisher)
+    const k = at(0.07, wa * 0.6);
+    crease(ctx, k, at(0.0, wa * 0.9), at(-0.1, wa + 2), p.accent, 4);
+  }
 }
 
 /** Gürtelknoten vorn am Bund; die Enden kommen nach dem vorderen Bein, damit sie davor hängen. */
 function drawBeltTails(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
-  if (!look.outfit.belt) return;
+  if (!look.outfit.belt || !look.state) return;
   const W = bodyWidths(look.outfit.muscle);
   const p = palette(look, false);
   const { d: u, n, len } = frame(j.pelvis, j.neck);

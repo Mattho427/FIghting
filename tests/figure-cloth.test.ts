@@ -68,12 +68,22 @@ describe('kleidung', () => {
     }
   });
 
+  test('ohne zustand: bandagen und gürtel wie vor etappe 14 (statisten im gym)', () => {
+    // Aufrufzahlen vor Etappe 14: boxing 82, karate 87
+    for (const [id, n] of [['boxing', 82], ['karate', 87]] as const) {
+      const f = fakeCtx();
+      drawFigure(f.ctx, solvePose(STANCES[STYLES[id].stance], 400, 500, 1), look(id));
+      expect(f.draws(), id).toBe(n);
+    }
+    expect(fills(look('boxing'), 'boxing')).not.toContain(WRAP);
+  });
+
   test('bandagen: schlagstile tragen sie, ringer nicht', () => {
     for (const id of STYLE_ORDER) {
       const wraps = !!STYLES[id].outfit.wraps;
       expect(wraps, id).toBe(id === 'boxing' || id === 'kickboxing' || id === 'muaythai');
     }
-    expect(fills(look('boxing'), 'boxing').filter((c) => c === WRAP).length).toBeGreaterThanOrEqual(2);
-    expect(fills(look('wrestling'), 'wrestling')).not.toContain(WRAP);
+    expect(fills(look('boxing', { state: state({}) }), 'boxing').filter((c) => c === WRAP).length).toBeGreaterThanOrEqual(2);
+    expect(fills(look('wrestling', { state: state({}) }), 'wrestling')).not.toContain(WRAP);
   });
 });
