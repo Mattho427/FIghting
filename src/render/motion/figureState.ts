@@ -85,6 +85,8 @@ export interface ShownFigure {
 export class FigureStates {
   private s: [FigureState, FigureState] = [fresh(), fresh()];
   private last: Match | null = null;
+  /** Tick, dessen Ereignisse schon gezählt sind (in der Pause und nach Kampfende bleibt m.tick stehen). */
+  private seenTick = -1;
   private prev: (ShownFigure | null)[] = [null, null];
 
   /**
@@ -96,7 +98,10 @@ export class FigureStates {
       this.s = [fresh(), fresh()];
       this.prev = [null, null];
       this.last = m;
+      this.seenTick = -1;
     }
+    const newTick = m.tick !== this.seenTick;
+    this.seenTick = m.tick;
     const ko = m.phase === 'over' && m.result && (m.result.method === 'KO' || m.result.method === 'TKO') ? m.result.winner : null;
     // erst abklingen lassen, dann setzen die Treffer dieses Ticks neu
     for (const s of this.s) {
@@ -108,7 +113,7 @@ export class FigureStates {
       s.arms = fall(s.arms, ARMS_FALL);
     }
     const hits: [number, number] = [0, 0];
-    for (const e of m.events) {
+    for (const e of newTick ? m.events : []) {
       if (e.side === undefined) continue;
       const def = (1 - e.side) as Side;
       const s = this.s[def];

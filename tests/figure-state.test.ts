@@ -130,4 +130,19 @@ describe('bild-zustand der kämpfer', () => {
     }
     expect(st(figs, 0).sway).toBeGreaterThan(0.5);
   });
+  test('zustand: ereignisse zählen nur einmal je tick (pause, nach kampfende)', () => {
+    const { m, a } = fight();
+    frames(a, m, 3);
+    m.events = hitBy(m, move(m, 1, 'j'), 30, 'block');
+    // die Simulation steht (Pause): dieselben Ereignisse liegen bei jedem Aufruf noch da
+    let figs: RenderFigure[] = [];
+    for (let i = 0; i < 20; i++) figs = a.update(m);
+    expect(st(figs, 0).arms).toBeLessThan(0.07);
+    // nach einem Treffer im letzten Tick klingt der Schmerz trotzdem ab
+    m.tick++;
+    m.events = hitBy(m, move(m, 1, 'j'), 30);
+    for (let i = 0; i < 40; i++) figs = a.update(m);
+    expect(st(figs, 0).pain).toBeLessThan(0.5);
+    expect(st(figs, 0).faceFlare).toBeLessThan(0.5);
+  });
 });
