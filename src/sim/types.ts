@@ -74,6 +74,8 @@ export interface Outfit {
   bottomColor: string;
   armbands?: boolean;
   belt?: boolean;
+  /** Bandagen um Handgelenk und Knöchel (Schlagstile). */
+  wraps?: boolean;
   skin: string;
   hair: string;
   /** Muskeln 0–100: macht Arme, Beine und Schultern breiter. */

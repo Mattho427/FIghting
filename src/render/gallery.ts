@@ -3,8 +3,9 @@ import type { Colors, StyleDef } from '../sim/types';
 import { drawArena } from './arena';
 import { drawFigure } from './figure';
 import { PAIRS, POSES, STANCES, STRIKES } from './poses';
-import { solvePose, type Pose } from './skeleton';
+import { solvePose, withAngles, type Pose } from './skeleton';
 import { TRAINER_LOOKS } from './trainers';
+import { NEUTRAL, type FigureState } from './motion/figureState';
 
 function look(s: StyleDef, alt = false) {
   const colors: Colors = alt ? s.altColors : { topColor: s.outfit.topColor, bottomColor: s.outfit.bottomColor, accent: s.outfit.accent };
@@ -14,9 +15,9 @@ function look(s: StyleDef, alt = false) {
 /** Zeigt alle Posen auf einer großen Fläche (Entwicklungsansicht: ?gallery). */
 export function runGallery(canvas: HTMLCanvasElement): void {
   canvas.width = 2000;
-  canvas.height = 2300;
+  canvas.height = 2800;
   canvas.style.width = '2000px';
-  canvas.style.height = '2300px';
+  canvas.style.height = '2800px';
   document.body.style.overflow = 'auto';
   document.body.style.display = 'block';
   const ctx = canvas.getContext('2d')!;
@@ -93,4 +94,25 @@ export function runGallery(canvas: HTMLCanvasElement): void {
     label(id, x + 60, 2200);
     x += 265;
   }
+  // Ausdrücke (Etappe 14), vierfach vergrößert, nach rechts und nach links
+  const st = (e: Partial<FigureState>): FigureState => ({ ...NEUTRAL, tense: { ...NEUTRAL.tense }, kick: [0, 0], ...e });
+  const faces: [string, FigureState][] = [
+    ['neutral', st({})], ['anstrengung', st({ effort: 1 })], ['schmerz', st({ pain: 1 })],
+    ['benommen', st({ daze: 1 })], ['müde', st({ tired: 1 })], ['k.o.', st({ ko: true, daze: 1 })],
+  ];
+  const faceStyle = STYLES.boxing ?? STYLES[STYLE_ORDER[0]];
+  faces.forEach(([name, fst], i) => {
+    for (const mirror of [1, -1] as const) {
+      const cx = 150 + i * 320 + (mirror === 1 ? 0 : 150);
+      ctx.save();
+      ctx.translate(cx, 2560);
+      ctx.scale(4, 4);
+      // Arme unten, damit die Fäuste das Gesicht nicht verdecken
+      const j = solvePose(withAngles(STANCES.boxing, { uArmN: 80, fArmN: 85, uArmF: 85, fArmF: 90 }), 0, 0, mirror);
+      ctx.translate(-j.head.x, -j.head.y);
+      drawFigure(ctx, j, { ...look(faceStyle), state: fst, mouthguard: faceStyle.outfit.accent });
+      ctx.restore();
+    }
+    label(name, 225 + i * 310, 2680);
+  });
 }

@@ -3,6 +3,8 @@ import { drawAccessories, hairColor, hasAccessory, type Accessory } from './acce
 import { mix, shade } from './color';
 import { BONES, type Joints, type Vec } from './skeleton';
 import { LINE, add, crease, frame, limb, litFill, oval, type LimbShape } from './body';
+import { faceShape } from './face';
+import type { FigureState } from './motion/figureState';
 
 export interface FigureLook {
   outfit: Outfit;
@@ -17,6 +19,10 @@ export interface FigureLook {
   bruise?: number;
   /** 0..1: Cut über dem Auge – Riss an der Braue und Blut, das übers Gesicht läuft. */
   cut?: number;
+  /** Nur Kämpfer im Kampf: Ausdruck, Muskeln, Haut, Kleidung. */
+  state?: FigureState;
+  /** Farbe des Mundschutzes (nur Kämpfer im Kampf). */
+  mouthguard?: string;
 }
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -420,18 +426,46 @@ function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): v
       ctx.fill();
     }
   }
-  // Auge: Weiß, Iris, Lid
-  oval(ctx, at(8.2, 2.4), 2.9, 1.8, rot + Math.PI / 2);
-  ctx.fillStyle = '#f3efe8';
-  ctx.fill();
-  oval(ctx, at(9.2, 2.3), 1.5, 1.5, 0);
-  ctx.fillStyle = '#2a1c14';
-  ctx.fill();
-  crease(ctx, at(5.6, 3.4), at(8.4, 4.4), at(11, 3.2), shade(p.skin, 0.55), 1.1);
-  // Braue
-  crease(ctx, at(4.8, 5.8), at(8.4, 7.3), at(12, 6), shade(p.hair, 0.9), 2.2);
-  // Mund
-  crease(ctx, at(7.2, -7.6), at(9.2, -7.9), at(11.2, -7.4), shade(p.skin, 0.55), 1.3);
+  // Ausdruck (ohne Zustand: neutral wie immer)
+  const fs = look.state ? faceShape(look.state) : null;
+  const lid = fs?.lid ?? 0;
+  // Auge: Weiß, Iris, Lid – das Lid senkt sich, ganz zu bleibt nur die Lidlinie
+  const drop = 1.8 * lid;
+  if (!fs?.closed) {
+    const ry = 1.8 * (1 - lid * 0.8);
+    oval(ctx, at(8.2, 2.4 - drop * 0.5), 2.9, ry, rot + Math.PI / 2);
+    ctx.fillStyle = '#f3efe8';
+    ctx.fill();
+    oval(ctx, at(9.2, 2.3 - drop * 0.5), Math.min(1.5, ry), Math.min(1.5, ry), 0);
+    ctx.fillStyle = '#2a1c14';
+    ctx.fill();
+  }
+  crease(ctx, at(5.6, 3.4 - drop), at(8.4, 4.4 - drop * 1.2), at(11, 3.2 - drop), shade(p.skin, 0.55), fs?.closed ? 1.5 : 1.1);
+  // Braue: äußeres Ende hinten, inneres an der Nase
+  const bo = fs?.browOut ?? 0;
+  const bi = fs?.browIn ?? 0;
+  crease(ctx, at(4.8, 5.8 + bo), at(8.4, 7.3 + (bo + bi) / 2), at(12, 6 + bi), shade(p.hair, 0.9), 2.2);
+  // Mund: offen (dunkel, Mundschutz oben) oder zusammengebissen (Mundschutz zwischen den Lippen)
+  if (fs && fs.mouth > 0.1) {
+    const ry = 0.6 + 2.4 * fs.mouth;
+    const rx = 2.2 + 0.6 * fs.mouth;
+    oval(ctx, at(9.2, -7.8 - ry * 0.4), rx, ry, rot + Math.PI / 2);
+    ctx.fillStyle = '#3a1414';
+    ctx.fill();
+    if (look.mouthguard) {
+      oval(ctx, at(9.4, -7.8 + 0.1), rx * 0.85, 0.55 + 0.4 * fs.mouth, rot + Math.PI / 2);
+      ctx.fillStyle = look.mouthguard;
+      ctx.fill();
+    }
+  } else if (fs?.teeth) {
+    oval(ctx, at(9.2, -7.7), 2.4, 0.9, rot + Math.PI / 2);
+    ctx.fillStyle = look.mouthguard ?? '#f4f1ea';
+    ctx.fill();
+    crease(ctx, at(7.2, -7.1), at(9.2, -6.9), at(11.2, -7.1), shade(p.skin, 0.55), 1.1);
+    crease(ctx, at(7.2, -8.3), at(9.2, -8.5), at(11.2, -8.3), shade(p.skin, 0.55), 1.1);
+  } else {
+    crease(ctx, at(7.2, -7.6), at(9.2, -7.9), at(11.2, -7.4), shade(p.skin, 0.55), 1.3);
+  }
   // Ohr
   oval(ctx, at(-4, -0.5), 2.6, 3.8, rot);
   ctx.fillStyle = shade(p.skin, 0.82);

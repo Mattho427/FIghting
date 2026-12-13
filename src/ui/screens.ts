@@ -425,7 +425,7 @@ export class FightScreen implements Screen {
     for (const f of figs) {
       const fighter = m.fighters[f.side];
       drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror),
-        { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter) }, f.part));
+        { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter), state: f.state, mouthguard: fighter.colors.accent }, f.part));
     }
     if (!this.setup.scene) this.ropes.drawFront(ctx);
     this.fx.draw(ctx);
