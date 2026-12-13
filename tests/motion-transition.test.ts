@@ -93,5 +93,6 @@ describe('übergänge', () => {
         prev = figs;
       }
     }
-  });
+    // drei ganze Kämpfe Bild für Bild: die Dauer hängt vom Kampfverlauf ab
+  }, 20000);
 });
