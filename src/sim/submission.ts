@@ -1,7 +1,7 @@
 import type { Intent } from '../core/input';
 import { GROUND_COOLDOWN } from './constants';
 import { spendStamina, staminaFactor } from './fighter';
-import { groundHooks } from './ground';
+import { POSITIONS, groundHooks } from './ground';
 import { endMatch } from './outcome';
 import type { Dir, GroundPosition, Match, PressQuality, Side, SubmissionId } from './types';
 
@@ -85,6 +85,7 @@ export function stepSubmission(m: Match, intents: [Intent, Intent]): void {
     g.top = newTop;
     g.position = esc.position;
     g.changedAt = m.tick;
+    g.weight = POSITIONS[esc.position].settle;
     g.pending = null;
     g.strike = null;
     g.idleTicks = 0;

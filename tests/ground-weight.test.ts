@@ -65,11 +65,11 @@ describe('boden: gewicht verlagern', () => {
   });
 
   test('boden: halten kostet ausdauer', () => {
+    // wer hält, zahlt 0,02 je Tick (die Erholung läuft weiter)
     const m = groundMatch('wrestling', 'wrestling', 0, 'mount');
     for (const f of m.fighters) f.stamina = 60;
     run(m, 100, HOLD);
-    expect(m.fighters[0].stamina).toBeLessThan(60);
-    expect(m.fighters[1].stamina).toBeGreaterThan(60);
+    expect(m.fighters[0].stamina).toBeLessThan(m.fighters[1].stamina - 1.5);
   });
 
   test('boden: vorteil hebt die chance, nachteil senkt sie', () => {
@@ -129,6 +129,19 @@ describe('boden: gewicht verlagern', () => {
     run(esc, 70, IDLE, tap({ grab: true }));
     expect(esc.ground!.position).toBe('halfGuard');
     expect(esc.ground!.weight).toBeCloseTo(-10, 0);
+  });
+
+  test('boden: nach dem befreien aus einer submission gilt der grundwert der neuen position', () => {
+    const m = groundMatch('bjj', 'boxing', 0, 'mount');
+    m.ground!.weight = 95;
+    m.rng.seed = seedWhere(true);
+    run(m, 40, tap({ kick: true }));
+    expect(m.phase).toBe('submission');
+    m.submission!.progress = 1;
+    run(m, 3, IDLE, (t) => (t === 0 ? intent({}, { light: true }) : IDLE));
+    expect(m.phase).toBe('ground');
+    expect(m.ground!.position).toBe('closedGuard');
+    expect(m.ground!.weight).toBeCloseTo(POSITIONS.closedGuard.settle, 0);
   });
 
   test('boden: bodenschläge mit druck härter', () => {

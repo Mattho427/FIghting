@@ -27,7 +27,7 @@ Ziel: Im Clinch und am Boden wird um Kontrolle gearbeitet. Im Clinch kämpft man
 
 2. **Boden: Gewicht verlagern.**
    - **Zustand:** `GroundState.weight` von −100 bis 100. Plus heißt, der Obere hat Druck (Gewicht drauf). Minus heißt, der Untere hat Raum (Arme als Rahmen, Hüfte raus).
-   - **Eingabe:** A oder D halten (eine Seite reicht). Oben baut das Druck auf: je Tick + 0,9 × (0,5 + groundOffense/100). Unten schafft es Raum: je Tick − 0,9 × (0,5 + groundDefense/100). Halten beide, verrechnet es sich. Halten kostet 0,05 Ausdauer je Tick. Während einer eigenen laufenden Aktion zählt es nicht.
+   - **Eingabe:** A oder D halten (eine Seite reicht). Oben baut das Druck auf: je Tick + 0,9 × (0,5 + groundOffense/100). Unten schafft es Raum: je Tick − 0,9 × (0,5 + groundDefense/100). Halten beide, verrechnet es sich. Halten kostet 0,02 Ausdauer je Tick (abgestimmt: mit 0,05 gingen KI-Grappler mit kaum 12 Ausdauer in ihre Submissions und beendeten fast keine mehr). Während einer eigenen laufenden Aktion zählt es nicht.
    - **Grundlage je Position:** Ohne Eingabe läuft `weight` je Tick um 0,3 auf den Grundwert der Position zu:
 
      | Position | Grundwert |

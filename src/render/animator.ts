@@ -48,6 +48,8 @@ interface Shown {
   feet: Footwork;
   /** 0..1: wie stark die festen Füße (Bein-IK) gerade wirken – wird ein- und ausgeblendet. */
   ikW: number;
+  /** Die zuletzt gezeigten Beinwinkel (thighN, shinN, thighF, shinF), damit das Einblenden der IK kein Bein schleudert. */
+  legs: number[] | null;
   key: string;
   trans: Transition;
 }
@@ -57,6 +59,12 @@ const REACT_MAX_V = 18;
 
 /** So schnell (je Tick) werden die festen Füße ein- und ausgeblendet. */
 const IK_FADE = 0.25;
+
+/** Schneller (Grad je Tick) macht das Einblenden der festen Füße ein Bein nie – so schnell wie die schnellste Reaktionsfeder. */
+const IK_LEG_MAX_V = 24;
+
+/** Vorzeichenbehafteter kürzester Winkelabstand von a nach b in Grad. */
+const angleTo = (a: number, b: number) => lerpAngle(a, b, 1) - a;
 
 /** So viele Ticks dauert das Umdrehen. */
 const TURN_TICKS = 8;
@@ -172,7 +180,7 @@ export class Animator {
       const tg = targets[side];
       let cur = this.shown[side];
       if (!cur) {
-        cur = { spring: new PoseSpring(tg.pose), ax: tg.ax, mirror: tg.mirror, turnT: 0, feet: new Footwork(), ikW: tg.ik ? 1 : 0, key: tg.key, trans: new Transition() };
+        cur = { spring: new PoseSpring(tg.pose), ax: tg.ax, mirror: tg.mirror, turnT: 0, feet: new Footwork(), ikW: tg.ik ? 1 : 0, legs: null, key: tg.key, trans: new Transition() };
         this.shown[side] = cur;
       } else {
         // Umdrehen: über TURN_TICKS, außer mitten im Schlag/Block oder am Boden
@@ -180,6 +188,8 @@ export class Animator {
           if (tg.snapTurn) {
             cur.mirror = tg.mirror;
             cur.turnT = 0;
+            // die alten Fußpunkte liegen jetzt spiegelverkehrt: keine Bein-IK mehr dorthin
+            cur.ikW = 0;
           } else cur.turnT = 1;
         } else if (cur.turnT > 0) cur.turnT++;
         const imp = this.pending[side];
@@ -224,22 +234,47 @@ export class Animator {
       const pelvisX = cur.ax + pose.x * shownMirror;
       // während eines Lagewechsels (z. B. Aufstehen) noch keine festen Füße
       const ikOn = !!tg.ik && !cur.trans.active;
-      cur.ikW = Math.max(0, Math.min(1, cur.ikW + (ikOn ? IK_FADE : -IK_FADE)));
-      const w = cur.ikW;
+      const wPrev = cur.ikW;
+      let w = Math.max(0, Math.min(1, wPrev + (ikOn ? IK_FADE : -IK_FADE)));
       const feet = cur.feet.update(pelvisX, shownMirror, restFeet(tg.pose), w > 0);
       if (w > 0) {
         const lift = Math.min(feet.n.y, feet.f.y);
-        const y = pose.y + lift * 0.25 * w;
-        const hip = { x: pelvisX, y: FLOOR_Y + y };
-        const n = legIK(hip, { x: feet.n.x, y: FLOOR_Y + feet.n.y }, shownMirror);
-        const f = legIK(hip, { x: feet.f.x, y: FLOOR_Y + feet.f.y }, shownMirror);
+        const hipAt = (ww: number) => ({ x: pelvisX, y: FLOOR_Y + pose.y + lift * 0.25 * ww });
+        let n = legIK(hipAt(w), { x: feet.n.x, y: FLOOR_Y + feet.n.y }, shownMirror);
+        let f = legIK(hipAt(w), { x: feet.f.x, y: FLOOR_Y + feet.f.y }, shownMirror);
         const a = pose.a;
+        if (w > wPrev && cur.legs) {
+          // weit entfernte Beine (abgebrochener Kick) gleiten in die festen Füße statt zu springen:
+          // gezeigt = Feder + w·(IK − Feder); w nur so weit erhöhen, dass kein Bein schneller wird als IK_LEG_MAX_V
+          const spring = [a.thighN, a.shinN, a.thighF, a.shinF];
+          const ikA = [n.thigh, n.shin, f.thigh, f.shin];
+          let hi = w;
+          let lo = wPrev;
+          for (let i = 0; i < 4; i++) {
+            const d = angleTo(spring[i], ikA[i]);
+            const off = angleTo(cur.legs[i], spring[i]);
+            if (Math.abs(d) < 1e-6) continue;
+            const w1 = (-IK_LEG_MAX_V - off) / d;
+            const w2 = (IK_LEG_MAX_V - off) / d;
+            hi = Math.min(hi, Math.max(w1, w2));
+            lo = Math.max(lo, Math.min(w1, w2));
+          }
+          const lim = hi >= lo ? hi : wPrev;
+          if (lim < w) {
+            w = Math.max(wPrev, lim);
+            n = legIK(hipAt(w), { x: feet.n.x, y: FLOOR_Y + feet.n.y }, shownMirror);
+            f = legIK(hipAt(w), { x: feet.f.x, y: FLOOR_Y + feet.f.y }, shownMirror);
+          }
+        }
+        const y = pose.y + lift * 0.25 * w;
         pose = {
           x: pose.x,
           y,
           a: { ...a, thighN: lerpAngle(a.thighN, n.thigh, w), shinN: lerpAngle(a.shinN, n.shin, w), thighF: lerpAngle(a.thighF, f.thigh, w), shinF: lerpAngle(a.shinF, f.shin, w) },
         };
       }
+      cur.ikW = w;
+      cur.legs = [pose.a.thighN, pose.a.shinN, pose.a.thighF, pose.a.shinF];
       shownPose[side] = pose;
       turn[side] = tv;
       mirror[side] = shownMirror;

@@ -15,7 +15,7 @@ const STANDUP_SPREAD = 140;
 /** So schnell läuft das Gewicht ohne Arbeit zum Grundwert der Position (je Tick). */
 const WEIGHT_SETTLE = 0.3;
 const WEIGHT_RATE = 0.9;
-const WEIGHT_STAMINA = 0.05;
+const WEIGHT_STAMINA = 0.02;
 const MIN_WINDOW = 12;
 
 /** Eigener Vorteil am Boden −1..1: oben aus dem Druck, unten aus dem Raum. */
@@ -315,7 +315,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
   let activity = false;
   g.cooldown = [Math.max(0, g.cooldown[0] - 1), Math.max(0, g.cooldown[1] - 1)];
   // Gewicht verlagern zählt nicht als Arbeit (der Ringrichter holt trotzdem hoch)
-  const working = shiftWeight(m, intents);
+  shiftWeight(m, intents);
 
   // Abwehr gegen laufende Aktion (nur Timing: Leertaste in der Zone) bzw. Anti-Hämmern
   for (const f of m.fighters) {
@@ -397,7 +397,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
   if (m.phase !== 'ground' || !m.ground) return;
 
   for (const f of m.fighters) {
-    const busy = (g.pending && g.pending.by === f.side) || (g.strike && g.strike.by === f.side) || working[f.side];
+    const busy = (g.pending && g.pending.by === f.side) || (g.strike && g.strike.by === f.side);
     if (!busy) regenStamina(f, 0.5);
   }
 

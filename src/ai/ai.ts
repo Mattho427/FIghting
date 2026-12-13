@@ -1,14 +1,15 @@
 import { emptyButtons, makeIntent, type Buttons, type Intent } from '../core/input';
 import { random, type Rng } from '../core/rng';
 import { GRAB_RANGE } from '../sim/constants';
-import { POSITIONS, availableSub, defenseZoneStart } from '../sim/ground';
+import { POSITIONS, advantageOf, availableSub, defenseZoneStart } from '../sim/ground';
+import { INSIDE, controlOf } from '../sim/grapple';
 import { atRopes, duckFrames } from '../sim/standup';
 import type { Fighter, Match, MoveDef, Side } from '../sim/types';
 import { closeRange } from '../sim/zones';
 import { behindOnCards } from '../sim/corner';
 import { AttackMemory } from './memory';
 
-type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block' | 'up';
+type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block' | 'up' | 'left' | 'right';
 
 /** Stile, die oft die Auslage wechseln. */
 const SWITCHERS = ['kickboxing', 'karate', 'muaythai'];
@@ -31,6 +32,8 @@ export class AiController {
   private nextSubPress = 0;
   private breakClinch = false;
   private clinchStart = -1;
+  /** Am Boden: bis wann die Entscheidung gilt, ob Gewicht verlagert wird, und zu welcher Seite. */
+  private work = { until: -1, on: false, dir: 'left' as 'left' | 'right' };
   private memory: AttackMemory;
   private seenStrike = -1;
   private predicted = false;
@@ -72,7 +75,7 @@ export class AiController {
         this.distance(m, me, opp, hold, press, toward, away);
         break;
       case 'clinch':
-        this.clinch(m, me, opp, hold, press, away);
+        this.clinch(m, me, opp, hold, press, toward, away);
         break;
       case 'ground':
         this.ground(m, me, hold, press);
@@ -266,7 +269,7 @@ export class AiController {
     return out;
   }
 
-  private clinch(m: Match, me: Fighter, opp: Fighter, hold: Buttons, press: PressKey[], away: 'left' | 'right'): void {
+  private clinch(m: Match, me: Fighter, opp: Fighter, hold: Buttons, press: PressKey[], toward: 'left' | 'right', away: 'left' | 'right'): void {
     const p = me.style.ai;
     const st = me.style.stats;
     const oa = opp.action;
@@ -290,11 +293,20 @@ export class AiController {
       if (this.r() < 0.03) press.push('light');
       return;
     }
+    // Griffkampf: um die Innenposition pummeln, öfter, wenn man kontrolliert wird
+    const ctrl = controlOf(m, me.side);
+    const pummel = (0.015 + (st.clinch / 100) * 0.03) * (ctrl < 0 ? 2 : 1);
+    if (m.clinch!.pummelCd[me.side] === 0 && this.r() < pummel) {
+      press.push(toward);
+      return;
+    }
+    // mit der Innenposition öfter Knie und Takedown
+    const inside = ctrl * 100 >= INSIDE ? 1.5 : 1;
     const roll = this.r();
-    if (roll < p.grappleBias * 0.08) {
+    if (roll < p.grappleBias * 0.08 * inside) {
       if (me.style.grappling.canPullGuard && this.r() < 0.35) hold.down = true;
       press.push('grab');
-    } else if (roll < p.grappleBias * 0.08 + 0.05 * (0.4 + st.clinch / 100)) {
+    } else if (roll < (p.grappleBias * 0.08 + 0.05 * (0.4 + st.clinch / 100)) * inside) {
       const r2 = this.r();
       press.push(st.clinch > 70 && r2 < 0.6 ? 'kick' : r2 < 0.5 ? 'light' : 'heavy');
     }
@@ -306,6 +318,12 @@ export class AiController {
     const st = me.style.stats;
     const top = g.top === me.side;
     const pos = POSITIONS[g.position];
+    // Gewicht verlagern: alle 40 Ticks neu entscheiden, ob gearbeitet wird
+    if (m.tick >= this.work.until) {
+      const stat = top ? st.groundOffense : st.groundDefense;
+      this.work = { until: m.tick + 40, on: this.r() < 0.35 + (stat / 100) * 0.55, dir: this.r() < 0.5 ? 'left' : 'right' };
+    }
+    if (this.work.on) hold[this.work.dir] = true;
     // Abwehr
     // Abwehr: einmal je Aktion entscheiden, ob das Timing gelingt; dann in der Zone drücken
     if (g.pending && g.pending.by !== me.side) {
@@ -325,21 +343,23 @@ export class AiController {
     if (g.pending || g.strike || g.cooldown[me.side] > 0) return;
     if (this.r() > 0.06) return;
     const options: { w: number; act: () => void }[] = [];
-    const dirKey = this.r() < 0.5 ? 'left' : 'right';
+    const dirKey = this.work.on ? this.work.dir : this.r() < 0.5 ? 'left' : 'right';
+    // auf Vorteil warten statt blind zu versuchen
+    const patience = 0.4 + 1.2 * Math.max(0, advantageOf(g, me.side));
     const strikeMult = top ? pos.strikeTop : pos.strikeBottom;
     if (strikeMult > 0) {
       options.push({ w: p.groundStrikeBias * strikeMult, act: () => press.push(this.r() < 0.6 ? 'light' : 'heavy') });
     }
     const sub = availableSub(me, g.position, top, false);
-    if (sub) options.push({ w: p.subBias * (st.submissions / 100) * 1.5, act: () => press.push('kick') });
+    if (sub) options.push({ w: p.subBias * (st.submissions / 100) * 1.5 * patience, act: () => press.push('kick') });
     if (top) {
-      if (pos.advance) options.push({ w: 0.25 + (st.groundOffense / 100) * 0.5, act: () => { hold[dirKey] = true; press.push('grab'); } });
+      if (pos.advance) options.push({ w: (0.25 + (st.groundOffense / 100) * 0.5) * patience, act: () => { hold[dirKey] = true; press.push('grab'); } });
       // Striker stehen aus der Guard des Gegners lieber auf
       const inGuard = g.position === 'closedGuard' || g.position === 'halfGuard';
       if (pos.topCanStand) options.push({ w: p.standUpBias * (inGuard ? 1 : 0.2), act: () => { hold.up = true; press.push('grab'); } });
     } else {
       if (pos.bottomCanStand) options.push({ w: p.standUpBias, act: () => { hold.up = true; press.push('grab'); } });
-      if (pos.sweep || pos.escape) options.push({ w: 0.35 + (st.groundOffense / 100) * 0.3, act: () => { hold[dirKey] = true; press.push('grab'); } });
+      if (pos.sweep || pos.escape) options.push({ w: (0.35 + (st.groundOffense / 100) * 0.3) * patience, act: () => { hold[dirKey] = true; press.push('grab'); } });
     }
     const total = options.reduce((s, o) => s + o.w, 0);
     if (total <= 0) return;
