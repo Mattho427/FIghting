@@ -41,7 +41,7 @@ describe('hinweisleiste', () => {
     expect(keysFor(m, 'Triangle')).toEqual(['L']);
     expect(controlHints(m, 0).length).toBeLessThanOrEqual(4);
     const top = ground('bjj', 'boxing', 0, 'mount');
-    expect(labels(top)).toEqual(['Pass', 'Armbar', 'Schläge', 'Aufstehen']);
+    expect(labels(top)).toEqual(['Pass', 'halten: Druck', 'Armbar', 'Schläge']);
   });
 
   test('boden: unten im mount steht befreien, kein aufstehen', () => {

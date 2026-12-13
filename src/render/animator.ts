@@ -1,4 +1,5 @@
 import { ARENA_LEFT, ARENA_RIGHT, KNOCKDOWN_TICKS } from '../sim/constants';
+import { controlOf } from '../sim/grapple';
 import type { Fighter, Match, Side } from '../sim/types';
 import { FLOOR_Y } from './arena';
 import type { FigurePart } from './figure';
@@ -68,6 +69,24 @@ const angleTo = (a: number, b: number) => lerpAngle(a, b, 1) - a;
 
 /** So viele Ticks dauert das Umdrehen. */
 const TURN_TICKS = 8;
+
+/** Wie lange (Ticks) ein Arm beim Pummeln nach innen-oben schwimmt. */
+const PUMMEL_SWIM = 10;
+
+/** Clinch-Haltung nach dem Griffkampf: innen die Hände hoch am Nacken, außen tiefer; beim Pummeln schwimmt der vordere Arm hinein. */
+export function clinchPose(m: Match, f: Fighter): Pose {
+  const c = controlOf(m, f.side);
+  const inside = withAngles(POSES.clinch, { uArmN: -62, fArmN: 5, uArmF: -55, fArmF: 15 });
+  const outside = withAngles(POSES.clinch, { uArmN: 5, fArmN: 55, uArmF: 15, fArmF: 65 });
+  let p = c >= 0 ? lerpPose(POSES.clinch, inside, c) : lerpPose(POSES.clinch, outside, -c);
+  const at = m.clinch?.pummelAt[f.side] ?? -1;
+  const since = m.tick - at;
+  if (at >= 0 && since >= 0 && since < PUMMEL_SWIM) {
+    const k = 1 - since / PUMMEL_SWIM;
+    p = withAngles(p, { uArmN: p.a.uArmN - 45 * k, fArmN: p.a.fArmN - 50 * k });
+  }
+  return p;
+}
 
 /** Zeichnet eine Figur, beim Umdrehen waagerecht um das Becken gestaucht. */
 export function drawTurned(ctx: CanvasRenderingContext2D, f: RenderFigure, draw: () => void): void {
@@ -327,6 +346,18 @@ export class Animator {
     let bottomPose = pair.bottom;
     const t = m.tick;
 
+    // Gewicht: Druck senkt die Hüfte des Oberen und neigt ihn vor; Raum stemmt die Arme des Unteren hoch und schiebt seine Hüfte weg
+    if (!sub) {
+      const w = Math.max(-1, Math.min(1, g.weight / 100));
+      if (w > 0) topPose = { ...topPose, y: topPose.y + 8 * w, a: { ...topPose.a, torso: topPose.a.torso + 12 * w } };
+      if (w < 0) {
+        const r = -w;
+        const away = pair.top.x >= pair.bottom.x ? -1 : 1;
+        const framed = lerpPose(bottomPose, withAngles(bottomPose, { uArmN: -90, fArmN: -90, uArmF: -85, fArmF: -88 }), r);
+        bottomPose = { ...framed, x: bottomPose.x + away * 10 * r };
+      }
+    }
+
     // Bodenschlag: Arm holt aus und schlägt nach unten
     if (g.strike) {
       const st = g.strike;
@@ -378,7 +409,7 @@ export class Animator {
     const a = f.action;
     const breath = this.breath[f.side];
     const inClinch = m.phase === 'clinch';
-    const base = inClinch ? POSES.clinch : stance;
+    const base = inClinch ? clinchPose(m, f) : stance;
     // Stand-Haltungen folgen der Auslage
     const own = (p: Pose): Pose => (f.stance === 'south' && !inClinch ? swapSides(p) : p);
     const legsFree = a.kind === 'strike' && /^(thigh|shin)/.test(strikeLimb(base, STRIKES[a.move.anim]?.hit(base) ?? base));

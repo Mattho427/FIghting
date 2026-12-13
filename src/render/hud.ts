@@ -1,3 +1,4 @@
+import { INSIDE } from '../sim/grapple';
 import { atRopes } from '../sim/standup';
 import { labelColor, shade } from './color';
 import type { FigureLook } from './figure';
@@ -127,12 +128,48 @@ export function drawHud(ctx: CanvasRenderingContext2D, m: Match, hud: HudState, 
     ctx.lineWidth = 2;
     ctx.strokeRect(VIEW_W / 2 - w / 2, 104, w, 36);
     text(ctx, label, VIEW_W / 2, 123, 22, '#ffffff');
+    if (m.phase === 'ground') drawPressure(ctx, m, player);
     if (g.pending && m.phase === 'ground') drawPending(ctx, m, player);
   }
+  if (m.phase === 'clinch' && m.clinch) drawClinchBar(ctx, m, player);
   if (m.phase === 'submission' && m.submission) drawStruggle(ctx, m, player);
   if (m.phase === 'knockdown' && m.knockdown && m.knockdown.downed !== player) {
     text(ctx, 'I: NACHSETZEN', VIEW_W / 2, 170, 26, '#ffca28');
   }
+}
+
+const BAR_W = 240;
+
+/** Schmaler Balken, der sich von der Mitte zu einer Seite füllt (v von −1 bis 1, Minus = links). */
+function centerBar(ctx: CanvasRenderingContext2D, y: number, v: number, color: string): void {
+  const x = VIEW_W / 2 - BAR_W / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(x - 2, y - 2, BAR_W + 4, 11);
+  const k = Math.max(-1, Math.min(1, v));
+  ctx.fillStyle = color;
+  ctx.fillRect(VIEW_W / 2 + Math.min(0, k) * (BAR_W / 2), y, Math.abs(k) * (BAR_W / 2), 7);
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillRect(VIEW_W / 2 - 1, y - 2, 2, 11);
+}
+
+/** Clinch: wer die Innenposition hat. Der Balken füllt sich zur Bildseite des Führenden. */
+function drawClinchBar(ctx: CanvasRenderingContext2D, m: Match, player: Side): void {
+  const c = m.clinch!.control;
+  const lead: Side = c >= 0 ? 0 : 1;
+  const leadOnRight = m.fighters[lead].x > m.fighters[1 - lead].x;
+  const v = (Math.abs(c) / 100) * (leadOnRight ? 1 : -1);
+  centerBar(ctx, 128, v, lead === player ? '#66bb6a' : '#ef5350');
+  if (Math.abs(c) >= INSIDE) text(ctx, lead === player ? 'INNEN: DU' : 'INNEN: GEGNER', VIEW_W / 2, 112, 20, lead === player ? '#a5d6a7' : '#ef9a9a');
+}
+
+/** Boden: links Raum des Unteren, rechts Druck des Oberen. */
+function drawPressure(ctx: CanvasRenderingContext2D, m: Match, player: Side): void {
+  const g = m.ground!;
+  const lead: Side = g.weight >= 0 ? g.top : ((1 - g.top) as Side);
+  const y = 146;
+  centerBar(ctx, y, g.weight / 100, lead === player ? '#66bb6a' : '#ef5350');
+  text(ctx, 'RAUM', VIEW_W / 2 - BAR_W / 2 - 10, y + 4, 13, '#90caf9', 'right', UI, false);
+  text(ctx, 'DRUCK', VIEW_W / 2 + BAR_W / 2 + 10, y + 4, 13, '#ef9a9a', 'left', UI, false);
 }
 
 function drawPending(ctx: CanvasRenderingContext2D, m: Match, player: Side): void {
@@ -218,7 +255,8 @@ export function controlHints(m: Match, player: Side): ControlHint[] {
       return [
         { keys: ['J', 'K', 'L'], label: 'Knie · kurze Schläge' },
         { keys: ['I'], label: me.style.grappling.clinchTakedown.kind === 'throw' ? 'Wurf' : 'Takedown' },
-        { keys: ['LEER'], label: 'Abwehr' },
+        // Richtung Gegner tippen: um die Innenposition kämpfen
+        { keys: [me.facing === 1 ? 'D' : 'A'], label: 'Innenposition' },
         { keys: ['W'], label: 'lösen (halten)' },
       ];
     case 'ground': {
@@ -228,6 +266,7 @@ export function controlHints(m: Match, player: Side): ControlHint[] {
       const out: ControlHint[] = [];
       const grab = top ? (pos.advance ? 'Pass' : null) : pos.sweep ? 'Sweep' : pos.escape ? 'Befreien' : null;
       if (grab) out.push({ keys: ['I'], label: grab });
+      out.push({ keys: ['A', 'D'], label: top ? 'halten: Druck' : 'halten: Hüfte raus' });
       const sub = availableSub(me, g.position, top, false);
       if (sub) out.push({ keys: ['L'], label: SUBMISSIONS[sub].name });
       if ((top ? pos.strikeTop : pos.strikeBottom) > 0) out.push({ keys: ['J', 'K'], label: 'Schläge' });
