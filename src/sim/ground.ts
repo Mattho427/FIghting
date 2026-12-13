@@ -225,7 +225,7 @@ function resolvePending(m: Match, p: PendingAction): void {
     case 'advance': {
       g.position = pos.advance!;
       g.changedAt = m.tick;
-      addPoints(m, p.by, POSITIONS[g.position].points);
+      addPoints(m, p.by, POSITIONS[g.position].points, 'grapple');
       m.events.push({ type: 'position', side: p.by, x: g.anchorX, text: POSITIONS[g.position].name.toUpperCase() });
       break;
     }
@@ -234,7 +234,7 @@ function resolvePending(m: Match, p: PendingAction): void {
       g.top = p.by;
       g.dir = (-g.dir) as Dir;
       g.changedAt = m.tick;
-      addPoints(m, p.by, 3);
+      addPoints(m, p.by, 3, 'grapple');
       m.events.push({ type: 'sweep', side: p.by, x: g.anchorX, text: 'SWEEP!' });
       break;
     }
@@ -254,7 +254,7 @@ function resolvePending(m: Match, p: PendingAction): void {
       break;
     }
     case 'submission': {
-      addPoints(m, p.by, 2);
+      addPoints(m, p.by, 2, 'grapple');
       groundHooks.startSubmission(m, p.by, p.sub!);
       break;
     }

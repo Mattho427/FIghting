@@ -8,7 +8,7 @@ import { checkFinish, endRound, stepKnockdown, stepRoundBreak } from './outcome'
 import { stepDistance } from './standup';
 import { getStyle } from './styles';
 import { stepSubmission } from './submission';
-import type { Match, MatchConfig, StyleDef, StyleId } from './types';
+import type { Match, MatchConfig, RoundStats, StyleDef, StyleId } from './types';
 
 export function createMatch(p1: StyleId, p2: StyleId, seed: number, config: Partial<MatchConfig> = {}): Match {
   return createMatchFromDefs(getStyle(p1), getStyle(p2), seed, config);
@@ -32,6 +32,8 @@ export function createMatchFromDefs(a: StyleDef, b: StyleDef, seed: number, conf
     knockdown: null,
     breakTicks: 0,
     score: Array.from({ length: cfg.rounds }, () => [0, 0] as [number, number]),
+    rounds: Array.from({ length: cfg.rounds }, (): RoundStats => ({ strike: [0, 0], grapple: [0, 0], knockdowns: [0, 0], landed: [{}, {}] })),
+    cards: [[], [], []],
     result: null,
     events: [],
     rng: { seed: seed >>> 0 || 1 },

@@ -246,6 +246,8 @@ export type ResultMethod = 'KO' | 'TKO' | 'Submission' | 'Entscheidung' | 'Unent
 export interface MatchResult {
   winner: Side | null;
   method: ResultMethod;
+  /** Summen der drei Punktrichter (nur bei Entscheidung oder Unentschieden nach Zeit). */
+  cards?: [number, number][];
   round: number;
   timeTicks: number;
   detail: string;
@@ -281,6 +283,17 @@ export interface MatchConfig {
   damageScale: number;
 }
 
+export type PointKind = 'strike' | 'grapple' | 'knockdown';
+
+export interface RoundStats {
+  strike: [number, number];
+  grapple: [number, number];
+  /** Wie oft jede Seite in dieser Runde am Boden war. */
+  knockdowns: [number, number];
+  /** Saubere Treffer im Stand je Schlag-ID: landed[seite][id]. */
+  landed: [Record<string, number>, Record<string, number>];
+}
+
 export interface Match {
   tick: number;
   round: number;
@@ -294,6 +307,10 @@ export interface Match {
   breakTicks: number;
   /** Punkte pro Runde: score[runde][seite]. */
   score: [number, number][];
+  /** Punkte je Runde nach Art, für die Punktrichter. */
+  rounds: RoundStats[];
+  /** Wertung der drei Punktrichter: cards[richter][runde] = [10, 9] usw. */
+  cards: [number, number][][];
   result: MatchResult | null;
   events: MatchEvent[];
   rng: Rng;

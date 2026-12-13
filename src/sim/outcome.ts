@@ -2,7 +2,8 @@ import type { Intent } from '../core/input';
 import { FOLLOW_RANGE, KNOCKDOWNS_FOR_TKO, KNOCKDOWN_DAZE, KNOCKDOWN_TICKS, START_X } from './constants';
 import { setAction } from './fighter';
 import { enterGround } from './ground';
-import { addPoints, decide } from './scoring';
+import { scoreRound, verdict } from './judges';
+import { addPoints } from './scoring';
 import { applyStance, separate } from './standup';
 import type { Dir, Match, ResultMethod, Side } from './types';
 import { ZONE_RECOVERY, maxStamina } from './zones';
@@ -34,7 +35,7 @@ export function checkFinish(m: Match): void {
     }
     if (m.phase === 'knockdown') continue;
     f.knockdowns++;
-    addPoints(m, other, 8);
+    addPoints(m, other, 8, 'knockdown');
     if (f.knockdowns >= KNOCKDOWNS_FOR_TKO) {
       endMatch(m, other, 'TKO', `${KNOCKDOWNS_FOR_TKO} Niederschläge`);
       return;
@@ -76,14 +77,16 @@ export function stepKnockdown(m: Match, intents: [Intent, Intent]): void {
 }
 
 export function endRound(m: Match): void {
+  scoreRound(m, m.round - 1);
   for (const f of m.fighters) f.liverAt = -1;
   m.clinch = null;
   m.ground = null;
   m.submission = null;
   m.knockdown = null;
   if (m.round >= m.config.rounds) {
-    const r = decide(m);
+    const r = verdict(m);
     endMatch(m, r.winner, r.method, r.detail);
+    m.result!.cards = r.cards;
     return;
   }
   m.phase = 'roundBreak';

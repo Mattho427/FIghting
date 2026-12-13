@@ -145,11 +145,11 @@ function resolveTakedown(m: Match, att: Fighter, def: Fighter, td: TakedownDef):
     const topFighter = m.fighters[top];
     const dir: Dir = (m.fighters[1 - top].x >= topFighter.x ? 1 : -1) as Dir;
     def.health = Math.max(0, def.health - td.damage);
-    addPoints(m, att.side, 4);
+    addPoints(m, att.side, 4, 'grapple');
     enterGround(m, top, td.result.position, top === att.side ? att.facing : dir);
     m.events.push({ type: td.kind === 'throw' ? 'throw' : 'takedown', side: att.side, x: m.ground!.anchorX, text: td.name.toUpperCase() + '!' });
   } else {
-    addPoints(m, def.side, 1);
+    addPoints(m, def.side, 1, 'grapple');
     spendStamina(att, 8);
     m.events.push({ type: 'sprawl', side: def.side, x: def.x, text: defended ? 'SPRAWL!' : 'ABGEWEHRT' });
     if (m.phase === 'clinch') setAction(att, { kind: 'stumble', frames: 20 });
