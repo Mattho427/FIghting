@@ -15,14 +15,20 @@ export interface FigureLook {
   sweat?: number;
   /** 0..1: Rötungen und Schwellungen im Gesicht. */
   bruise?: number;
+  /** 0..1: Cut über dem Auge – Riss an der Braue und Blut, das übers Gesicht läuft. */
+  cut?: number;
 }
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 /** Aussehen aus dem Kampfzustand: müde → verschwitzt, angeschlagen → gerötet. */
-export function fightLook(f: { stamina: number; health: number; swell?: number }): { sweat: number; bruise: number } {
+export function fightLook(f: { stamina: number; health: number; swell?: number; cut?: number }): { sweat: number; bruise: number; cut: number } {
   // Schwellung im Gesicht kommt vor allem aus Kopftreffern (swell), etwas auch aus dem Gesamtschaden
-  return { sweat: clamp01(1 - f.stamina / 100), bruise: clamp01(Math.max((f.swell ?? 0) / 100, (100 - f.health) / 200)) };
+  return {
+    sweat: clamp01(1 - f.stamina / 100),
+    bruise: clamp01(Math.max((f.swell ?? 0) / 100, (100 - f.health) / 200)),
+    cut: clamp01((f.cut ?? 0) / 100),
+  };
 }
 
 /** Glanzlicht auf nasser Haut (nur bei Schweiß). */
@@ -391,6 +397,26 @@ function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): v
     if (hurt > 0.55) {
       oval(ctx, at(8.6, 0.2), 3.2, 1.6 + (hurt - 0.55) * 2.5, rot + Math.PI / 2);
       ctx.fillStyle = `rgba(85,40,95,${((hurt - 0.55) * 0.8).toFixed(3)})`;
+      ctx.fill();
+    }
+  }
+  // Cut: Riss über der Braue, Blut läuft an der Wange herunter
+  const cut = look.cut ?? 0;
+  if (cut > 0.02) {
+    crease(ctx, at(6.2, 7.4), at(8.8, 8.4), at(11.4, 7.2), '#5a0a12', 1.3 + cut);
+    ctx.beginPath();
+    const a = at(9.6, 7);
+    const b = at(11, 2 - 10 * cut);
+    const c = at(10.2, -2 - 12 * cut);
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(b.x, b.y, c.x, c.y);
+    ctx.strokeStyle = `rgba(150,12,22,${(0.45 + 0.45 * cut).toFixed(3)})`;
+    ctx.lineWidth = 1 + 1.6 * cut;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    if (cut > 0.5) {
+      oval(ctx, c, 1.1 + cut, 1.4 + cut, rot);
+      ctx.fillStyle = 'rgba(150,12,22,0.8)';
       ctx.fill();
     }
   }

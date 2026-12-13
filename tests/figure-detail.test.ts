@@ -95,10 +95,10 @@ test('blaue flecken: bruise > 0 zeichnet rötung im gesicht', () => {
 });
 
 test('fightlook: sweat = 1 − ausdauer/100, bruise = max(schwellung/100, (100 − gesundheit)/200)', () => {
-  expect(fightLook({ stamina: 100, health: 100 })).toEqual({ sweat: 0, bruise: 0 });
+  expect(fightLook({ stamina: 100, health: 100 })).toEqual({ sweat: 0, bruise: 0, cut: 0 });
   const r = fightLook({ stamina: 25, health: 40 });
   expect(r.sweat).toBeCloseTo(0.75);
   expect(r.bruise).toBeCloseTo(0.3);
   expect(fightLook({ stamina: 25, health: 40, swell: 70 }).bruise).toBeCloseTo(0.7);
-  expect(fightLook({ stamina: -20, health: 150 })).toEqual({ sweat: 1, bruise: 0 });
+  expect(fightLook({ stamina: -20, health: 150 })).toEqual({ sweat: 1, bruise: 0, cut: 0 });
 });

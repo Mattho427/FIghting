@@ -17,7 +17,9 @@ import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
 import { createMatchFromDefs, stepMatch } from '../sim/match';
 import { STYLES, STYLE_ORDER } from '../sim/styles';
-import type { Match, MatchConfig, MatchEvent, Side, StyleDef, StyleId } from '../sim/types';
+import type { Match, MatchConfig, MatchEvent, MatchResult, Side, StyleDef, StyleId } from '../sim/types';
+import { cornerAdvice } from '../sim/corner';
+import { JUDGES } from '../sim/judges';
 
 const UI = '"Helvetica Neue", Arial, sans-serif';
 
@@ -210,7 +212,7 @@ const SLOWMO_TICKS = 90;
 
 const BIG_EVENTS = new Set(['takedown', 'throw', 'sprawl', 'knockdown', 'sweep', 'subStart', 'tap', 'subEscape', 'escape',
   'position', 'refStandup', 'refBreak', 'roundEnd', 'roundStart', 'ko', 'tko', 'pullGuard', 'followDown', 'standup', 'clinch', 'breakClinch', 'getUp', 'defended',
-  'legBuckle', 'liverShot', 'feinted']);
+  'legBuckle', 'liverShot', 'feinted', 'cut', 'doctor']);
 
 export class FightScreen implements Screen {
   readonly name = 'fight';
@@ -226,6 +228,8 @@ export class FightScreen implements Screen {
   /** 0..1: wie sehr die vordere Reihe gerade aufspringt (harter Treffer, Niederschlag). */
   private _cheer = 0;
   private slowPhase = 0;
+  /** Runde, nach der der Ringarzt in der Pause nachgesehen hat. */
+  private doctorRound = -1;
   /** Animationsschritte (für Zwischenbilder, Kamera und Seile), auch nach Kampfende. */
   private frame = 0;
   private lastSimTick = -1;
@@ -334,6 +338,7 @@ export class FightScreen implements Screen {
   /** Reagiert auf Ereignisse eines Ticks: Ton, Funken, Tropfen, Einblendungen. */
   handleEvents(events: MatchEvent[]): void {
     sound().cues(cuesFor(events));
+    const m = this.match;
     for (const e of events) {
       if ((e.type === 'hit' || e.type === 'counter') && e.side !== undefined) {
         const def = this.match.fighters[1 - e.side];
@@ -351,7 +356,8 @@ export class FightScreen implements Screen {
           // Schweiß (und bei sehr harten Kopftreffern Blut) spritzt weg, in Schlagrichtung
           const away = -def.facing;
           const k = Math.min(10, 3 + Math.round(strength * 1.2));
-          const blood = head ? bloodDrops(strength, counter) : 0;
+          // ein offener Cut blutet bei jedem Kopftreffer mehr
+          const blood = head ? bloodDrops(strength, counter) + (def.cut > 0 ? 1 + Math.round(def.cut / 40) : 0) : 0;
           for (let i = 0; i < k + blood; i++) {
             const sp = 1.5 + Math.random() * 3.5;
             this.fx.drop(def.x + away * 4, hy + Math.random() * 14, away * sp, -1.5 - Math.random() * 2.5, i >= k);
@@ -363,7 +369,9 @@ export class FightScreen implements Screen {
       }
       if (e.type === 'knockdown') this._cheer = 1;
       if (e.type === 'whiff' && e.text) this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y - 230, 22, '#90caf9', 40, true);
-      if (BIG_EVENTS.has(e.type) && e.text) {
+      if (e.type === 'doctor' && m.phase === 'roundBreak') this.doctorRound = m.round;
+      // in der Pause sagt es das Pausenbild, keine zweite große Einblendung
+      if (BIG_EVENTS.has(e.type) && e.text && !(e.type === 'doctor' && m.phase === 'roundBreak')) {
         const good = e.side === 0;
         const neutral = e.side === undefined;
         this.popup(e.text, VIEW_W / 2, 280, e.type === 'tap' || e.type === 'knockdown' ? 64 : 44, neutral ? '#ffffff' : good ? '#a5d6a7' : '#ef9a9a', 80);
@@ -445,8 +453,8 @@ export class FightScreen implements Screen {
     }
     if (m.phase === 'roundBreak') {
       text(ctx, `RUNDE ${m.round} VORBEI`, VIEW_W / 2, 300, 64, '#ffffff');
-      const [a, b] = m.score[m.round - 1];
-      text(ctx, `Punkte  ${Math.round(a)} : ${Math.round(b)}`, VIEW_W / 2, 370, 30, '#bdbdbd');
+      text(ctx, `ECKE: ${cornerAdvice(m, 0)}`, VIEW_W / 2, 370, 26, '#ffe082', 'center', UI);
+      if (this.doctorRound === m.round) text(ctx, 'DER RINGARZT SCHAUT SICH DEN CUT AN', VIEW_W / 2, 418, 24, '#ef9a9a', 'center', UI);
     }
     if (this.paused) {
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
@@ -479,6 +487,20 @@ export class FightScreen implements Screen {
 }
 
 // ---------------------------------------------------------------- Ergebnis
+/** Wie die Richter sich einig waren, aus dem Anfang der Begründung. */
+function verdictKind(detail: string): string {
+  const d = detail.toLowerCase();
+  return d.startsWith('einstimmig') ? 'EINSTIMMIG' : d.startsWith('geteil') ? 'GETEILT' : 'MEHRHEIT';
+}
+
+/** Zeilen des Ergebnisses: Art (und Begründung), bei Punktentscheidungen darunter die drei Zettel. */
+export function resultLines(r: MatchResult): string[] {
+  if (!r.cards) return [`${r.method}${r.detail ? ' – ' + r.detail : ''}`];
+  const head = r.method === 'Entscheidung' ? 'PUNKTENTSCHEIDUNG' : 'PUNKTGLEICH';
+  const cards = r.cards.map(([a, b], i) => `${JUDGES[i].name} ${a}:${b}`).join('  ·  ');
+  return [`${head} – ${verdictKind(r.detail)}`, cards];
+}
+
 export class ResultScreen implements Screen {
   readonly name = 'result';
   private t = 0;
@@ -504,14 +526,12 @@ export class ResultScreen implements Screen {
     const title = r.winner === null ? 'UNENTSCHIEDEN' : r.winner === 0 ? 'SIEG!' : 'NIEDERLAGE';
     const color = r.winner === null ? '#ffffff' : r.winner === 0 ? '#66bb6a' : '#e53935';
     text(ctx, title, VIEW_W / 2, 220, 100, color);
-    const method = r.method === 'Entscheidung' ? 'PUNKTENTSCHEIDUNG' : r.method.toUpperCase();
-    text(ctx, `${method}${r.detail ? ' – ' + r.detail : ''}`, VIEW_W / 2, 310, 34, '#ffffff');
+    const lines = resultLines(r);
+    text(ctx, lines[0], VIEW_W / 2, 310, 34, '#ffffff');
     const s = Math.floor(r.timeTicks / 60);
     text(ctx, `Runde ${r.round}, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, VIEW_W / 2, 356, 24, '#bdbdbd', 'center', UI);
-    const m = this.fight.match;
-    m.score.forEach(([p, q], i) => {
-      if (i < m.round) text(ctx, `Runde ${i + 1}:  ${Math.round(p)} : ${Math.round(q)}`, VIEW_W / 2, 410 + i * 30, 20, '#9e9e9e', 'center', UI, false);
-    });
+    // die drei Zettel der Punktrichter
+    if (lines[1]) text(ctx, lines[1], VIEW_W / 2, 410, 22, '#e0e0e0', 'center', UI, false);
     const next = this.fight.mode === 'underground' ? 'ENTER zurück in die Stadt' : 'ENTER neue Auswahl';
     text(ctx, `${next}   ·   R Revanche`, VIEW_W / 2, 560, 26, '#ffffff', 'center', FONT);
     ctx.globalAlpha = 1;

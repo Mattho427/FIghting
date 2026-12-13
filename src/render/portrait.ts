@@ -14,7 +14,7 @@ const step = (v: number | undefined, n: number) => Math.round((v ?? 0) * n) / n;
  * `facing` 1 schaut nach rechts, -1 nach links.
  */
 export function drawPortrait(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, look: FigureLook, facing: 1 | -1): void {
-  const shown: FigureLook = { outfit: look.outfit, colors: look.colors, bruise: step(look.bruise, 10), sweat: step(look.sweat, 4) };
+  const shown: FigureLook = { outfit: look.outfit, colors: look.colors, bruise: step(look.bruise, 10), sweat: step(look.sweat, 4), cut: step(look.cut, 4) };
   const key = `portrait:${cx}:${cy}:${r}:${facing}:${JSON.stringify(shown)}`;
   const pad = 3;
   cachedLayer(ctx, key, cx - r - pad, cy - r - pad, 2 * (r + pad), 2 * (r + pad), (c) => paint(c, cx, cy, r, shown, facing));
