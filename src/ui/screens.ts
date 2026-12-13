@@ -179,15 +179,16 @@ export class SelectScreen implements Screen {
     text(ctx, '← → wählen   ·   ENTER bestätigen' + (this.stage === 'opponent' ? '   ·   ESC zurück' : ''), VIEW_W / 2, 548, 18, '#bdbdbd', 'center', UI, false);
     // Steuerung
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(140, 574, VIEW_W - 280, 126);
+    ctx.fillRect(140, 566, VIEW_W - 280, 146);
     const lines = [
       'STAND:  A D bewegen   J leicht   K schwer   L Kick   S ducken   LEERTASTE blocken',
+      'TAKTIK:  W Auslage wechseln / aus den Seilen drehen   S+J Finte   –   Abstand zählt: zu weit streift nur',
       'GREIFEN:  I Clinch   zum Gegner laufen + I Takedown   –   LEERTASTE, wenn er schießt: Sprawl',
       'CLINCH:  J/K/L kurze Schläge, Knie   I Takedown/Wurf   W halten: lösen   (BJJ: S+I Guard ziehen)',
       'BODEN:  I Pass/Sweep/Befreien   L Submission   J/K Schläge   W aufstehen   LEERTASTE in der gelben Zone',
       'SUBMISSION:  im Takt des Rings drücken   ·   ESC im Kampf: Pause',
     ];
-    lines.forEach((l, i) => text(ctx, l, VIEW_W / 2, 592 + i * 22, 15, '#eeeeee', 'center', UI, false));
+    lines.forEach((l, i) => text(ctx, l, VIEW_W / 2, 584 + i * 21, 15, '#eeeeee', 'center', UI, false));
   }
 }
 
@@ -208,7 +209,8 @@ interface Popup {
 const SLOWMO_TICKS = 90;
 
 const BIG_EVENTS = new Set(['takedown', 'throw', 'sprawl', 'knockdown', 'sweep', 'subStart', 'tap', 'subEscape', 'escape',
-  'position', 'refStandup', 'refBreak', 'roundEnd', 'roundStart', 'ko', 'tko', 'pullGuard', 'followDown', 'standup', 'clinch', 'breakClinch', 'getUp', 'defended']);
+  'position', 'refStandup', 'refBreak', 'roundEnd', 'roundStart', 'ko', 'tko', 'pullGuard', 'followDown', 'standup', 'clinch', 'breakClinch', 'getUp', 'defended',
+  'legBuckle', 'liverShot', 'feinted']);
 
 export class FightScreen implements Screen {
   readonly name = 'fight';
@@ -355,7 +357,9 @@ export class FightScreen implements Screen {
             this.fx.drop(def.x + away * 4, hy + Math.random() * 14, away * sp, -1.5 - Math.random() * 2.5, i >= k);
           }
         }
-        if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50, true);
+        // nur gestreift: klein und grau, damit man den Abstand lernt
+        if (e.glancing && e.text === 'GESTREIFT') this.popup(e.text, def.x, FLOOR_Y - 220, 17, '#9e9e9e', 32, true);
+        else if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50, true);
       }
       if (e.type === 'knockdown') this._cheer = 1;
       if (e.type === 'whiff' && e.text) this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y - 230, 22, '#90caf9', 40, true);

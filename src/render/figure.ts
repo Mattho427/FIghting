@@ -20,8 +20,9 @@ export interface FigureLook {
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 /** Aussehen aus dem Kampfzustand: müde → verschwitzt, angeschlagen → gerötet. */
-export function fightLook(f: { stamina: number; health: number }): { sweat: number; bruise: number } {
-  return { sweat: clamp01(1 - f.stamina / 100), bruise: clamp01((100 - f.health) / 100) };
+export function fightLook(f: { stamina: number; health: number; swell?: number }): { sweat: number; bruise: number } {
+  // Schwellung im Gesicht kommt vor allem aus Kopftreffern (swell), etwas auch aus dem Gesamtschaden
+  return { sweat: clamp01(1 - f.stamina / 100), bruise: clamp01(Math.max((f.swell ?? 0) / 100, (100 - f.health) / 200)) };
 }
 
 /** Glanzlicht auf nasser Haut (nur bei Schweiß). */

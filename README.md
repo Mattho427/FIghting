@@ -133,6 +133,7 @@ Gelenkt wird mit **W A S D**. Die Pfeiltasten gehen weiterhin, auch beide gemisc
 | Lage | Tasten |
 |---|---|
 | Stand | A/D bewegen · J leicht · K schwer · L Kick · S ducken · Leertaste blocken |
+| Taktik | W Auslage wechseln, in den Seilen herausdrehen · S + J Finte |
 | Greifen | I Clinch · zum Gegner laufen (D bzw. A) + I Takedown · Sprawl: Leertaste, wenn er schießt |
 | Clinch | I Takedown/Wurf · S+I Guard ziehen (BJJ) · J/K/L kurze Schläge, Knie · W halten: lösen |
 | Boden | I Pass/Sweep/Befreien · L Submission · J/K Schläge · W aufstehen · Leertaste in der gelben Zone: abwehren |

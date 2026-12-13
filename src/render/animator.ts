@@ -1,4 +1,4 @@
-import { KNOCKDOWN_TICKS } from '../sim/constants';
+import { ARENA_LEFT, ARENA_RIGHT, KNOCKDOWN_TICKS } from '../sim/constants';
 import type { Fighter, Match, Side } from '../sim/types';
 import { FLOOR_Y } from './arena';
 import type { FigurePart } from './figure';
@@ -85,8 +85,38 @@ function restFeet(p: Pose): { n: number; f: number } {
 
 const ease = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 
-function stanceOf(f: Fighter): Pose {
-  return STANCES[f.style.stance] ?? STANCES.boxing;
+/** Vertauscht vordere und hintere Gliedmaßen (Links- statt Rechtsauslage). */
+function swapSides(p: Pose): Pose {
+  const a = p.a;
+  return { ...p, a: { ...a, uArmN: a.uArmF, uArmF: a.uArmN, fArmN: a.fArmF, fArmF: a.fArmN, thighN: a.thighF, thighF: a.thighN, shinN: a.shinF, shinF: a.shinN } };
+}
+
+/** Stand-Haltung des Kämpfers, in Linksauslage gespiegelt. */
+export function stanceFor(f: Fighter): Pose {
+  const p = STANCES[f.style.stance] ?? STANCES.boxing;
+  return f.stance === 'south' ? swapSides(p) : p;
+}
+
+/** Krümmung nach Körpertreffern: ab body 50 bis +12° nach vorn, hintere Hand tiefer am Körper. */
+function hunch(p: Pose, body: number): Pose {
+  const h = Math.max(0, Math.min(1, (body - 50) / 50));
+  if (h <= 0) return p;
+  return withAngles(p, { torso: p.a.torso + 12 * h, uArmF: p.a.uArmF + 14 * h, fArmF: p.a.fArmF + 10 * h });
+}
+
+/** Hinken ab leg 30: Das Becken sinkt bei jedem zweiten Schritt ein, bis 6 px bei leg 100. */
+function limp(p: Pose, leg: number, tick: number): Pose {
+  const k = Math.max(0, Math.min(1, (leg - 30) / 70));
+  if (k <= 0) return p;
+  const dip = Math.max(0, Math.sin(tick * 0.2)) ** 2 * 6 * k;
+  return { ...p, y: p.y + dip, a: { ...p.a, torso: p.a.torso + dip * 0.6 } };
+}
+
+/** Zielpunkt des Herausdrehens (wie in der Simulation): auf die andere Seite, mindestens 60 px weg. */
+function pivotGoal(f: Fighter, opp: Fighter): number {
+  const d = opp.x - f.x;
+  const s = d === 0 ? f.facing : Math.sign(d);
+  return Math.max(ARENA_LEFT, Math.min(ARENA_RIGHT, opp.x + s * Math.max(Math.abs(d), 60)));
 }
 
 export class Animator {
@@ -170,7 +200,18 @@ export class Animator {
       }
       let shownMirror = cur.mirror;
       let tv = 1;
-      if (cur.turnT > 0) {
+      const fa = m.fighters[side].action;
+      if (fa.kind === 'pivot' && m.phase === 'distance') {
+        // Herausdrehen: um den Gegner herum gleiten und dabei einmal ganz umdrehen
+        const f = m.fighters[side];
+        const k = ease(fa.frame / fa.total);
+        cur.ax = f.x + (pivotGoal(f, m.fighters[1 - side]) - f.x) * k;
+        tv = Math.cos(k * Math.PI);
+        shownMirror = (tv < 0 ? -f.facing : f.facing) as 1 | -1;
+        // danach blickt er andersherum: kein zweites Umdrehen, wenn die Simulation die Richtung wechselt
+        cur.mirror = shownMirror;
+        cur.turnT = 0;
+      } else if (cur.turnT > 0) {
         tv = Math.cos((cur.turnT / TURN_TICKS) * Math.PI);
         if (tv < 0) shownMirror = (-cur.mirror) as 1 | -1;
         if (cur.turnT >= TURN_TICKS) {
@@ -297,12 +338,14 @@ export class Animator {
   }
 
   private standing(m: Match, f: Fighter): Target {
-    const stance = stanceOf(f);
+    const stance = hunch(stanceFor(f), f.body);
     const mirror = f.facing;
     const a = f.action;
     const breath = this.breath[f.side];
     const inClinch = m.phase === 'clinch';
     const base = inClinch ? POSES.clinch : stance;
+    // Stand-Haltungen folgen der Auslage
+    const own = (p: Pose): Pose => (f.stance === 'south' && !inClinch ? swapSides(p) : p);
     const legsFree = a.kind === 'strike' && /^(thigh|shin)/.test(strikeLimb(base, STRIKES[a.move.anim]?.hit(base) ?? base));
     // Ein Low-Kick nimmt das Bein weg: dann stehen die Füße nicht fest
     const legHit = a.kind === 'hitstun' && this.react[f.side] === 'low';
@@ -330,15 +373,15 @@ export class Animator {
         return mk(strikePose(base, a.move, a.frame, a.startup, a.total), SPRINGS.strike);
       case 'block':
       case 'blockstun':
-        return mk(breathe(inClinch ? withAngles(POSES.clinch, { uArmN: 60, fArmN: -95, uArmF: 70, fArmF: -100 }) : POSES.block, breath, f.stamina, false), { ...SPRINGS.guard, bind: Math.max(10, 30 - 10 * f.actionTicks), maxStep: 30 });
+        return mk(breathe(inClinch ? withAngles(POSES.clinch, { uArmN: 60, fArmN: -95, uArmF: 70, fArmF: -100 }) : own(POSES.block), breath, f.stamina, false), { ...SPRINGS.guard, bind: Math.max(10, 30 - 10 * f.actionTicks), maxStep: 30 });
       case 'duck':
-        return mk(POSES.duck, SPRINGS.guard);
+        return mk(own(POSES.duck), SPRINGS.guard);
       case 'hitstun': {
         const hp = reactPose(base, this.react[f.side], a.heavy);
         return mk(f.actionTicks < 5 ? hp : lerpPose(hp, base, ease((f.actionTicks - 5) / 14)), SPRINGS.react);
       }
       case 'stumble':
-        return mk(POSES.stumble, SPRINGS.react);
+        return mk(own(POSES.stumble), SPRINGS.react);
       case 'grapple': {
         const k = ease(a.frame / a.startup);
         if (a.grapple === 'shoot') return mk(lerpPose(stance, POSES.shoot, k));
@@ -350,8 +393,24 @@ export class Animator {
       case 'walk': {
         // Beine kommen aus der Beinarbeit; der Oberkörper lehnt leicht in die Gehrichtung
         const back = a.dir !== f.facing;
-        return mk(breathe(withAngles(base, { torso: base.a.torso + (back ? -3 : 3) }), breath, f.stamina));
+        return mk(limp(breathe(withAngles(base, { torso: base.a.torso + (back ? -3 : 3) }), breath, f.stamina), f.leg, m.tick));
       }
+      case 'feint': {
+        // angetäuschter Jab: höchstens 40 % ausgestreckt, dann zurück
+        const jab = f.style.moves.j;
+        if (!jab) return mk(base);
+        const hit = strikePose(base, jab, jab.startup, jab.startup, jab.startup + jab.active + jab.recovery);
+        return mk(lerpPose(base, hit, 0.4 * Math.sin(Math.PI * Math.min(1, a.frame / a.total))), SPRINGS.strike);
+      }
+      case 'switch': {
+        // Wechselschritt: zur anderen Auslage hinüber, mit kleinem Hüpfer
+        const k = ease(a.frame / a.total);
+        const other = hunch(stanceFor({ ...f, stance: f.stance === 'ortho' ? 'south' : 'ortho' }), f.body);
+        const p = lerpPose(base, other, k);
+        return mk({ ...p, y: p.y - 4 * Math.sin(Math.PI * k) }, SPRINGS.guard);
+      }
+      case 'pivot':
+        return mk(base, SPRINGS.guard);
       case 'down':
         return mk(POSES.down, SPRINGS.ground);
       default:

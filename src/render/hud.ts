@@ -1,3 +1,4 @@
+import { atRopes } from '../sim/standup';
 import { labelColor, shade } from './color';
 import type { FigureLook } from './figure';
 import { drawPortrait } from './portrait';
@@ -208,7 +209,8 @@ export function controlHints(m: Match, player: Side): ControlHint[] {
     case 'distance':
       return [
         { keys: ['J', 'K', 'L'], label: 'Schläge' },
-        { keys: ['I'], label: 'Clinch' },
+        // in den Seilen ist Herausdrehen wichtiger als der Clinch
+        atRopes(me, m.fighters[1 - player]) ? { keys: ['W'], label: 'Herausdrehen' } : { keys: ['I'], label: 'Clinch' },
         { keys: [me.facing === 1 ? 'D' : 'A', 'I'], label: 'Takedown' },
         { keys: ['LEER'], label: 'Block · Sprawl' },
       ];
