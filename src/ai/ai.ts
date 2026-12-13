@@ -2,9 +2,15 @@ import { emptyButtons, makeIntent, type Buttons, type Intent } from '../core/inp
 import { random, type Rng } from '../core/rng';
 import { GRAB_RANGE } from '../sim/constants';
 import { POSITIONS, availableSub, defenseZoneStart } from '../sim/ground';
+import { atRopes, duckFrames } from '../sim/standup';
 import type { Fighter, Match, MoveDef, Side } from '../sim/types';
+import { closeRange } from '../sim/zones';
+import { AttackMemory } from './memory';
 
-type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block';
+type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block' | 'up';
+
+/** Stile, die oft die Auslage wechseln. */
+const SWITCHERS = ['kickboxing', 'karate', 'muaythai'];
 
 /**
  * Computergegner. Liest den Match-Zustand und erzeugt dieselben Eingaben wie die Tastatur.
@@ -24,9 +30,17 @@ export class AiController {
   private nextSubPress = 0;
   private breakClinch = false;
   private clinchStart = -1;
+  private memory: AttackMemory;
+  private seenStrike = -1;
+  private predicted = false;
+  private punishUntil = -1;
+  private seenFeint = -1;
+  private oppFeints: number[] = [];
+  private feintFollowUntil = -1;
 
   constructor(seed: number, readonly reaction = 14) {
     this.rng = { seed: seed >>> 0 || 1 };
+    this.memory = new AttackMemory(reaction <= 14 ? 3 : 5);
   }
 
   decide(m: Match, side: Side): Intent {
@@ -96,9 +110,16 @@ export class AiController {
     // Verteidigung gegen Schläge
     if (oa.kind === 'strike' && oa.frame < oa.startup) {
       const start = m.tick - opp.actionTicks;
+      if (this.seenStrike !== start) {
+        // Muster: erwartet sie genau diesen Schlag, liest sie ihn sofort und bestraft danach härter
+        this.seenStrike = start;
+        this.predicted = this.memory.predict() === oa.move.id;
+        this.memory.observe(oa.move.id);
+        if (this.predicted) this.punishUntil = m.tick + 40;
+      }
       // Die KI liest die Ausholbewegung: Bei der Standard-Reaktionszeit (14) erkennt sie einen Schlag nach
       // gut 60 % seines Startups; ab einer Reaktionszeit von 23 erkennt sie ihn erst, wenn er schon trifft.
-      const seeAt = Math.max(2, Math.floor(oa.startup * Math.min(1, this.reaction / 23)));
+      const seeAt = this.predicted ? 2 : Math.max(2, Math.floor(oa.startup * Math.min(1, this.reaction / 23)));
       if (opp.actionTicks >= seeAt && this.handledThreat !== start) {
         this.handledThreat = start;
         // Grappler tauchen unter hohen Schlägen zum Shoot ab
@@ -109,10 +130,26 @@ export class AiController {
           press.push('grab');
           return;
         }
-        if (dist <= oa.move.reach + 20 && this.r() < 0.35 + st.headMovement / 300) {
-          if (oa.move.height === 'high' && st.headMovement > 60 && this.r() < 0.6) this.duckUntil = m.tick + 20;
+        const defend = this.predicted ? 0.85 : 0.35 + st.headMovement / 300;
+        if (dist <= oa.move.reach + 20 && this.r() < defend) {
+          // Ducken nur, wenn bis zum Treffer noch Zeit ist; gegen schnelle Schläge hilft nur der Block
+          const duckInTime = oa.startup - oa.frame > duckFrames(me) + 1;
+          if (oa.move.height === 'high' && st.headMovement > 60 && duckInTime && this.r() < 0.6) this.duckUntil = m.tick + 20;
           else this.guardUntil = m.tick + oa.startup + oa.move.active + 4;
         }
+      }
+    }
+    // Finten: Anfangs fällt sie darauf herein, bei Dauer-Finten immer seltener
+    if (oa.kind === 'feint') {
+      const start = m.tick - opp.actionTicks;
+      const seeAt = Math.max(2, Math.floor(oa.total * Math.min(1, this.reaction / 23)));
+      if (opp.actionTicks >= seeAt && this.seenFeint !== start) {
+        this.seenFeint = start;
+        this.oppFeints = this.oppFeints.filter((t) => m.tick - t < 180);
+        const k = this.oppFeints.length;
+        this.oppFeints.push(m.tick);
+        const fooled = Math.min(0.8, Math.max(0.25, 0.25 + this.reaction / 40)) * 0.5 ** k;
+        if (dist <= 160 && this.r() < fooled) this.guardUntil = m.tick + 14;
       }
     }
     // Sprawl gegen Shoots
@@ -135,17 +172,26 @@ export class AiController {
     }
 
     const tired = me.stamina < 30;
+    const punish = this.movesInRange(me, dist);
+    // Nach eigener Finte: zuschlagen, solange der Gegner offen ist
+    if (m.tick < this.feintFollowUntil && opp.openUntil > m.tick && punish.length > 0) {
+      const pick = punish[Math.floor(this.r() * punish.length)];
+      if (pick.down) hold.down = true;
+      press.push(pick.key);
+      this.feintFollowUntil = -1;
+      return;
+    }
     // Offene Gegner bestrafen (nach Sprawl, getroffen, ins Leere gegriffen)
     const open = oa.kind === 'stumble' || oa.kind === 'hitstun';
-    const punish = this.movesInRange(me, dist);
-    if (open && punish.length > 0 && this.r() < 0.25) {
+    const punishChance = m.tick < this.punishUntil ? 0.6 : 0.25;
+    if (open && punish.length > 0 && this.r() < punishChance) {
       const pick = punish[Math.floor(this.r() * punish.length)];
       if (pick.down) hold.down = true;
       press.push(pick.key);
       return;
     }
     // Grappler: Clinch oder Shoot
-    if (dist < 130 && this.r() < p.grappleBias * 0.02 && !tired) {
+    if (dist < 130 && this.r() < p.grappleBias * 0.025 && !tired) {
       const shootShare = st.takedown / Math.max(1, st.takedown + st.throws);
       if (dist <= me.style.grappling.shoot.range + 10 && this.r() < shootShare) {
         hold[toward] = true;
@@ -157,15 +203,37 @@ export class AiController {
         return;
       }
     }
-    // Angreifen
-    const moves = this.movesInRange(me, dist);
-    if (moves.length > 0 && this.r() < p.aggression * (tired ? 0.015 : 0.035)) {
+    // In den Seilen: herausdrehen, solange gerade kein Schlag kommt
+    const meRopes = atRopes(me, opp);
+    if (meRopes && oa.kind !== 'strike' && this.r() < 0.02 * (0.5 + st.footwork / 100)) {
+      press.push('up');
+      return;
+    }
+    // Auslage wechseln, wenn Platz ist
+    if (dist > 110 && !meRopes && this.r() < (SWITCHERS.includes(me.style.stance) ? 0.003 : 0.0015)) {
+      press.push('up');
+      return;
+    }
+    // Angreifen; Gegner in den Seilen setzen Aggressive stärker unter Druck
+    const pressRopes = atRopes(opp, me) && p.aggression > 0.5;
+    const moves = punish;
+    if (moves.length > 0 && this.r() < p.aggression * (tired ? 0.015 : 0.035) * (pressRopes ? 1.5 : 1)) {
+      if (!tired && this.r() < 0.15) {
+        hold.down = true;
+        press.push('light');
+        this.feintFollowUntil = m.tick + 30;
+        return;
+      }
       const pick = moves[Math.floor(this.r() * moves.length)];
       if (pick.down) hold.down = true;
       press.push(pick.key);
       return;
     }
     // Bewegen
+    if (pressRopes && dist > p.preferredRange) {
+      hold[toward] = true;
+      return;
+    }
     if (this.planTicks <= 0) {
       const pref = tired ? p.preferredRange + 60 : p.preferredRange;
       const roll = this.r();
@@ -183,7 +251,8 @@ export class AiController {
     const mv = me.style.moves;
     const out: { key: PressKey; down: boolean }[] = [];
     const add = (move: MoveDef | null, key: PressKey, down: boolean) => {
-      if (move && dist <= move.reach - 4 && dist >= move.reach * 0.4) out.push({ key, down });
+      // im Wirkbereich: nicht nur gestreift (> 0.9) und nicht zu nah (< 0.35), nah-taugliche Schläge auch eng
+      if (move && dist <= move.reach * 0.88 && dist >= move.reach * (closeRange(move) ? 0.3 : 0.55)) out.push({ key, down });
     };
     add(mv.j, 'light', false);
     add(mv.j, 'light', false);

@@ -140,6 +140,7 @@ function startFootwork(f: Fighter, opp: Fighter): void {
 function tickFootwork(m: Match, f: Fighter, opp: Fighter): void {
   const a = f.action;
   if (a.kind !== 'pivot' && a.kind !== 'switch' && a.kind !== 'feint') return;
+  f.actionTicks++;
   a.frame++;
   if (a.frame < a.total) return;
   setAction(f, { kind: 'idle' });
