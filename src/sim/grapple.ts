@@ -13,18 +13,34 @@ const CLINCH_ENTRY_STARTUP = 10;
 const CLINCH_ENTRY_LUNGE = 22;
 const PULL_GUARD_STARTUP = 12;
 const SEPARATE_AFTER_BREAK = 112;
+/** Ab dieser Kontrolle hat der Führende die Innenposition. */
+export const INSIDE = 50;
+const PUMMEL_COOLDOWN = 12;
+const PUMMEL_STAMINA = 2;
+const OPENER_CONTROL = 20;
+/** Je Tick geht die Kontrolle um diesen Anteil zur Mitte zurück. */
+const CONTROL_DECAY = 0.004;
+/** So weit wandert der Clinch je Tick in Richtung des Kontrollierten (Innenposition). */
+const DRIVE_SPEED = 0.5;
+
+/** Eigene Kontrolle im Clinch, −1..1 (0 ohne Clinch). */
+export function controlOf(m: Match, side: Side): number {
+  if (!m.clinch) return 0;
+  const c = m.clinch.control / 100;
+  return side === 0 ? c : -c;
+}
 
 export function sprawlWindow(def: Fighter): number {
   return 18 + (def.style.stats.tdDefense / 100) * 10;
 }
 
 /** Erfolgschance eines Takedowns. */
-export function takedownChance(att: Fighter, def: Fighter, tdef: TakedownDef, defended: boolean): number {
+export function takedownChance(att: Fighter, def: Fighter, tdef: TakedownDef, defended: boolean, ctrl = 0): number {
   const skill = tdef.kind === 'throw' ? att.style.stats.throws : att.style.stats.takedown;
   const diff = skill - def.style.stats.tdDefense;
   const tired = staminaFactor(att) < 1 ? 0.15 : 0;
-  if (defended) return clamp(0.1 + diff / 200 - tired, 0.03, 0.35);
-  return clamp(0.85 + diff / 250 - tired, 0.45, 0.97);
+  if (defended) return clamp(0.1 + diff / 200 - tired + 0.05 * ctrl, 0.03, 0.35);
+  return clamp(0.85 + diff / 250 - tired + 0.12 * ctrl, 0.45, 0.97);
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -52,11 +68,13 @@ export function startGrapple(f: Fighter, grapple: GrappleKind): void {
   setAction(f, { kind: 'grapple', grapple, td, frame: 0, startup });
 }
 
-export function enterClinch(m: Match): void {
+/** Bringt beide in den Clinch; wer ihn eröffnet (`by`), beginnt mit etwas Kontrolle. */
+export function enterClinch(m: Match, by?: Side): void {
   const [a, b] = m.fighters;
   const anchorX = clamp((a.x + b.x) / 2, ARENA_LEFT + CLINCH_DISTANCE, ARENA_RIGHT - CLINCH_DISTANCE);
   m.phase = 'clinch';
-  m.clinch = { ticks: 0, idleTicks: 0, anchorX };
+  const control = by === undefined ? 0 : by === 0 ? OPENER_CONTROL : -OPENER_CONTROL;
+  m.clinch = { ticks: 0, idleTicks: 0, anchorX, control, pummelCd: [0, 0], pummelAt: [-1, -1] };
   placeInClinch(m);
   for (const f of m.fighters) {
     setAction(f, { kind: 'idle' });
@@ -120,7 +138,7 @@ export function tickGrappleDistance(m: Match, f: Fighter): void {
   const def = m.fighters[1 - f.side];
   const dist = Math.abs(def.x - f.x);
   if (a.grapple === 'clinchEntry') {
-    if (dist <= GRAB_RANGE) enterClinch(m);
+    if (dist <= GRAB_RANGE) enterClinch(m, f.side);
     else {
       setAction(f, { kind: 'stumble', frames: 12 });
       m.events.push({ type: 'whiff', side: f.side, x: f.x });
@@ -139,7 +157,7 @@ export function tickGrappleDistance(m: Match, f: Fighter): void {
 
 function resolveTakedown(m: Match, att: Fighter, def: Fighter, td: TakedownDef): void {
   const defended = m.tick - def.blockPressedAt <= sprawlWindow(def);
-  const p = takedownChance(att, def, td, defended);
+  const p = takedownChance(att, def, td, defended, controlOf(m, att.side));
   if (random(m.rng) < p) {
     const top: Side = td.result.attackerTop ? att.side : def.side;
     const topFighter = m.fighters[top];
@@ -157,13 +175,46 @@ function resolveTakedown(m: Match, att: Fighter, def: Fighter, td: TakedownDef):
   }
 }
 
-/** Ticks, die man vom Gegner weg drücken muss; ein besserer Clinch-Kämpfer hält länger fest. */
-export function clinchBreakHold(f: Fighter, opp: Fighter): number {
-  return CLINCH_BREAK_HOLD + Math.max(0, opp.style.stats.clinch - f.style.stats.clinch) * 0.5;
+/**
+ * Ticks, die man vom Gegner weg drücken muss; ein besserer Clinch-Kämpfer hält länger fest.
+ * `ctrl`: eigene Kontrolle −1..1 – wer kontrolliert wird, kommt schwerer weg.
+ */
+export function clinchBreakHold(f: Fighter, opp: Fighter, ctrl = 0): number {
+  const base = CLINCH_BREAK_HOLD + Math.max(0, opp.style.stats.clinch - f.style.stats.clinch) * 0.5;
+  return base * (1 + 0.5 * Math.max(0, -ctrl)) * (1 - 0.3 * Math.max(0, ctrl));
 }
 
-function clinchMult(f: Fighter): number {
-  return 0.6 + (f.style.stats.clinch / 100) * 0.8;
+/** Richtung Gegner getippt und frei: um die Innenposition kämpfen. Gibt true zurück, wenn gepummelt wurde. */
+function tryPummel(m: Match, f: Fighter, i: Intent): boolean {
+  const c = m.clinch!;
+  const toward = f.facing === 1 ? i.pressed.right : i.pressed.left;
+  if (!toward || c.pummelCd[f.side] > 0) return false;
+  if (f.action.kind !== 'idle' && f.action.kind !== 'block') return false;
+  const before = controlOf(m, f.side) * 100;
+  const push = 14 * (0.6 + f.style.stats.clinch / 125) * staminaFactor(f);
+  const sign = f.side === 0 ? 1 : -1;
+  c.control = clamp(c.control + sign * push, -100, 100);
+  c.pummelCd[f.side] = PUMMEL_COOLDOWN;
+  c.pummelAt[f.side] = m.tick;
+  spendStamina(f, PUMMEL_STAMINA);
+  if (before < INSIDE && controlOf(m, f.side) * 100 >= INSIDE) {
+    addPoints(m, f.side, 1, 'grapple');
+    m.events.push({ type: 'inside', side: f.side, x: c.anchorX, text: 'INNENPOSITION' });
+  }
+  return true;
+}
+
+/** Mit der Innenposition drückt man den Gegner Richtung Seile (bis an die Arenagrenze). */
+function driveToRopes(m: Match): void {
+  const c = m.clinch!;
+  if (Math.abs(c.control) < INSIDE) return;
+  const controlled = m.fighters[c.control > 0 ? 1 : 0];
+  const back = -controlled.facing;
+  c.anchorX = clamp(c.anchorX + back * DRIVE_SPEED, ARENA_LEFT + CLINCH_DISTANCE / 2, ARENA_RIGHT - CLINCH_DISTANCE / 2);
+}
+
+function clinchMult(m: Match, f: Fighter): number {
+  return (0.6 + (f.style.stats.clinch / 100) * 0.8) * (1 + 0.35 * controlOf(m, f.side));
 }
 
 function clinchStrike(f: Fighter, i: Intent): MoveDef | null {
@@ -177,11 +228,15 @@ function clinchStrike(f: Fighter, i: Intent): MoveDef | null {
 export function stepClinch(m: Match, intents: [Intent, Intent]): void {
   const c = m.clinch!;
   c.ticks++;
+  c.control *= 1 - CONTROL_DECAY;
+  c.pummelCd = [Math.max(0, c.pummelCd[0] - 1), Math.max(0, c.pummelCd[1] - 1)];
   let busy = false;
   for (const f of m.fighters) {
     const i = intents[f.side];
     if (m.phase !== 'clinch') break;
     if (!isActionable(f)) continue;
+    // Griffkampf zählt nicht als Arbeit (der Ringrichter trennt trotzdem)
+    if (tryPummel(m, f, i)) continue;
     const move = clinchStrike(f, i);
     if (move) {
       startStrike(f, move);
@@ -200,7 +255,7 @@ export function stepClinch(m: Match, intents: [Intent, Intent]): void {
     // Lösen: ↑ halten oder vom Gegner weg halten
     const away = f.facing === 1 ? i.held.left && !i.held.right : i.held.right && !i.held.left;
     f.awayTicks = away || i.held.up ? f.awayTicks + 1 : 0;
-    if (f.awayTicks >= clinchBreakHold(f, m.fighters[1 - f.side])) {
+    if (f.awayTicks >= clinchBreakHold(f, m.fighters[1 - f.side], controlOf(m, f.side))) {
       spendStamina(f, 6);
       exitToDistance(m, SEPARATE_AFTER_BREAK);
       m.events.push({ type: 'breakClinch', side: f.side, text: 'GELÖST' });
@@ -231,12 +286,13 @@ export function stepClinch(m: Match, intents: [Intent, Intent]): void {
   }
   if (m.phase !== 'clinch') return;
   const [f0, f1] = m.fighters;
-  if (resolveStrike(m, f0, f1, clinchMult(f0), true)) busy = true;
-  if (resolveStrike(m, f1, f0, clinchMult(f1), true)) busy = true;
+  if (resolveStrike(m, f0, f1, clinchMult(m, f0), true)) busy = true;
+  if (resolveStrike(m, f1, f0, clinchMult(m, f1), true)) busy = true;
   for (const f of m.fighters) {
     if (f.action.kind === 'strike') busy = true;
     if (f.action.kind === 'idle' || f.action.kind === 'block') regenStamina(f, 0.6);
   }
+  driveToRopes(m);
   placeInClinch(m);
   c.idleTicks = busy ? 0 : c.idleTicks + 1;
   if (c.idleTicks >= CLINCH_IDLE_BREAK) {

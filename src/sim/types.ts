@@ -188,6 +188,12 @@ export interface ClinchState {
   ticks: number;
   idleTicks: number;
   anchorX: number;
+  /** Griffkampf: −100..100, plus = Seite 0 hat die Innenposition. */
+  control: number;
+  /** Ticks, bis jede Seite wieder pummeln kann. */
+  pummelCd: [number, number];
+  /** Tick des letzten Pummelns je Seite (−1: nie), fürs Bild. */
+  pummelAt: [number, number];
 }
 
 export type GroundActionKind = 'advance' | 'sweep' | 'escape' | 'standup' | 'submission';
@@ -262,7 +268,7 @@ export type MatchEventType =
   | 'knockdown' | 'followDown' | 'getUp'
   | 'groundAction' | 'defended' | 'position' | 'sweep' | 'escape' | 'standup' | 'refStandup' | 'groundHit'
   | 'subStart' | 'tap' | 'subEscape'
-  | 'legBuckle' | 'liverShot' | 'feinted' | 'pivot' | 'stanceSwitch' | 'cut' | 'doctor'
+  | 'legBuckle' | 'liverShot' | 'feinted' | 'pivot' | 'stanceSwitch' | 'cut' | 'doctor' | 'inside'
   | 'roundEnd' | 'roundStart' | 'ko' | 'tko' | 'decision';
 
 export interface MatchEvent {
