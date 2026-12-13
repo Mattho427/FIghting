@@ -23,19 +23,31 @@ export interface FigureLook {
   state?: FigureState;
   /** Farbe des Mundschutzes (nur Kämpfer im Kampf). */
   mouthguard?: string;
+  /** 0..1: Rötung der Oberschenkel aus dem Beinschaden (sichtbar auf nackter Haut). */
+  legRed?: number;
 }
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 /** Aussehen aus dem Kampfzustand: müde → verschwitzt, angeschlagen → gerötet. */
-export function fightLook(f: { stamina: number; health: number; swell?: number; cut?: number }): { sweat: number; bruise: number; cut: number } {
+export function fightLook(f: { stamina: number; health: number; swell?: number; cut?: number; leg?: number }): { sweat: number; bruise: number; cut: number; legRed: number } {
   // Schwellung im Gesicht kommt vor allem aus Kopftreffern (swell), etwas auch aus dem Gesamtschaden
   return {
     sweat: clamp01(1 - f.stamina / 100),
     bruise: clamp01(Math.max((f.swell ?? 0) / 100, (100 - f.health) / 200)),
     cut: clamp01((f.cut ?? 0) / 100),
+    legRed: clamp01((f.leg ?? 0) / 100),
   };
 }
+
+/** Angespannter Muskel: dicker an der dicksten Stelle (bis +8 %), stärkerer Muskelbauch (bis +60 %); `dent` drückt ihn ein (bis −10 %). */
+export function tensed(s: LimbShape, t: number, dent = 0): LimbShape {
+  if (t <= 0 && dent <= 0) return s;
+  return { ...s, wm: s.wm * (1 + 0.08 * t) * (1 - 0.1 * dent), bulge: s.bulge === undefined ? undefined : s.bulge * (1 + 0.6 * t) };
+}
+
+/** Rötung auf der Haut (Treffer, Blocks). */
+const red = (alpha: number) => `rgba(200,40,45,${alpha.toFixed(3)})`;
 
 /** Glanzlicht auf nasser Haut (nur bei Schweiß). */
 function sheen(ctx: CanvasRenderingContext2D, c: Vec, rx: number, ry: number, rot: number, look: FigureLook, k = 1): void {
@@ -167,8 +179,21 @@ function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
   const upper: LimbShape = { w0: W.uArm * 1.08, wm: W.uArm * 1.06, w1: W.fArm * 0.92, mid: 0.42, bulge: 1.2 + 2.2 * m, side: front };
   // Unterarm: kräftig unter dem Ellbogen, schmales Handgelenk
   const lower: LimbShape = { w0: W.fArm * 0.95, wm: W.fArm * 1.12, w1: W.fArm * 0.66, mid: 0.28, bulge: 0.8 + 1.2 * m, side: (-front) as 1 | -1 };
-  limb(ctx, elbow, hand, lower, skin);
-  limb(ctx, j.shoulder, elbow, upper, skin);
+  const st = look.state;
+  const t = st ? (near ? st.tense.armN : st.tense.armF) : 0;
+  limb(ctx, elbow, hand, tensed(lower, t), skin);
+  limb(ctx, j.shoulder, elbow, tensed(upper, t), skin);
+  if (st && t > 0.3 && su === 0) {
+    // angespannter Bizeps: helle Kante auf dem Muskel
+    const { n } = frame(j.shoulder, elbow);
+    crease(ctx, lerp(j.shoulder, elbow, 0.3), add(lerp(j.shoulder, elbow, 0.5), n, front * W.uArm * 0.42), lerp(j.shoulder, elbow, 0.72), mix(p.skin, '#ffffff', 0.3), 1.3 * t);
+  }
+  if (st && st.arms > 0.02 && sf < 0.5) {
+    // vom Blocken gerötete Unterarme
+    oval(ctx, lerp(elbow, hand, 0.5), W.fArm * 0.75, W.fArm * 0.42, Math.atan2(hand.y - elbow.y, hand.x - elbow.x));
+    ctx.fillStyle = red(0.4 * st.arms);
+    ctx.fill();
+  }
   if (su === 0) {
     // Schultermuskel und Trennlinie Bizeps/Trizeps
     const { n } = frame(j.shoulder, elbow);
@@ -223,9 +248,20 @@ function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
   const shin: LimbShape = { w0: W.shin * 1.02, wm: W.shin * 1.1, w1: W.shin * 0.62, mid: 0.3, bulge: 1.6 + 1.6 * m, side: BACK(j) };
   // Oberschenkel: breit an der Hüfte, Quadrizeps vorn
   const thigh: LimbShape = { w0: W.thigh * 1.2, wm: W.thigh * 1.14, w1: W.shin * 1.02, mid: 0.4, bulge: 1.4 + 2 * m, side: FRONT(j) };
+  const st = look.state;
+  const t = st ? (near ? st.tense.legN : st.tense.legF) : 0;
+  // ein Lowkick drückt das vordere (kameranahe) Bein kurz ein
+  const dent = st && near ? st.legDent : 0;
   drawFoot(ctx, foot, toe, W.foot, p);
-  limb(ctx, knee, foot, shin, skin);
-  limb(ctx, j.pelvis, knee, thigh, skin);
+  limb(ctx, knee, foot, tensed(shin, t, dent), skin);
+  limb(ctx, j.pelvis, knee, tensed(thigh, t, dent), skin);
+  // Rötung: dauerhaft aus dem Beinschaden, kurz aufleuchtend nach einem Lowkick
+  const redness = Math.max(look.legRed ?? 0, st && near ? st.legFlare * 0.9 : 0);
+  if (redness > 0.03 && ct < 1) {
+    oval(ctx, lerp(j.pelvis, knee, (ct + 1) / 2), W.thigh * 0.6, W.thigh * 0.42, Math.atan2(knee.y - j.pelvis.y, knee.x - j.pelvis.x));
+    ctx.fillStyle = red(0.45 * redness);
+    ctx.fill();
+  }
   // Kniescheibe
   oval(ctx, add(knee, frame(j.pelvis, knee).n, FRONT(j) * W.shin * 0.35), 3, 3.6, 0);
   ctx.fillStyle = mix(p.skin, '#ffffff', 0.1);
@@ -274,9 +310,11 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
   ctx.beginPath();
   const P0 = at(0.04, wa);
   ctx.moveTo(P0.x, P0.y);
-  const belly = at(0.3, wa + 2.5);
+  // ein Körpertreffer drückt den Bauch kurz ein
+  const dent = look.state?.dent ?? 0;
+  const belly = at(0.3, wa + 2.5 - 6 * dent);
   const chest = at(0.72, sh - 1 + 2 * m);
-  ctx.quadraticCurveTo(belly.x, belly.y, at(0.55, wa + 2).x, at(0.55, wa + 2).y);
+  ctx.quadraticCurveTo(belly.x, belly.y, at(0.55, wa + 2 - 3 * dent).x, at(0.55, wa + 2 - 3 * dent).y);
   ctx.quadraticCurveTo(chest.x, chest.y, at(0.9, sh * 0.82).x, at(0.9, sh * 0.82).y);
   const shF = at(1.02, sh * 0.6);
   const shB = at(1.02, -sh * 0.62);
@@ -391,7 +429,8 @@ function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): v
   // Wangenschatten unter dem Jochbein
   crease(ctx, at(4, -2.5), at(7.5, -5), at(10.5, -3.5), shade(p.skin, 0.84), 1.6);
   // Rötungen: Jochbein, Braue, bei viel Schaden Schwellung unter dem Auge
-  const hurt = look.bruise ?? 0;
+  // nach einem Kopftreffer leuchtet die Rötung kurz stärker auf
+  const hurt = Math.min(1, (look.bruise ?? 0) + 0.3 * (look.state?.faceFlare ?? 0));
   if (hurt > 0.08) {
     const red = (al: number) => `rgba(160,30,40,${(al * Math.min(1, hurt * 1.4)).toFixed(3)})`;
     oval(ctx, at(7.5, -3), 3.6, 2.6, rot);

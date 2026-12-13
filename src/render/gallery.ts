@@ -15,9 +15,9 @@ function look(s: StyleDef, alt = false) {
 /** Zeigt alle Posen auf einer großen Fläche (Entwicklungsansicht: ?gallery). */
 export function runGallery(canvas: HTMLCanvasElement): void {
   canvas.width = 2000;
-  canvas.height = 2800;
+  canvas.height = 3300;
   canvas.style.width = '2000px';
-  canvas.style.height = '2800px';
+  canvas.style.height = '3300px';
   document.body.style.overflow = 'auto';
   document.body.style.display = 'block';
   const ctx = canvas.getContext('2d')!;
@@ -114,5 +114,20 @@ export function runGallery(canvas: HTMLCanvasElement): void {
       ctx.restore();
     }
     label(name, 225 + i * 310, 2680);
+  });
+  // Körper (Etappe 14): Anspannung, Bauch, Beinrötung, Unterarme, Gesicht – Muay Thai, doppelt
+  const mt = STYLES.muaythai ?? faceStyle;
+  const bodies: [string, Partial<FigureState>, number][] = [
+    ['ruhig', {}, 0], ['arm angespannt', { tense: { armN: 1, armF: 0, legN: 0, legF: 0 }, effort: 1 }, 0],
+    ['bauch getroffen', { dent: 1, pain: 0.8 }, 0], ['lowkicks', { legFlare: 1, legDent: 1 }, 0.8],
+    ['geblockt', { arms: 1 }, 0], ['kopftreffer', { faceFlare: 1, pain: 0.6 }, 0],
+  ];
+  bodies.forEach(([name, e, legRed], i) => {
+    ctx.save();
+    ctx.translate(170 + i * 320, 3230);
+    ctx.scale(2, 2);
+    drawFigure(ctx, solvePose(withAngles(STANCES.muaythai, { uArmF: 85, fArmF: 90 }), 0, 0, 1), { ...look(mt), state: st(e), mouthguard: mt.outfit.accent, legRed });
+    ctx.restore();
+    label(name, 170 + i * 320, 3250);
   });
 }
