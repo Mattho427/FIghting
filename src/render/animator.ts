@@ -6,6 +6,7 @@ import type { FigurePart } from './figure';
 import { PAIRS, POSES, STANCES, STRIKES } from './poses';
 import { PoseSpring, SPRINGS, type SpringParams } from './motion/spring';
 import { strikeLimb, strikePose } from './motion/strike';
+import { FigureStates, type FigureState } from './motion/figureState';
 import { Footwork, legIK } from './motion/feet';
 import { breathe, breathRate } from './motion/body';
 import { fallPose, hitClass, reactionImpulses, reactPose, type HitClass } from './motion/reaction';
@@ -24,6 +25,8 @@ export interface RenderFigure {
   flash: number;
   /** Waagerechte Stauchung beim Umdrehen (1 = normal, −1..1). */
   turn: number;
+  /** Was man dem Kämpfer ansieht (Gesicht, Muskeln, Haut, Kleidung). */
+  state?: FigureState;
 }
 
 interface Target {
@@ -149,6 +152,7 @@ function pivotGoal(f: Fighter, opp: Fighter): number {
 export class Animator {
   private shown: (Shown | null)[] = [null, null];
   private flash = [0, 0];
+  private states = new FigureStates();
   private lastSubKey = '';
   /** Atemphase je Kämpfer (versetzt, damit beide nicht im Gleichtakt atmen). */
   private breath = [0, 2.1];
@@ -298,11 +302,20 @@ export class Animator {
       turn[side] = tv;
       mirror[side] = shownMirror;
     }
+    // Bild-Zustand: Gesicht, Muskeln, Haut, Kleidung
+    const limbs = m.fighters.map((f) => {
+      const a = f.action;
+      if (a.kind !== 'strike') return null;
+      const base = m.phase === 'clinch' ? POSES.clinch : stanceFor(f);
+      const anim = STRIKES[a.move.anim];
+      return anim ? strikeLimb(base, anim.hit(base)) : null;
+    }) as [SegmentId | null, SegmentId | null];
+    const states = this.states.update(m, ([0, 1] as Side[]).map((side) => ({ side, pose: shownPose[side], ax: this.shown[side]!.ax, mirror: mirror[side] })), limbs);
     // Zeichenreihenfolge
     const order = this.drawOrder(m);
     for (const { side, part } of order) {
       const s = this.shown[side]!;
-      out.push({ side, pose: shownPose[side], ax: s.ax, ay: FLOOR_Y, mirror: mirror[side], part, flash: this.flash[side], turn: turn[side] });
+      out.push({ side, pose: shownPose[side], ax: s.ax, ay: FLOOR_Y, mirror: mirror[side], part, flash: this.flash[side], turn: turn[side], state: states[side] });
     }
     return out;
   }
