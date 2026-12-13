@@ -12,6 +12,7 @@ import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
 import type { Accessory } from '../render/accessories';
 import { drawFigure, fightLook, type FigureLook } from '../render/figure';
+import { Referee } from '../render/referee';
 import { FONT, controlHints, drawControlHints, drawHud, newHudState, text, type HudState } from '../render/hud';
 import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
@@ -237,8 +238,11 @@ export class FightScreen implements Screen {
   private intro = 110;
   private paused = false;
   private overTicks = 0;
+  /** Ringrichter, nur im Ring: nicht vor einer Szene (Gym) und nicht im Sparring. */
+  readonly referee: Referee | null;
 
   constructor(readonly setup: FightSetup) {
+    this.referee = setup.scene || setup.mode === 'sparring' ? null : new Referee();
     this.match = createMatchFromDefs(setup.p1, setup.p2, setup.seed, setup.config);
     this.ai = new AiController(setup.seed * 31 + 7, setup.aiReaction ?? 14);
     if (setup.p1Stamina !== undefined) this.match.fighters[0].stamina = Math.max(0, Math.min(100, setup.p1Stamina));
@@ -409,6 +413,8 @@ export class FightScreen implements Screen {
       this.ropes.drawBack(ctx);
     }
     this.fx.drawFloor(ctx);
+    // hinter den Kämpfern: zuerst zeichnen
+    this.referee?.draw(ctx);
     const figs = this.history.at(alpha);
     const xs = new Set<number>();
     for (const f of figs) {
@@ -438,6 +444,11 @@ export class FightScreen implements Screen {
       text(ctx, p.text, at.x, Math.max(130, at.y), p.size * grow, p.color);
     }
     ctx.globalAlpha = 1;
+    const refLabel = this.referee?.label();
+    if (refLabel && this.referee) {
+      const at = toScreen(view, this.referee.x, FLOOR_Y - 220);
+      text(ctx, refLabel, at.x, Math.max(130, at.y), refLabel === 'BOX!' ? 44 : 60, refLabel === 'BOX!' ? '#ffe082' : '#ffffff');
+    }
     const hints = controlHints(m, 0);
     if (hints.length > 0) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -481,6 +492,7 @@ export class FightScreen implements Screen {
     this.lastSimTick = m.tick;
     if (advanced) this.frame++;
     this.history.push(this.anim.update(m), this.frame);
+    if (advanced) this.referee?.update(m);
     if (advanced) this.ropes.update([m.fighters[0].x, m.fighters[1].x], [0, 1].map((i) => m.knockdown?.downed === i));
     this.camera.update(m, this.frame);
   }
