@@ -55,6 +55,8 @@ export interface FightSetup {
   p1Stamina?: number;
   /** Ausdauer, mit der der Gegner startet (Karriere: hat das Gewicht verfehlt). */
   p2Stamina?: number;
+  /** Karriere: alte Verletzungen, mit denen du in den Ring gehst (Cut, Körper, Bein). */
+  p1Wear?: { cut: number; body: number; leg: number };
   /** Reaktionszeit der KI in Ticks (Standard 14). */
   aiReaction?: number;
   /** Anteil der Zuschauer in der Halle 0..1 (Standard 1). */
@@ -272,6 +274,13 @@ export class FightScreen implements Screen {
     this.ai = new AiController(setup.seed * 31 + 7, setup.aiReaction ?? 14);
     if (setup.p1Stamina !== undefined) this.match.fighters[0].stamina = Math.max(0, Math.min(100, setup.p1Stamina));
     if (setup.p2Stamina !== undefined) this.match.fighters[1].stamina = Math.max(0, Math.min(100, setup.p2Stamina));
+    if (setup.p1Wear) {
+      const f = this.match.fighters[0];
+      const w = (v: number) => Math.max(0, Math.min(100, v));
+      f.cut = w(setup.p1Wear.cut);
+      f.body = w(setup.p1Wear.body);
+      f.leg = w(setup.p1Wear.leg);
+    }
     this.hud = newHudState(setup.names);
     this.captureFigures();
   }

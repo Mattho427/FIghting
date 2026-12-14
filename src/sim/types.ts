@@ -131,6 +131,10 @@ export interface StyleDef {
   drained?: number;
   /** Gewichtsvorteil auf die Schlagkraft (−0.06..0.06, nur Karrierekampf). */
   weightEdge?: number;
+  /** Karriere: Rest einer Gehirnerschütterung 0..1 (Treffer betäuben mehr). */
+  concussion?: number;
+  /** Karriere: Rest einer Arm-Verletzung 0..1 (weniger Schlagkraft). */
+  armHurt?: number;
 }
 
 export type GrappleKind = 'shoot' | 'clinchEntry' | 'clinchTakedown' | 'pullGuard';

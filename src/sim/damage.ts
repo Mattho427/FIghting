@@ -38,7 +38,7 @@ export function applyHit(m: Match, attacker: Side, move: MoveDef, mult: number, 
   // Geschwollen wird man von Kopftreffern stärker benommen (Schwellung vor diesem Treffer)
   if (zone === 'head') daze *= 1 + 0.003 * def.swell;
   // ausgezehrt vom Gewichtmachen: schwächeres Kinn
-  daze *= 1 + 0.35 * (def.style.drained ?? 0);
+  daze *= (1 + 0.35 * (def.style.drained ?? 0)) * (1 + 0.6 * (def.style.concussion ?? 0));
   if (o.blocked) {
     dmg *= BLOCK_DAMAGE;
     daze *= BLOCK_DAZE;

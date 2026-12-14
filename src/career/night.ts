@@ -2,7 +2,7 @@ import { random, type Rng } from '../core/rng';
 import type { FighterProfile } from '../progress/types';
 import type { Accessory } from '../render/accessories';
 import type { Match, ResultMethod, StyleDef, SubmissionId } from '../sim/types';
-import { afterNumbed, injuriesFromFight } from './injury';
+import { NUMBABLE, NUMB_LEFT, afterNumbed, injuriesFromFight, residual } from './injury';
 import { opponentReaction, opponentStrength, opponentStyle, styleRating } from './opponent';
 import { RIVAL_ID, opponentById, type LineKind } from './roster';
 import { PLAYER, hashSeed, placeOf, weekOf, type CareerState, type InjuryKind, type Offer } from './state';
@@ -240,6 +240,7 @@ export function applyFight(p: FighterProfile, o: FightOutcome): FightReport {
 /** Was der Kampf braucht: Gegner-Stildaten, Reaktionszeit, deine Startausdauer, Zuschauer und Zubehör. */
 export function fightSetupData(p: FighterProfile, offer: Offer): {
   p2: StyleDef; reaction: number; stamina: number; p2Stamina: number; p1Drained: number; weightEdge: number; crowd: number; accessories: Accessory[];
+  p1Wear: { cut: number; body: number; leg: number }; concussion: number; armHurt: number;
 } {
   const c = p.career;
   const o = opponentById(offer.opponent)!;
@@ -249,6 +250,12 @@ export function fightSetupData(p: FighterProfile, offer: Offer): {
   const edge = w ? Math.max(-WEIGHT_EDGE_MAX, Math.min(WEIGHT_EDGE_MAX, (c.weight - o.weight) * WEIGHT_EDGE_PER_KG)) : 0;
   const weightEdge = Math.round(edge * 1000) / 1000;
   const p2 = { ...opponentStyle(o, week), drained: w?.oppDrained ?? 0, weightEdge: -weightEdge };
+  // alte Verletzungen: was noch übrig ist; die Spritze dämpft Rippen, Bein und Arm
+  const rest = (k: InjuryKind) => {
+    const i = c.injuries.find((x) => x.kind === k);
+    const r = i ? residual(i, c.day) : 0;
+    return offer.numbed && NUMBABLE.includes(k) ? r * NUMB_LEFT : r;
+  };
   return {
     p2,
     reaction: opponentReaction(opponentStrength(o, week)),
@@ -257,6 +264,9 @@ export function fightSetupData(p: FighterProfile, offer: Offer): {
     p2Stamina: 100 - (w && w.oppOver > 0 ? WEIGHT_PENALTY : 0),
     p1Drained: w?.drained ?? 0,
     weightEdge,
+    p1Wear: { cut: 60 * rest('cut'), body: 70 * rest('ribs'), leg: 70 * rest('leg') },
+    concussion: rest('head'),
+    armHurt: rest('arm'),
     crowd: 0.35 + 0.65 * (c.fame / 100),
     accessories: [...o.accessories],
   };

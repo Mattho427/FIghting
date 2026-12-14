@@ -54,13 +54,14 @@ export class FightNightScreen implements Screen {
     offer.started = true;
     void this.ctx.save();
     return new FightScreen({
-      p1: { ...buildStyle(p), drained: d.p1Drained, weightEdge: d.weightEdge },
+      p1: { ...buildStyle(p), drained: d.p1Drained, weightEdge: d.weightEdge, concussion: d.concussion, armHurt: d.armHurt },
       p2: d.p2,
       seed: ((hashSeed(`${p.career.seed}:${p.career.day}`) & 0xffff) + 1) >>> 0,
       names: ['DU', opp.name.toUpperCase()],
       mode: 'career',
       p1Stamina: d.stamina,
       p2Stamina: d.p2Stamina,
+      p1Wear: d.p1Wear,
       aiReaction: d.reaction,
       crowd: d.crowd,
       accessories: [[], d.accessories],

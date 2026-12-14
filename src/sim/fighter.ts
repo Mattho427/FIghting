@@ -58,7 +58,7 @@ export function regenStamina(f: Fighter, mult = 1): void {
 
 export function powerMult(f: Fighter): number {
   const bulk = 1 + (f.style.muscle ?? 0) / 1000;
-  return (0.6 + (f.style.stats.power / 100) * 0.8) * bulk * (1 + (f.style.weightEdge ?? 0)) * staminaFactor(f);
+  return (0.6 + (f.style.stats.power / 100) * 0.8) * bulk * (1 + (f.style.weightEdge ?? 0)) * (1 - 0.15 * (f.style.armHurt ?? 0)) * staminaFactor(f);
 }
 
 /** Frame-Anzahl skaliert mit Tempo und Ausdauer. */
