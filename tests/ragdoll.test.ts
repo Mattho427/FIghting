@@ -4,6 +4,7 @@ import { Ragdoll } from '../src/render/motion/ragdoll';
 import { fallPose } from '../src/render/motion/reaction';
 import { POSES, STANCES } from '../src/render/poses';
 import { BONES, SEGMENTS, lerpAngle, solvePose, type Pose } from '../src/render/skeleton';
+import { enterGround } from '../src/sim/ground';
 import { createMatch, stepMatch } from '../src/sim/match';
 import { IDLE } from './helpers';
 
@@ -122,5 +123,45 @@ describe('ragdoll im animator', () => {
     const r = new Ragdoll(POSES.down, null);
     run(r, 60);
     expect(r.resting).toBe(true);
+  });
+});
+
+describe('ragdoll nach nachsetzen', () => {
+  test('nach dem boden beginnt der nächste sturz frisch im stehen, nicht aus der alten liegehaltung', () => {
+    const m = createMatch('boxing', 'boxing', 3);
+    const a = new Animator();
+    for (let i = 0; i < 5; i++) {
+      stepMatch(m, [IDLE, IDLE]);
+      a.update(m);
+    }
+    m.fighters[1].daze = 200;
+    for (let t = 0; t < 70; t++) {
+      stepMatch(m, [IDLE, IDLE]);
+      a.update(m);
+    }
+    expect(m.phase).toBe('knockdown');
+    // nachsetzen: es geht auf den Boden, später stehen beide wieder
+    enterGround(m, 0, 'sideControl', 1);
+    m.knockdown = null;
+    for (let t = 0; t < 30; t++) a.update(m);
+    m.phase = 'distance';
+    m.ground = null;
+    for (const f of m.fighters) {
+      f.action = { kind: 'idle' };
+      f.daze = 0;
+    }
+    for (let t = 0; t < 60; t++) {
+      stepMatch(m, [IDLE, IDLE]);
+      a.update(m);
+    }
+    m.fighters[1].daze = 200;
+    let first: number | null = null;
+    for (let t = 0; t < 10 && first === null; t++) {
+      stepMatch(m, [IDLE, IDLE]);
+      const f = a.update(m).find((g) => g.side === 1)!;
+      if ((m.phase as string) === 'knockdown') first = solvePose(f.pose, 0, 0, 1).pelvis.y;
+    }
+    expect(first).not.toBeNull();
+    expect(first!).toBeLessThan(-60);
   });
 });
