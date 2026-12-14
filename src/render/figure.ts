@@ -55,13 +55,16 @@ export function hemWidth(thigh: number, cover: number, kick: number): number {
   return cover < 1 ? thigh + 8 + 5 * Math.min(1, Math.abs(kick)) : thigh + 5;
 }
 
-/** Gürtelende: hängt auf dem Bildschirm nach unten und schwingt gegen die Bewegung (sway -1..1). */
-export function beltTail(knot: Vec, mirror: 1 | -1, sway: number): [Vec, Vec] {
+/**
+ * Gürtelende: hängt auf dem Bildschirm nach unten und schwingt gegen die Bewegung (sway -1..1);
+ * `swing` (Bogenmaß, Pendel) dreht es zusätzlich um den Knoten, positiv nach rechts.
+ */
+export function beltTail(knot: Vec, mirror: 1 | -1, sway: number, swing = 0): [Vec, Vec] {
   const s = Math.max(-1, Math.min(1, sway));
-  return [
-    { x: knot.x + mirror * 2 - s * 3 * mirror, y: knot.y + 7 },
-    { x: knot.x + mirror * 3 - s * 8 * mirror, y: knot.y + 15 },
-  ];
+  const c = Math.cos(-swing);
+  const n = Math.sin(-swing);
+  const turn = (dx: number, dy: number): Vec => ({ x: knot.x + dx * c - dy * n, y: knot.y + dx * n + dy * c });
+  return [turn(mirror * 2 - s * 3 * mirror, 7), turn(mirror * 3 - s * 8 * mirror, 15)];
 }
 
 const red = (alpha: number) => `rgba(200,40,45,${alpha.toFixed(3)})`;
@@ -447,9 +450,10 @@ function drawBeltTails(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLoo
   const k = { x: j.pelvis.x + u.x * len * 0.07 + n.x * j.mirror * wa * 0.7, y: j.pelvis.y + u.y * len * 0.07 + n.y * j.mirror * wa * 0.7 };
   // hängen nach unten (auch liegend) und schwingen gegen die Bewegung
   const sway = look.state?.sway ?? 0;
-  const [c1, e1] = beltTail(k, j.mirror, sway);
+  const swing = look.state?.swing?.belt ?? 0;
+  const [c1, e1] = beltTail(k, j.mirror, sway, swing);
   crease(ctx, k, c1, e1, p.accent, 4);
-  const [c2, e2] = beltTail({ x: k.x - j.mirror * 3, y: k.y }, j.mirror, sway * 0.7);
+  const [c2, e2] = beltTail({ x: k.x - j.mirror * 3, y: k.y }, j.mirror, sway * 0.7, swing * 0.8);
   crease(ctx, k, c2, { x: e2.x, y: e2.y - 3 }, p.accent, 3.5);
   oval(ctx, k, 3.2, 2.6, 0);
   ctx.fillStyle = p.accent;

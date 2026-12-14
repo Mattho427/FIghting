@@ -1,6 +1,7 @@
 import { zoneOf } from '../../sim/zones';
 import type { Match, Side } from '../../sim/types';
-import type { Pose, SegmentId } from '../skeleton';
+import { solvePose, type Pose, type SegmentId, type Vec } from '../skeleton';
+import { Dangle } from './dangle';
 
 /** Was man einem Kämpfer gerade ansieht – nur fürs Bild, alles 0..1 (sway −1..1). */
 export interface FigureState {
@@ -30,13 +31,15 @@ export interface FigureState {
   kick: [number, number];
   /** K.o.: Augen zu. */
   ko: boolean;
+  /** Pendelwinkel (Bogenmaß, positiv = nach rechts im Bild) von Pferdeschwanz und Gürtelenden. */
+  swing: { hair: number; belt: number };
 }
 
 export const NEUTRAL: FigureState = {
   effort: 0, pain: 0, daze: 0, tired: 0,
   tense: { armN: 0, armF: 0, legN: 0, legF: 0 },
   dent: 0, legDent: 0, legFlare: 0, faceFlare: 0, arms: 0,
-  sway: 0, kick: [0, 0], ko: false,
+  sway: 0, kick: [0, 0], ko: false, swing: { hair: 0, belt: 0 },
 };
 
 type Limb = keyof FigureState['tense'];
@@ -62,6 +65,8 @@ const SWAY_FULL = 4;
 /** So viele Grad je Tick gelten als voller Beinschwung. */
 const KICK_FULL = 20;
 const PUMMEL_TICKS = 10;
+/** Bewegt sich ein Aufhängepunkt weiter als so viele px in einem Bild, ist es ein Sprung, kein Schwung. */
+const DANGLE_JUMP = 40;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** Abklingen ohne Rundungsrest: unter 1e-6 ist es 0. */
@@ -70,7 +75,7 @@ const toward = (v: number, goal: number, step: number) => (v < goal ? Math.min(g
 const angleDelta = (a: number, b: number) => Math.abs(((((b - a) % 360) + 540) % 360) - 180);
 
 function fresh(): FigureState {
-  return { ...NEUTRAL, tense: { ...NEUTRAL.tense }, kick: [0, 0] };
+  return { ...NEUTRAL, tense: { ...NEUTRAL.tense }, kick: [0, 0], swing: { hair: 0, belt: 0 } };
 }
 
 /** Die gezeigte Lage einer Figur, aus der Bewegung und Schwung abgelesen werden. */
@@ -88,6 +93,9 @@ export class FigureStates {
   /** Tick, dessen Ereignisse schon gezählt sind (in der Pause und nach Kampfende bleibt m.tick stehen). */
   private seenTick = -1;
   private prev: (ShownFigure | null)[] = [null, null];
+  /** Pendel je Kämpfer [Haar, Gürtel] und die letzten Aufhängepunkte (Kopf, Becken) samt Geschwindigkeit. */
+  private dangles = [[new Dangle(), new Dangle()], [new Dangle(), new Dangle()]];
+  private pivots: ({ p: Vec; v: Vec }[] | null)[] = [null, null];
 
   /**
    * `limbs`: welches Glied gerade schlägt (aus `strikeLimb`), sonst null.
@@ -97,6 +105,8 @@ export class FigureStates {
     if (m !== this.last) {
       this.s = [fresh(), fresh()];
       this.prev = [null, null];
+      this.dangles = [[new Dangle(), new Dangle()], [new Dangle(), new Dangle()]];
+      this.pivots = [null, null];
       this.last = m;
       this.seenTick = -1;
     }
@@ -177,6 +187,22 @@ export class FigureStates {
       } else {
         s.sway *= 1 - SWAY_FOLLOW;
         s.kick = [s.kick[0] * 0.5, s.kick[1] * 0.5];
+      }
+      // Nachschwingen: Pendel an Kopf (Haar) und Becken (Gürtel), angestoßen von deren Beschleunigung
+      if (now) {
+        const j = solvePose(now.pose, now.ax, 0, now.mirror);
+        const at = [j.head, j.pelvis];
+        const last = this.pivots[side];
+        const next = at.map((p, i) => {
+          const v = last ? { x: p.x - last[i].p.x, y: p.y - last[i].p.y } : { x: 0, y: 0 };
+          // ein Sprung (Spiegeln, Wechsel der Lage) ist keine Bewegung
+          const jump = Math.hypot(v.x, v.y) > DANGLE_JUMP;
+          const acc = last && !jump ? { x: v.x - last[i].v.x, y: v.y - last[i].v.y } : { x: 0, y: 0 };
+          this.dangles[side][i].step(acc.x, acc.y);
+          return { p, v: jump ? { x: 0, y: 0 } : v };
+        });
+        this.pivots[side] = next;
+        s.swing = { hair: this.dangles[side][0].angle, belt: this.dangles[side][1].angle };
       }
       this.prev[side] = now ? { ...now } : null;
     }

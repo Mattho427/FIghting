@@ -138,11 +138,23 @@ function thaiPad(ctx: CanvasRenderingContext2D, j: Joints, near: boolean): void 
 function ponytail(ctx: CanvasRenderingContext2D, h: HeadFrame, look: FigureLook): void {
   const col = hairColor(look);
   const start = add(h.c, [h.back, h.r - 2], [h.up, 4]);
-  const mid = add(start, [h.back, 9], [h.down, 7]);
-  const end = add(mid, [h.back, 3], [h.down, 13]);
+  // schwingt am Gummi (Pendel aus dem Bild-Zustand): Mitte halb, Ende ganz
+  const swing = look.state?.swing?.hair ?? 0;
+  const mid = swingAround(start, add(start, [h.back, 9], [h.down, 7]), swing * 0.6);
+  const end = swingAround(mid, add(mid, [h.back, 3], [h.down, 13]), swing);
   outlined(ctx, start, mid, 9, col, shade(col, 0.55));
   outlined(ctx, mid, end, 6, col, shade(col, 0.55));
   disc(ctx, start, 3.5, look.colors.accent);
+}
+
+/** Punkt `p` um `pivot` drehen: positiver Winkel schwingt ein hängendes Ende nach rechts (Bildschirm). */
+function swingAround(pivot: Vec, p: Vec, angle: number): Vec {
+  if (angle === 0) return p;
+  const c = Math.cos(-angle);
+  const s = Math.sin(-angle);
+  const dx = p.x - pivot.x;
+  const dy = p.y - pivot.y;
+  return { x: pivot.x + dx * c - dy * s, y: pivot.y + dx * s + dy * c };
 }
 
 /** Haarkranz bei Glatze (nur hinten, Höhe Ohr). */
