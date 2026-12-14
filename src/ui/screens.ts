@@ -508,6 +508,11 @@ export class FightScreen implements Screen {
         const d = depthOf(e.side === undefined ? 0 : this.match.fighters[1 - e.side].z);
         this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y + d.dy - 230 * d.s, 22, '#90caf9', 40, true);
       }
+      if (e.type === 'winded' && e.text) {
+        // Körpertreffer nimmt die Luft: orange über dem Getroffenen, über der Trefferzeile
+        const d = depthOf(e.side === undefined ? 0 : this.match.fighters[1 - e.side].z);
+        this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y + d.dy - 265 * d.s, 22, '#ffb74d', 50, true);
+      }
       if (e.type === 'doctor' && m.phase === 'roundBreak') this.doctorRound = m.round;
       // in der Pause sagt es das Pausenbild, keine zweite große Einblendung
       if (BIG_EVENTS.has(e.type) && e.text && !(e.type === 'doctor' && m.phase === 'roundBreak')) {

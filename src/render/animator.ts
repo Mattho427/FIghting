@@ -1,4 +1,5 @@
 import { ARENA_LEFT, ARENA_RIGHT, KNOCKDOWN_TICKS } from '../sim/constants';
+import { droop } from '../sim/fatigue';
 import { controlOf } from '../sim/grapple';
 import type { Fighter, Match, Side } from '../sim/types';
 import { FLOOR_Y } from './arena';
@@ -197,7 +198,7 @@ export class Animator {
     this.shake *= 0.82;
     this.hype = Math.max(0, this.hype - 0.004);
 
-    for (const side of [0, 1] as Side[]) this.breath[side] += breathRate(m.fighters[side].stamina);
+    for (const side of [0, 1] as Side[]) this.breath[side] += breathRate(m.fighters[side].stamina, m.fighters[side].winded > 0);
     const targets = this.targets(m);
     const out: RenderFigure[] = [];
     const shownPose: Pose[] = [];
@@ -480,7 +481,7 @@ export class Animator {
       case 'walk': {
         // Beine kommen aus der Beinarbeit; der Oberkörper lehnt leicht in die Gehrichtung
         const back = a.dir !== f.facing;
-        return mk(limp(breathe(withAngles(base, { torso: base.a.torso + (back ? -3 : 3) }), breath, f.stamina), f.leg, m.tick));
+        return mk(limp(breathe(withAngles(base, { torso: base.a.torso + (back ? -3 : 3) }), breath, f.stamina, true, droop(f)), f.leg, m.tick));
       }
       case 'feint': {
         // angetäuschter Jab: höchstens 40 % ausgestreckt, dann zurück
@@ -506,7 +507,7 @@ export class Animator {
       case 'down':
         return mk(POSES.down, SPRINGS.ground);
       default:
-        return mk(breathe(base, breath, f.stamina), SPRINGS.idle);
+        return mk(breathe(base, breath, f.stamina, true, droop(f)), SPRINGS.idle);
     }
   }
 }

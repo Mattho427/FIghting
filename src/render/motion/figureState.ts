@@ -148,7 +148,7 @@ export class FigureStates {
       // Benommenheit und Müdigkeit
       const downed = isKo || (m.phase === 'knockdown' && m.knockdown?.downed === side);
       s.daze = downed ? 1 : s.daze + (f.daze / 100 - s.daze) * DAZE_FOLLOW;
-      s.tired = Math.max(0, 1 - f.stamina / 50);
+      s.tired = f.winded > 0 ? 1 : Math.max(0, 1 - f.stamina / 50);
       s.ko = isKo;
       // Anspannung
       const goal = { armN: 0, armF: 0, legN: 0, legF: 0 };

@@ -6,7 +6,7 @@ import { INSIDE, controlOf } from '../sim/grapple';
 import { atRopes, duckFrames } from '../sim/standup';
 import { RING_DEPTH, lineFor, offLine, planeDist } from '../sim/depth';
 import type { Fighter, Match, MoveDef, Side } from '../sim/types';
-import { closeRange } from '../sim/zones';
+import { closeRange, zoneOf } from '../sim/zones';
 import { behindOnCards } from '../sim/corner';
 import { AttackMemory } from './memory';
 
@@ -19,6 +19,20 @@ const SWITCHERS = ['kickboxing', 'karate', 'muaythai'];
  * Computergegner. Liest den Match-Zustand und erzeugt dieselben Eingaben wie die Tastatur.
  * Reagiert mit Verzögerung und spielt nach dem KI-Profil seines Stils.
  */
+/** Ein Schlag, den die KI gerade setzen könnte. */
+type Choice = { key: PressKey; down: boolean; arc: boolean; body: boolean };
+
+/** Ab so schweren Armen teilt sich die KI die Kraft ein: seltener schlagen, mehr bewegen. */
+const HEAVY_ARMS = 65;
+
+/** Reichweite des längsten Körperschlags (0: keiner). */
+function bodyReach(me: Fighter): number {
+  const mv = me.style.moves;
+  let best = 0;
+  for (const move of [mv.j, mv.k, mv.l, mv.downK, mv.downL]) if (move && zoneOf(move) === 'body') best = Math.max(best, move.reach);
+  return best;
+}
+
 export class AiController {
   private rng: Rng;
   private prev: Buttons = emptyButtons();
@@ -209,10 +223,11 @@ export class AiController {
     }
 
     const tired = me.stamina < 30;
+    const heavyArms = me.arms >= HEAVY_ARMS;
     const punish = this.movesInRange(me, opp);
     // nach dem eigenen Seitschritt: aus dem Winkel angreifen
     if (m.tick < this.angleUntil && punish.length > 0 && this.r() < 0.3) {
-      const pick = punish[Math.floor(this.r() * punish.length)];
+      const pick = this.choose(punish, opp);
       if (pick.down) hold.down = true;
       press.push(pick.key);
       this.angleUntil = -1;
@@ -220,7 +235,7 @@ export class AiController {
     }
     // Nach eigener Finte: zuschlagen, solange der Gegner offen ist
     if (m.tick < this.feintFollowUntil && opp.openUntil > m.tick && punish.length > 0) {
-      const pick = punish[Math.floor(this.r() * punish.length)];
+      const pick = this.choose(punish, opp);
       if (pick.down) hold.down = true;
       press.push(pick.key);
       this.feintFollowUntil = -1;
@@ -230,7 +245,7 @@ export class AiController {
     const open = oa.kind === 'stumble' || oa.kind === 'hitstun';
     const punishChance = m.tick < this.punishUntil ? 0.6 : 0.25;
     if (open && punish.length > 0 && this.r() < punishChance) {
-      const pick = punish[Math.floor(this.r() * punish.length)];
+      const pick = this.choose(punish, opp);
       if (pick.down) hold.down = true;
       press.push(pick.key);
       return;
@@ -264,14 +279,14 @@ export class AiController {
     const moves = punish;
     // in der letzten Runde hinten auf den Zetteln: mehr Risiko
     const chasing = m.config.rounds > 1 && m.round === m.config.rounds && behindOnCards(m, me.side) ? 1.3 : 1;
-    if (moves.length > 0 && this.r() < p.aggression * (tired ? 0.015 : 0.035) * (pressRopes ? 1.5 : 1) * chasing) {
+    if (moves.length > 0 && this.r() < p.aggression * (tired ? 0.015 : 0.035) * (pressRopes ? 1.5 : 1) * chasing * (heavyArms ? 0.6 : 1)) {
       if (!tired && this.r() < 0.15) {
         hold.down = true;
         press.push('light');
         this.feintFollowUntil = m.tick + 30;
         return;
       }
-      const pick = moves[Math.floor(this.r() * moves.length)];
+      const pick = this.choose(moves, opp);
       if (pick.down) hold.down = true;
       press.push(pick.key);
       return;
@@ -287,7 +302,10 @@ export class AiController {
       return;
     }
     if (this.planTicks <= 0) {
-      const pref = tired ? p.preferredRange + 60 : p.preferredRange;
+      let pref = tired ? p.preferredRange + 60 : heavyArms ? p.preferredRange + 40 : p.preferredRange;
+      // bekommt der Gegner keine Luft: in Reichweite der Körperschläge gehen
+      const reach = opp.winded > 0 ? bodyReach(me) : 0;
+      if (reach > 0) pref = Math.min(pref, reach * 0.7);
       const roll = this.r();
       if (dist > pref + 15) this.moveDir = roll < 0.85 ? 1 : 0;
       else if (dist < pref - 15) this.moveDir = roll < 0.6 ? -1 : 0;
@@ -297,6 +315,13 @@ export class AiController {
     this.planTicks--;
     if (this.moveDir === 1) hold[toward] = true;
     if (this.moveDir === -1) hold[away] = true;
+  }
+
+  /** Bekommt der Gegner keine Luft, meist zum Körper nachsetzen; sonst irgendein Schlag. */
+  private choose(moves: Choice[], opp: Fighter): Choice {
+    const body = opp.winded > 0 ? moves.filter((mv) => mv.body) : [];
+    const pool = body.length > 0 && this.r() < 0.8 ? body : moves;
+    return pool[Math.floor(this.r() * pool.length)];
   }
 
   /** Seitschritt für den nächsten handlungsfähigen Tick vormerken, zur Ringmitte hin. */
@@ -309,17 +334,17 @@ export class AiController {
     if (Math.abs(me.z) > RING_DEPTH - 8) this.stepDir = me.z > 0 ? -1 : 1;
   }
 
-  private movesInRange(me: Fighter, opp: Fighter): { key: PressKey; down: boolean; arc: boolean }[] {
+  private movesInRange(me: Fighter, opp: Fighter): Choice[] {
     const mv = me.style.moves;
     const dist = planeDist(me, opp);
     const off = offLine(me, opp);
-    const out: { key: PressKey; down: boolean; arc: boolean }[] = [];
+    const out: Choice[] = [];
     const add = (move: MoveDef | null, key: PressKey, down: boolean) => {
       // im Wirkbereich: nicht nur gestreift (> 0.9) und nicht zu nah (< 0.35), nah-taugliche Schläge auch eng
       if (!move || dist > move.reach * 0.88 || dist < move.reach * (closeRange(move) ? 0.3 : 0.55)) return;
       // und auf der Linie (gerade Schläge) bzw. nah genug daran (Bogenschläge)
       if (off > lineFor(move) * 0.9) return;
-      out.push({ key, down, arc: !!move.arc });
+      out.push({ key, down, arc: !!move.arc, body: zoneOf(move) === 'body' });
     };
     add(mv.j, 'light', false);
     add(mv.j, 'light', false);
