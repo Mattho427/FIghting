@@ -1,3 +1,4 @@
+import { planeDist } from './depth';
 import type { Intent } from '../core/input';
 import { FOLLOW_RANGE, KNOCKDOWNS_FOR_TKO, KNOCKDOWN_DAZE, KNOCKDOWN_TICKS, START_X } from './constants';
 import { setAction } from './fighter';
@@ -69,7 +70,7 @@ export function stepKnockdown(m: Match, intents: [Intent, Intent]): void {
   const downed = m.fighters[k.downed];
   const up = m.fighters[1 - k.downed];
   const i = intents[up.side];
-  if (i.pressed.grab && Math.abs(up.x - downed.x) <= FOLLOW_RANGE) {
+  if (i.pressed.grab && planeDist(up, downed) <= FOLLOW_RANGE) {
     const dir = (downed.x >= up.x ? 1 : -1) as Dir;
     enterGround(m, up.side, 'sideControl', dir);
     m.events.push({ type: 'followDown', side: up.side, x: m.ground!.anchorX, text: 'NACHGESETZT!' });
@@ -119,6 +120,8 @@ export function stepRoundBreak(m: Match): void {
   m.phase = 'distance';
   for (const f of m.fighters) {
     f.x = START_X[f.side];
+    f.z = 0;
+    f.aim = 0;
     f.facing = (f.side === 0 ? 1 : -1) as Dir;
     f.stamina = Math.min(maxStamina(f), f.stamina + 60);
     f.leg = Math.max(0, f.leg - ZONE_RECOVERY);

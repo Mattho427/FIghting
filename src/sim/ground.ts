@@ -1,3 +1,4 @@
+import { alignDepth } from './depth';
 import type { Intent } from '../core/input';
 import { random } from '../core/rng';
 import {
@@ -107,6 +108,7 @@ export function enterGround(m: Match, top: Side, position: GroundPosition, dir: 
     changedAt: m.tick,
     weight: POSITIONS[position].settle,
   };
+  alignDepth(m, (m.fighters[0].z + m.fighters[1].z) / 2);
   for (const f of m.fighters) {
     f.x = anchorX;
     f.awayTicks = 0;

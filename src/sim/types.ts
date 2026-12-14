@@ -43,6 +43,8 @@ export interface MoveDef {
   /** Wegstoßen des Gegners bei Treffer (px). */
   push?: number;
   anim: string;
+  /** Bogenschlag (Haken, Roundhouse …): trifft auch neben der Blicklinie. */
+  arc?: boolean;
 }
 
 export type GroundPosition = 'closedGuard' | 'halfGuard' | 'sideControl' | 'mount' | 'backControl';
@@ -153,6 +155,10 @@ export interface Fighter {
   style: StyleDef;
   colors: Colors;
   x: number;
+  /** Tiefe im Ring (px): + hinten, − vorn. */
+  z: number;
+  /** Die Tiefe, auf die der Kämpfer schaut (dreht sich auf den Gegner ein). */
+  aim: number;
   facing: Dir;
   health: number;
   daze: number;

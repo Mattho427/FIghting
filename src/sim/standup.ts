@@ -3,6 +3,7 @@ import { ARENA_LEFT, ARENA_RIGHT, MIN_SEPARATION } from './constants';
 import { applyHit } from './damage';
 import { frames, powerMult, regenStamina, setAction, spendStamina } from './fighter';
 import { tickGrappleDistance, tryStartGrappleFromDistance } from './grapple';
+import { GUARD_LINE, clampZ, lineFor, offLine, planeDist, turnToward } from './depth';
 import type { Dir, Fighter, Match, MoveDef } from './types';
 
 /** Gehtempo; Beinschaden macht bis zu 35 % langsamer. */
@@ -72,6 +73,11 @@ export function applyStance(f: Fighter, i: Intent, opponent: Fighter): void {
   if (f.action.kind !== 'walk' || f.action.dir !== dir) setAction(f, { kind: 'walk', dir: dir as Dir });
   const back = dir !== f.facing;
   f.x += dir * walkSpeed(f) * (back ? 0.85 : 1);
+  // wer auf den Gegner zugeht, schneidet den Winkel ab
+  if (!back) {
+    const step = 0.35 * walkSpeed(f);
+    f.z = clampZ(f.z + Math.max(-step, Math.min(step, opponent.z - f.z)));
+  }
 }
 
 /** Zählt laufende Aktionen weiter (Schläge, Betäubungen). */
@@ -179,9 +185,14 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
     }
     return false;
   }
-  const dist = Math.abs(defender.x - attacker.x);
+  const dist = inClinch ? Math.abs(defender.x - attacker.x) : planeDist(attacker, defender);
   if (dist > a.move.reach) return false;
   a.connected = true;
+  // neben der Blicklinie: gerade Schläge gehen vorbei, Bogenschläge erwischen noch
+  if (!inClinch && offLine(attacker, defender) > lineFor(a.move)) {
+    m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: 'VORBEI' });
+    return false;
+  }
   // nach einer Finte offen: Block und Ducken schützen nicht, jeder Treffer ist ein Konter
   const open = m.tick < defender.openUntil;
   const ducking = !open && isDucking(defender);
@@ -189,10 +200,18 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
     m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: 'AUSGEWICHEN' });
     return false;
   }
-  const blocked = !open && (defender.action.kind === 'block' || defender.action.kind === 'blockstun');
+  const guarding = !open && (defender.action.kind === 'block' || defender.action.kind === 'blockstun');
+  // aus der Flanke hält die Deckung nicht
+  const flank = guarding && !inClinch && Math.abs(attacker.z - defender.aim) > GUARD_LINE;
+  const blocked = guarding && !flank;
+  const before = m.events.length;
   const counter = !blocked && (open || isVulnerable(defender));
   const stand = inClinch ? {} : { dist, ropes: atRopes(defender, attacker) };
   applyHit(m, attacker.side, a.move, powerMult(attacker) * extraMult * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
+  if (flank) {
+    const hit = m.events.slice(before).find((e) => e.type === 'hit' || e.type === 'counter');
+    if (hit) hit.text = 'FLANKE!';
+  }
   if (blocked) {
     setAction(defender, { kind: 'blockstun', frames: a.move.blockstun });
     spendStamina(defender, a.move.stamina * 0.4);
@@ -270,4 +289,8 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
     else if (k === 'block' || k === 'duck' || k === 'blockstun') regenStamina(f, 0.4 * ropes);
   }
   separate(m);
+  // Tiefe: im Ring bleiben, auf den Gegner eindrehen
+  for (const f of fs) f.z = clampZ(f.z);
+  turnToward(f0, f1);
+  turnToward(f1, f0);
 }

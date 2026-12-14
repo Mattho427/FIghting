@@ -11,6 +11,8 @@ export function createFighter(style: StyleDef, side: Side, x: number, alt: boole
     style,
     colors,
     x,
+    z: 0,
+    aim: 0,
     facing: (side === 0 ? 1 : -1) as Dir,
     health: 100,
     daze: 0,

@@ -1,3 +1,4 @@
+import { alignDepth, planeDist } from './depth';
 import type { Intent } from '../core/input';
 import { random } from '../core/rng';
 import {
@@ -76,6 +77,7 @@ export function enterClinch(m: Match, by?: Side): void {
   const control = by === undefined ? 0 : by === 0 ? OPENER_CONTROL : -OPENER_CONTROL;
   m.clinch = { ticks: 0, idleTicks: 0, anchorX, control, pummelCd: [0, 0], pummelAt: [-1, -1], insideScored: [false, false] };
   placeInClinch(m);
+  alignDepth(m, (a.z + b.z) / 2);
   for (const f of m.fighters) {
     setAction(f, { kind: 'idle' });
     f.awayTicks = 0;
@@ -136,7 +138,7 @@ export function tickGrappleDistance(m: Match, f: Fighter): void {
   if (a.frame < a.startup) return;
   if (m.phase !== 'distance') return;
   const def = m.fighters[1 - f.side];
-  const dist = Math.abs(def.x - f.x);
+  const dist = planeDist(f, def);
   if (a.grapple === 'clinchEntry') {
     if (dist <= GRAB_RANGE) enterClinch(m, f.side);
     else {
