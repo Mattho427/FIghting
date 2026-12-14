@@ -13,6 +13,8 @@ export interface Offer {
   underdog: boolean;
   rival: boolean;
   rematch: boolean;
+  /** Gewichtslimit des Veranstalters (kg). */
+  limit: number;
   /** Der Kampf hat schon begonnen (wird beim Start gespeichert); endet er nie, zählt er als Aufgabe. */
   started?: boolean;
 }
@@ -42,6 +44,12 @@ export interface CareerState {
   news: string[];
   /** Der Tag ist noch frisch (gerade aufgewacht): noch nicht trainiert, nicht gekämpft. */
   fresh: boolean;
+  /** Gewicht ohne Wasserverlust (kg). */
+  weight: number;
+  /** Ausgeschwitztes Wasser (kg, 0..5). */
+  water: number;
+  /** Knapp essen (abnehmen, morgens weniger Energie). */
+  diet: boolean;
 }
 
 export function createCareer(seed: number): CareerState {
@@ -50,6 +58,7 @@ export function createCareer(seed: number): CareerState {
     ladder: [...ROSTER].sort((a, b) => a.startPlace - b.startPlace).map((o) => o.id).concat(PLAYER),
     offers: [], offersWeek: -1, booked: null, nightDoneWeek: -1, lastFightWeek: -1,
     record: { wins: 0, losses: 0, draws: 0 }, met: {}, blocks: {}, news: [], fresh: true,
+    weight: 75, water: 0, diet: false,
   };
 }
 
@@ -74,11 +83,15 @@ export function hashSeed(s: string): number {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, lo: number, hi: number, d: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d;
+/** Kilogramm mit zwei Nachkommastellen; ungültig → d. */
+const kg = (v: unknown, d: number): number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 40 && v <= 150 ? Math.round(v * 100) / 100 : d;
 const known = (id: unknown): id is string => typeof id === 'string' && ROSTER.some((o) => o.id === id);
 
 function repairOffer(v: unknown): Offer | null {
   if (!isObj(v) || !known(v.opponent)) return null;
   return { opponent: v.opponent, mainEvent: v.mainEvent === true, underdog: v.underdog === true, rival: v.rival === true, rematch: v.rematch === true,
+    limit: kg(v.limit, 0),
     ...(v.started === true ? { started: true } : {}) };
 }
 
@@ -118,6 +131,10 @@ export function repairCareer(raw: unknown, seed: number): CareerState {
     }
   }
   c.fresh = raw.fresh !== false;
+  // fehlt das Gewicht, ergänzt repairWeight es aus dem Profil (Muskeln)
+  c.weight = kg(raw.weight, 0);
+  c.water = typeof raw.water === 'number' && Number.isFinite(raw.water) ? Math.max(0, Math.min(5, Math.round(raw.water * 100) / 100)) : 0;
+  c.diet = raw.diet === true;
   if (Array.isArray(raw.news)) c.news = raw.news.filter((s): s is string => typeof s === 'string').slice(0, 12);
   return c;
 }

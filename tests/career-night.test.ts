@@ -24,7 +24,7 @@ function putAt(p: FighterProfile, place: number): void {
 }
 
 function book(p: FighterProfile, id: string, extra: Partial<Offer> = {}): void {
-  p.career.booked = { opponent: id, mainEvent: false, underdog: false, rival: !!opponentById(id)?.rival, rematch: false, ...extra };
+  p.career.booked = { opponent: id, mainEvent: false, underdog: false, rival: !!opponentById(id)?.rival, rematch: false, limit: 75, ...extra };
   p.career.day = 5;
 }
 

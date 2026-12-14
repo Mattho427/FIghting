@@ -1,4 +1,5 @@
 import { energyFactor, spendEnergy } from '../career/week';
+import { TRAINING_SWEAT, sweat } from '../career/weight';
 import type { FighterProfile } from '../progress/types';
 import type { FitnessKind } from './sessions';
 
@@ -28,6 +29,7 @@ export function trainFitness(p: FighterProfile, kind: FitnessKind, quality: numb
   const q = Math.max(0, Math.min(1, quality));
   const factor = energyFactor(c.energy);
   spendEnergy(c, FITNESS_ENERGY);
+  sweat(c, TRAINING_SWEAT);
   if (factor === 1) for (const b of Object.values(c.blocks)) b.units += 1;
   const gain: FitnessGain = { power: 0, cardio: 0, muscle: 0, factor };
   const stat = kind === 'lift' ? 'power' : 'cardio';

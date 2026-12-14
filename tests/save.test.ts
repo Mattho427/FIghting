@@ -157,7 +157,7 @@ describe('spielstand version 2 mit karriere', () => {
     const p = profile();
     p.career.day = 9;
     p.career.fame = 22;
-    p.career.booked = { opponent: 'doyle', mainEvent: false, underdog: true, rival: false, rematch: false };
+    p.career.booked = { opponent: 'doyle', mainEvent: false, underdog: true, rival: false, rematch: false, limit: 78 };
     p.career.ladder = [...p.career.ladder].reverse();
     await store.saveSlot(0, p);
     const [q] = await store.load();
@@ -168,7 +168,7 @@ describe('spielstand version 2 mit karriere', () => {
     const st = new FakeStorage();
     const store = new LocalStore(st);
     const p = profile();
-    p.career.booked = { opponent: 'doyle', mainEvent: false, underdog: true, rival: false, rematch: false, started: true };
+    p.career.booked = { opponent: 'doyle', mainEvent: false, underdog: true, rival: false, rematch: false, limit: 78, started: true };
     await store.saveSlot(0, p);
     const [q] = await store.load();
     expect(q!.career.booked?.started).toBe(true);

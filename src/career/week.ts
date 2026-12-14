@@ -7,6 +7,7 @@ import { boutText, resolveNight, rivalNews, settleAbandoned } from './night';
 import { opponentStyle, styleRating } from './opponent';
 import { opponentById } from './roster';
 import { FIGHT_DAY, PLAYER, placeOf, weekOf, weekdayOf, type CareerState, type Offer } from './state';
+import { TRAINING_SWEAT, dietEnergy, nightWeight, offerLimit, sweat } from './weight';
 
 export const ENERGY_COST = { drill: 30, sparring: 40, quick: 15, trainingFight: 20 };
 
@@ -28,6 +29,7 @@ export function train(p: FighterProfile, gym: StyleId, kind: SessionKind, qualit
   if (kind === 'quick' && !canQuickTrain(p, gym)) return { ...applySession(p, gym, kind, quality, focus), factor: 1 };
   const factor = energyFactor(c.energy);
   spendEnergy(c, ENERGY_COST[kind]);
+  sweat(c, TRAINING_SWEAT);
   // Nur echtes Training (nicht völlig erschöpft) zählt für die Revanche: vorher stärker werden.
   if (factor === 1) for (const b of Object.values(c.blocks)) b.units += 1;
   return { ...applySession(p, gym, kind, quality, focus, factor), factor };
@@ -66,6 +68,7 @@ function makeOffer(p: FighterProfile, id: string): Offer {
     underdog: styleRating(opponentStyle(o, weekOf(c))) > styleRating(p.stats),
     rival: !!o.rival,
     rematch: !!c.met[id],
+    limit: offerLimit(p, id),
   };
 }
 
@@ -142,8 +145,10 @@ export function sleep(p: FighterProfile): void {
     }
     news.push(...resolveNight(p).slice(0, 3).map(boutText));
   }
+  nightWeight(p);
   c.day += 1;
   c.energy = c.recovery.shift() ?? 100;
+  dietEnergy(c);
   const lost = decayMuscle(p);
   if (lost > 0) news.push(`Seit über einer Woche kein Krafttraining: Muskeln −${lost} (jetzt ${Math.round(p.fitness.muscle)}).`);
   if (weekdayOf(c) === 0) {

@@ -1,4 +1,5 @@
 import { createCareer, hashSeed, repairCareer } from '../career/state';
+import { repairWeight } from '../career/weight';
 import { createProfile, defaultAppearance, fillLoadout } from '../progress/profile';
 import { techniqueById, techniquesOf } from '../progress/techniques';
 import type { Appearance, FighterProfile, SlotId } from '../progress/types';
@@ -70,6 +71,7 @@ export function repairProfile(raw: unknown): FighterProfile | null {
     muscle: num(fit.muscle) ? Math.max(0, Math.min(100, fit.muscle)) : 0,
     lastLiftDay: num(fit.lastLiftDay) && fit.lastLiftDay >= 0 && fit.lastLiftDay <= p.career.day ? Math.floor(fit.lastLiftDay) : p.career.day,
   };
+  repairWeight(p);
   if (isObj(raw.quickUsed)) {
     p.quickUsed = {};
     for (const [k, v] of Object.entries(raw.quickUsed)) if (isStyle(k) && v === true) p.quickUsed[k] = true;

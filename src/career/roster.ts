@@ -11,6 +11,8 @@ export interface OpponentDef {
   nickname: string;
   origin: string;
   baseStyle: StyleId;
+  /** Natürliches Gewicht (kg). */
+  weight: number;
   /** Platz in der Rangliste am Anfang jeder Karriere (1 = Champion). */
   startPlace: number;
   rival?: boolean;
@@ -30,7 +32,7 @@ const look = (skin: string, hair: string, top: Appearance['top'], topColor: stri
 
 export const ROSTER: OpponentDef[] = [
   {
-    id: 'vukov', name: 'Dragan Vukov', nickname: 'Der Eiserne', startPlace: 1, baseStyle: 'wrestling',
+    id: 'vukov', weight: 84, name: 'Dragan Vukov', nickname: 'Der Eiserne', startPlace: 1, baseStyle: 'wrestling',
     origin: 'Ringer aus Novi Sad, seit vier Jahren ungeschlagen. Redet wenig, schlägt hart, gibt nie nach.',
     appearance: look('#e2b28c', '#111111', 'compression', '#1b1b1b', 'spats', '#1b1b1b', '#b71c1c'),
     accessories: ['bald', 'scar', 'tattooChest'],
@@ -49,7 +51,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'moraes', name: 'Isabela Moraes', nickname: 'A Sombra', startPlace: 2, baseStyle: 'bjj',
+    id: 'moraes', weight: 66, name: 'Isabela Moraes', nickname: 'A Sombra', startPlace: 2, baseStyle: 'bjj',
     origin: 'Aus Rio, Schwarzgurt mit 22. Ihre Gegner merken die Submission erst, wenn sie abklopfen.',
     appearance: look('#b07a4f', '#2b1d12', 'rashguard', '#311b92', 'spats', '#212121', '#ffd600'),
     accessories: ['ponytail', 'tattooArm'],
@@ -68,7 +70,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'arata', name: 'Kenji Arata', nickname: 'Stille', startPlace: 3, baseStyle: 'karate',
+    id: 'arata', weight: 72, name: 'Kenji Arata', nickname: 'Stille', startPlace: 3, baseStyle: 'karate',
     origin: 'Ehemaliger Kumite-Meister aus Osaka. Steht still, wartet – und trifft genau einmal.',
     appearance: look('#e8b996', '#111111', 'compression', '#fafafa', 'longPants', '#fafafa', '#c62828'),
     accessories: ['headband'],
@@ -87,7 +89,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'kiatphon', name: 'Saeng Kiatphon', nickname: 'Ellbogen', startPlace: 4, baseStyle: 'muaythai',
+    id: 'kiatphon', weight: 68, name: 'Saeng Kiatphon', nickname: 'Ellbogen', startPlace: 4, baseStyle: 'muaythai',
     origin: 'Über 200 Kämpfe in Bangkoks Stadien. Wer in seinen Clinch gerät, kommt mit Cuts wieder raus.',
     appearance: look('#c68e63', '#111111', 'singlet', '#0d47a1', 'shorts', '#0d47a1', '#ffffff'),
     accessories: ['tattooArm', 'tattooChest'],
@@ -106,7 +108,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'doyle', name: 'Marcus Doyle', nickname: 'Hammer', startPlace: 5, baseStyle: 'boxing',
+    id: 'doyle', weight: 86, name: 'Marcus Doyle', nickname: 'Hammer', startPlace: 5, baseStyle: 'boxing',
     origin: 'Hafenarbeiter aus Cork. Boxt seit er laufen kann, und lässt sich nicht zu Boden bringen.',
     appearance: look('#f3d2b8', '#a33b1f', 'tee', '#1b5e20', 'shorts', '#212121', '#ffd600'),
     accessories: ['beard', 'tattooArm'],
@@ -125,7 +127,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'demir', name: 'Leyla Demir', nickname: 'Die Wand', startPlace: 6, baseStyle: 'wrestling',
+    id: 'demir', weight: 70, name: 'Leyla Demir', nickname: 'Die Wand', startPlace: 6, baseStyle: 'wrestling',
     origin: 'Ringerin aus Bursa, dreimalige Landesmeisterin. Sie will dich am Boden – egal, was es kostet.',
     appearance: look('#d9a07a', '#2b1d12', 'singlet', '#b71c1c', 'singlet', '#b71c1c', '#ffffff'),
     accessories: ['ponytail'],
@@ -144,7 +146,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'lindqvist', name: 'Viktor Lindqvist', nickname: 'Wikinger', startPlace: 7, baseStyle: 'kickboxing',
+    id: 'lindqvist', weight: 90, name: 'Viktor Lindqvist', nickname: 'Wikinger', startPlace: 7, baseStyle: 'kickboxing',
     origin: 'Kickboxer aus Göteborg, zwei Meter Reichweite. Seine hohen Tritte kommen aus dem Nichts.',
     appearance: look('#f3d2b8', '#d8b56a', 'rashguard', '#263238', 'shorts', '#eceff1', '#29b6f6'),
     accessories: ['beard', 'ponytail'],
@@ -163,7 +165,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'okafor', name: 'Amara Okafor', nickname: 'Klapperschlange', startPlace: 8, baseStyle: 'judo',
+    id: 'okafor', weight: 69, name: 'Amara Okafor', nickname: 'Klapperschlange', startPlace: 8, baseStyle: 'judo',
     origin: 'Judoka aus Lagos, Olympia-Kader. Wirft dich und hängt schon am Arm, bevor du liegst.',
     appearance: look('#6a4026', '#111111', 'compression', '#004d40', 'spats', '#004d40', '#ff6f00'),
     accessories: ['headband', 'tattooArm'],
@@ -182,7 +184,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'herrera', name: 'Tomás Herrera', nickname: 'El Gato', startPlace: 9, baseStyle: 'boxing',
+    id: 'herrera', weight: 74, name: 'Tomás Herrera', nickname: 'El Gato', startPlace: 9, baseStyle: 'boxing',
     origin: 'Konterboxer aus Guadalajara. Lässt dich schlagen, weicht aus und trifft dann zurück.',
     appearance: look('#c68e63', '#2b1d12', 'tee', '#fafafa', 'shorts', '#c62828', '#2e7d32'),
     accessories: ['tattooChest', 'scar'],
@@ -201,7 +203,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'kapanadze', name: 'Nino Kapanadze', nickname: 'Bär', startPlace: 10, baseStyle: 'judo',
+    id: 'kapanadze', weight: 80, name: 'Nino Kapanadze', nickname: 'Bär', startPlace: 10, baseStyle: 'judo',
     origin: 'Aus Tiflis, schwere Würfe und harte Knie im Clinch. Wer unten liegt, bleibt unten.',
     appearance: look('#e2b28c', '#4a2f18', 'singlet', '#3e2723', 'longPants', '#3e2723', '#ffb300'),
     accessories: ['bald', 'beard'],
@@ -220,7 +222,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'brandauer', name: 'Felix Brandauer', nickname: 'Spinne', startPlace: 11, baseStyle: 'bjj',
+    id: 'brandauer', weight: 77, name: 'Felix Brandauer', nickname: 'Spinne', startPlace: 11, baseStyle: 'bjj',
     origin: 'Aus Graz, lange Beine, endlose Geduld. Er zieht dich in seine Guard und wartet auf die Triangle.',
     appearance: look('#f3d2b8', '#7a4f26', 'rashguard', '#f57f17', 'longPants', '#212121', '#212121'),
     accessories: [],
@@ -239,7 +241,7 @@ export const ROSTER: OpponentDef[] = [
     },
   },
   {
-    id: 'kowalski', name: 'Jace Kowalski', nickname: 'Kralle', startPlace: 12, baseStyle: 'kickboxing', rival: true,
+    id: 'kowalski', weight: 76, name: 'Jace Kowalski', nickname: 'Kralle', startPlace: 12, baseStyle: 'kickboxing', rival: true,
     origin: 'Hat am selben Tag wie du angefangen. Großes Maul, wilde Kombinationen – und er will dich unbedingt schlagen.',
     appearance: look('#e8b996', '#111111', 'compression', '#880e4f', 'shorts', '#111111', '#e91e63'),
     accessories: ['tattooArm', 'tattooChest', 'scar'],

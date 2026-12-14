@@ -166,7 +166,7 @@ test('spruch unterwegs: gebuchter gegner sagt einen vor-kampf-spruch, sonst eine
   const c = createCareer(9);
   const o = ROSTER.find((r) => r.id === 'vukov')!;
   expect(o.lines.street).toContain(streetLine(c, 'vukov'));
-  c.booked = { opponent: 'vukov', mainEvent: false, underdog: true, rival: false, rematch: false };
+  c.booked = { opponent: 'vukov', mainEvent: false, underdog: true, rival: false, rematch: false, limit: 77.5 };
   expect(o.lines.pre).toContain(streetLine(c, 'vukov'));
 });
 
