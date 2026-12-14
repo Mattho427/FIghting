@@ -1,3 +1,4 @@
+import { LessonScreen } from './lesson';
 import type { KeyboardInput } from '../core/input';
 import { createProfile, defaultAppearance } from '../progress/profile';
 import type { Appearance, FighterProfile } from '../progress/types';
@@ -128,7 +129,8 @@ export class CreateScreen implements Screen {
     this.ctx.slots[this.slot] = p;
     this.ctx.active = this.slot;
     void this.ctx.save();
-    return this.enter(this.ctx);
+    // Neu angelegt: erst der erste Abend im eigenen Gym, danach der erste Morgen.
+    return LessonScreen.forProfile(p, () => this.enter(this.ctx));
   }
 
   private typeName(s: string): void {

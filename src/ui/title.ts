@@ -4,13 +4,14 @@ import { text } from '../render/hud';
 import { STYLE_ORDER } from '../sim/styles';
 import type { Enter, GameContext } from './context';
 import { SelectScreen, type Screen } from './screens';
+import { LessonScreen } from './lesson';
 import { SlotScreen } from './slots';
 import { ACCENT, UI_FONT, backdrop, button, footer, inRect, wrap, type Rect } from './widgets';
 
-const OPTIONS = ['MEIN KÄMPFER', 'SCHNELLKAMPF'] as const;
+const OPTIONS = ['MEIN KÄMPFER', 'SCHNELLKAMPF', 'ERSTER ABEND'] as const;
 const SCENE_TICKS = 480;
 
-/** Titelbild: eigener Kämpfer (Karriere) oder Schnellkampf wie bisher. */
+/** Titelbild: eigener Kämpfer (Karriere), Schnellkampf oder der erste Abend zum Lernen. */
 export class TitleScreen implements Screen {
   readonly name = 'title';
   private index = 0;
@@ -25,6 +26,7 @@ export class TitleScreen implements Screen {
   private choose(i: number): Screen | null {
     if (i === 0 && this.ctx.loading) return null;
     if (i === 0) return new SlotScreen(this.ctx, this.enter, () => new TitleScreen(this.ctx, this.enter));
+    if (i === 2) return LessonScreen.guest(() => new TitleScreen(this.ctx, this.enter));
     return new SelectScreen(STYLE_ORDER, () => new TitleScreen(this.ctx, this.enter));
   }
 

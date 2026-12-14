@@ -68,7 +68,7 @@ describe('musik', () => {
     const map: [string, string | undefined, Scene][] = [
       ['title', undefined, 'title'], ['slots', undefined, 'title'], ['create', undefined, 'title'],
       ['hub', undefined, 'street'], ['ranking', undefined, 'street'], ['morning', undefined, 'home'], ['home', undefined, 'home'],
-      ['locker', undefined, 'home'], ['gym', undefined, 'gym'], ['drill', undefined, 'gym'], ['sparringResult', undefined, 'gym'],
+      ['locker', undefined, 'home'], ['gym', undefined, 'gym'], ['drill', undefined, 'gym'], ['lesson', undefined, 'gym'], ['sparringResult', undefined, 'gym'],
       ['fight', 'sparring', 'gym'], ['fight', 'quick', 'fight'], ['fight', 'underground', 'fight'], ['fight', 'career', 'night'],
       ['fightnight', undefined, 'night'], ['select', undefined, 'fight'], ['result', undefined, 'fight'], ['underground', undefined, 'street'],
     ];

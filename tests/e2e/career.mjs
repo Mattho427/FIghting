@@ -65,7 +65,10 @@ await press('Enter');
 if ((await state()).step !== 'style') await fail('Name nicht angenommen');
 await press('Enter'); // Boxen
 for (let i = 0; i < 5; i++) await press('Enter'); // Haut, Haare, Oberteil, Unterteil, Farben
-await expectScreen('morning', 'Fertig');
+await expectScreen('lesson', 'Fertig: erster Abend');
+await page.screenshot({ path: `${out}/career-lesson.png` });
+await press('Escape'); // überspringen
+await expectScreen('morning', 'Erster Abend übersprungen');
 await press('Enter');
 await expectScreen('hub', 'Morgenmeldung gelesen');
 await page.screenshot({ path: `${out}/career-hub.png` });

@@ -53,7 +53,7 @@ function start(): void {
   setSound(audio);
   let toast = { text: '', until: 0 };
   const typing = () => (screen as { name: string; step?: string }).name === 'create' && (screen as { step?: string }).step === 'name';
-  const inGame = () => screen.name === 'fight' || screen.name === 'drill';
+  const inGame = () => screen.name === 'fight' || screen.name === 'drill' || screen.name === 'lesson';
   window.addEventListener('keydown', (e) => {
     audio.unlock();
     if (e.repeat) return;
