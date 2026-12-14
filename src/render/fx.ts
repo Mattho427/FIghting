@@ -5,6 +5,9 @@ import type { HitClass } from './motion/reaction';
 export const MAX_STAINS = 60;
 const FLASH_TICKS = 8;
 const GRAVITY = 0.5;
+/** Höchstens so viele Nebelwolken gleichzeitig. */
+const MAX_MIST = 40;
+const MIST_LIFE = 22;
 
 /** Höhe der Trefferstelle über dem Boden je Trefferart. */
 export function impactY(cls: HitClass): number {
@@ -46,6 +49,16 @@ interface Drop {
   blood: boolean;
 }
 
+/** Feiner Schweißnebel: wächst, wird blasser, fliegt in Schlagrichtung. */
+export interface Puff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  life: number;
+}
+
 export interface Stain {
   x: number;
   y: number;
@@ -61,6 +74,7 @@ export class Fx {
   sparks: Particle[] = [];
   drops: Drop[] = [];
   stains: Stain[] = [];
+  mistPuffs: Puff[] = [];
 
   constructor(private rnd: () => number = Math.random) {}
 
@@ -84,6 +98,20 @@ export class Fx {
     }
   }
 
+  get mistCount(): number {
+    return this.mistPuffs.length;
+  }
+
+  /** Feiner Sprühnebel bei einem Treffer, in Schlagrichtung `dir`. */
+  mist(x: number, y: number, dir: 1 | -1, strength: number): void {
+    const n = Math.min(10, 3 + Math.round(strength));
+    for (let i = 0; i < n; i++) {
+      const sp = 1.2 + this.rnd() * 2.6;
+      this.mistPuffs.push({ x: x + dir * this.rnd() * 6, y: y + (this.rnd() - 0.5) * 16, vx: dir * sp, vy: -0.6 + (this.rnd() - 0.5) * 1.6, r: 2 + this.rnd() * 2.5, life: MIST_LIFE - this.rnd() * 6 });
+    }
+    if (this.mistPuffs.length > MAX_MIST) this.mistPuffs.splice(0, this.mistPuffs.length - MAX_MIST);
+  }
+
   drop(x: number, y: number, vx: number, vy: number, blood: boolean): void {
     this.drops.push({ x, y, vx, vy, blood, floor: FLOOR_Y - 20 + this.rnd() * 50 });
   }
@@ -101,6 +129,16 @@ export class Fx {
       s.life -= dt;
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
+    const dragM = Math.pow(0.9, dt);
+    for (const p of this.mistPuffs) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= dragM;
+      p.vy *= dragM;
+      p.r += 0.45 * dt;
+      p.life -= dt;
+    }
+    this.mistPuffs = this.mistPuffs.filter((p) => p.life > 0.001);
     const flying: Drop[] = [];
     const dragD = Math.pow(0.97, dt);
     for (const d of this.drops) {
@@ -174,6 +212,13 @@ export class Fx {
       ctx.moveTo(s.x, s.y);
       ctx.lineTo(s.x - s.vx * 1.6, s.y - s.vy * 1.6);
       ctx.stroke();
+    }
+    ctx.fillStyle = 'rgb(225,238,255)';
+    for (const p of this.mistPuffs) {
+      ctx.globalAlpha = 0.22 * (p.life / MIST_LIFE);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
     }
     for (const d of this.drops) {
       ctx.globalAlpha = 0.9;

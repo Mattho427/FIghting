@@ -370,6 +370,16 @@ test('harter treffer: schweißtropfen fliegen', () => {
   expect(s.sweatDrops).toBe(0);
 });
 
+test('treffer ab stärke 3: feiner schweißnebel, schwache treffer nicht', () => {
+  const s = new FightScreen(quickSetup('boxing', 'muaythai', 5));
+  s.handleEvents([{ type: 'hit', side: 0, strength: 2, strike: 'punch' }]);
+  expect(s.mist).toBe(0);
+  s.handleEvents([{ type: 'hit', side: 0, strength: 4, strike: 'punch' }]);
+  expect(s.mist).toBeGreaterThan(0);
+  for (let i = 0; i < 30; i++) s.updateEffects();
+  expect(s.mist).toBe(0);
+});
+
 /** K.o. im Kampf, dann eine Sekunde weiter: wie viele Blitze gab es? */
 function flashesAfterKo(kind: 'arena' | 'scene' | 'sparring'): number {
   const base = quickSetup('boxing', 'judo', 4);

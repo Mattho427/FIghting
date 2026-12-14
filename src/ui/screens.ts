@@ -524,6 +524,11 @@ export class FightScreen implements Screen {
     return this.fx.flying;
   }
 
+  /** Wie viele Nebelwolken gerade fliegen. */
+  get mist(): number {
+    return this.fx.mistCount;
+  }
+
   /** Reagiert auf Ereignisse eines Ticks: Ton, Funken, Tropfen, Einblendungen. */
   handleEvents(events: MatchEvent[]): void {
     sound().cues(cuesFor(events));
@@ -553,6 +558,8 @@ export class FightScreen implements Screen {
         if (strength >= 4 || counter) this.camera.kick(0.05);
         if (strength >= 4) this._cheer = 1;
         const head = cls === 'straight' || cls === 'hook';
+        // feiner Schweißnebel bei Kopf- und Körpertreffern
+        if (strength >= 3 && cls !== 'low') this.fx.mist(hx, hy, def.facing === 1 ? -1 : 1, strength);
         if (strength >= 2 || counter) {
           // Schweiß (und bei sehr harten Kopftreffern Blut) spritzt weg, in Schlagrichtung
           const away = -def.facing;

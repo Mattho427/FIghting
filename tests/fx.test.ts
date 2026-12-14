@@ -78,3 +78,34 @@ describe('treffer-effekte', () => {
     }
   });
 });
+
+describe('schweißnebel', () => {
+  test('nebel: stärke 4 gibt 7 wolken, die in schlagrichtung fliegen', () => {
+    for (const dir of [1, -1] as const) {
+      const fx = new Fx(seq(3));
+      fx.mist(500, 300, dir, 4);
+      expect(fx.mistCount).toBe(7);
+      for (let i = 0; i < 6; i++) fx.step();
+      expect(fx.mistPuffs.every((p) => (p.x - 500) * dir > 0)).toBe(true);
+    }
+  });
+
+  test('nebel: nach 22 ticks verflogen, nie mehr als 40', () => {
+    const fx = new Fx(seq(4));
+    for (let i = 0; i < 10; i++) fx.mist(500, 300, 1, 9);
+    expect(fx.mistCount).toBe(40);
+    for (let i = 0; i < 22; i++) fx.step();
+    expect(fx.mistCount).toBe(0);
+  });
+
+  test('nebel: wird gezeichnet und wächst', () => {
+    const fx = new Fx(seq(5));
+    fx.mist(500, 300, 1, 4);
+    const r0 = fx.mistPuffs[0].r;
+    fx.step();
+    expect(fx.mistPuffs[0].r).toBeGreaterThan(r0);
+    const f = fakeCtx();
+    fx.draw(f.ctx);
+    expect(f.calls.fill ?? 0).toBeGreaterThanOrEqual(7);
+  });
+});
