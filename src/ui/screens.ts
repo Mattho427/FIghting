@@ -210,6 +210,10 @@ interface Popup {
   max: number;
 }
 
+/** Trefferstopp in Bildschirm-Ticks: harter Treffer, und Konter, Niederschlag oder weggeknicktes Bein. */
+export const HITSTOP_HARD = 4;
+export const HITSTOP_BIG = 6;
+
 /** Bildschirm-Ticks der K.o.-Zeitlupe (ein Drittel davon sind Animationsschritte). */
 const SLOWMO_TICKS = 90;
 
@@ -230,6 +234,10 @@ export class FightScreen implements Screen {
   private flashes = new Flashes();
   /** Wischspuren schneller Fäuste und Füße. */
   private trails = new Trails();
+  /** Trefferstopp: verbleibende Ticks, in denen Simulation und Figuren stillstehen. */
+  private stop = 0;
+  /** In diesem Tick stand alles still (dann kein neuer Animationsschritt, kein Zwischenbild). */
+  private frozen = false;
   /** K.o.-Zeitlupe: verbleibende Bildschirm-Ticks und Phase (0 = Animationsschritt). */
   private slowTicks = 0;
   /** 0..1: wie sehr die vordere Reihe gerade aufspringt (harter Treffer, Niederschlag). */
@@ -280,6 +288,15 @@ export class FightScreen implements Screen {
     }
     if (keys.has('Escape') && !m.result) {
       this.paused = true;
+      return null;
+    }
+    this.frozen = false;
+    if (this.stop > 0) {
+      // Trefferstopp: nichts rechnet weiter; Tipper bleiben in der Eingabe liegen, bis es weitergeht
+      this.stop--;
+      this.frozen = true;
+      this.fx.step(1);
+      this.flashes.step(1, 1);
       return null;
     }
     const player: Intent = input.sample();
@@ -341,6 +358,11 @@ export class FightScreen implements Screen {
     return this._cheer;
   }
 
+  /** Verbleibende Ticks des Trefferstopps. */
+  get hitstop(): number {
+    return this.stop;
+  }
+
   /** Wie viele Kamerablitze es in diesem Kampf schon gab. */
   get flashCount(): number {
     return this.flashes.spawned;
@@ -356,6 +378,15 @@ export class FightScreen implements Screen {
     sound().cues(cuesFor(events));
     const m = this.match;
     if (!this.setup.scene && this.mode !== 'sparring') this.flashes.trigger(events, this.crowdFill);
+    // Trefferstopp bei harten Treffern; beim K.o. übernimmt die Zeitlupe
+    if (!events.some((e) => e.type === 'ko' || e.type === 'tko')) {
+      for (const e of events) {
+        const str = e.strength ?? 0;
+        if (e.type === 'counter' && str >= 3) this.stop = Math.max(this.stop, HITSTOP_BIG);
+        else if ((e.type === 'hit' || e.type === 'counter') && str >= 5) this.stop = Math.max(this.stop, HITSTOP_HARD);
+        if (e.type === 'knockdown' || e.type === 'legBuckle') this.stop = Math.max(this.stop, HITSTOP_BIG);
+      }
+    }
     for (const e of events) {
       if ((e.type === 'hit' || e.type === 'counter') && e.side !== undefined) {
         const def = this.match.fighters[1 - e.side];
@@ -418,7 +449,8 @@ export class FightScreen implements Screen {
     ctx.save();
     if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
     // in der K.o.-Zeitlupe läuft ein Zwischenbild über drei Bildschirm-Ticks
-    const alpha = (this.slowPhase + renderAlpha()) / (this.slowTicks > 0 || this.slowPhase > 0 ? 3 : 1);
+    // im Trefferstopp das aktuelle Bild ohne Zwischenbild
+    const alpha = this.frozen ? 1 : (this.slowPhase + renderAlpha()) / (this.slowTicks > 0 || this.slowPhase > 0 ? 3 : 1);
     const view = this.camera.at(alpha);
     this.camera.apply(ctx, view);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
@@ -511,6 +543,8 @@ export class FightScreen implements Screen {
     const m = this.match;
     // Zeitlupe: zwischen zwei Animationsschritten bleibt alles stehen (gemischt wird beim Zeichnen)
     if (this.slowPhase !== 0) return;
+    // Trefferstopp: kein neuer Schritt, Kamera und Seile stehen
+    if (this.frozen) return;
     // ein neuer Schritt, wenn das Spiel weiterlief oder (nach Kampfende) die Animation weiterläuft
     const advanced = m.tick !== this.lastSimTick || (!!m.result && !this.paused);
     this.lastSimTick = m.tick;
