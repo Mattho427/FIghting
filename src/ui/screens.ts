@@ -1,3 +1,4 @@
+import { Hall, type Shout } from './hall';
 import { drawTallySheet, tallyNote } from '../render/tallysheet';
 import { fightTally } from '../sim/tally';
 import { cuesFor } from '../audio/cues';
@@ -49,6 +50,8 @@ export interface FightSetup {
   seed: number;
   /** Namen über den Lebensbalken (der Stilname steht daneben). */
   names: [string, string];
+  /** Was der Promoter ruft (Karriere/Underground); ohne: die Namen über den Balken. */
+  callNames?: [string, string];
   config?: Partial<MatchConfig>;
   /** Hintergrund statt der Underground-Halle (z. B. das Gym beim Sparring). */
   scene?: (ctx: CanvasRenderingContext2D, t: number) => void;
@@ -67,6 +70,45 @@ export interface FightSetup {
   accessories?: [Accessory[], Accessory[]];
   /** Nächster Bildschirm nach dem Kampf; m.result ist null, wenn in der Pause abgebrochen wurde. */
   onEnd: (m: Match) => Screen;
+}
+
+/** So lange ruft der Promoter vor Karriere- und Underground-Kämpfen (3 s). */
+export const PROMOTER_TICKS = 180;
+/** Intro ohne Promoter: „RUNDE 1“, dann „KÄMPFT!“. */
+const INTRO_TICKS = 110;
+
+/** Was der Promoter `t` Ticks nach Beginn ruft; null, wenn er fertig ist. */
+export function promoterLine(t: number, names: [string, string]): { small: string; big: string } | null {
+  if (t < 0 || t >= PROMOTER_TICKS) return null;
+  if (t < 55) return { small: 'LEUTE! HEUTE NACHT HIER UNTEN:', big: '' };
+  if (t < 120) return { small: 'IN DIESER ECKE …', big: `${names[0]}!` };
+  return { small: 'UND DA DRÜBEN …', big: `${names[1]}!` };
+}
+
+/** Der Name, den der Promoter ruft: groß, aber nie breiter als das Bild. */
+function bigCall(ctx: CanvasRenderingContext2D, s: string): void {
+  ctx.font = `86px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+  ctx.lineJoin = 'round';
+  ctx.strokeText(s, VIEW_W / 2, 330, 1200);
+  ctx.fillStyle = '#ffe082';
+  ctx.fillText(s, VIEW_W / 2, 330, 1200);
+}
+
+/** Zurufe aus dem Publikum: leicht schräg, steigen etwas auf und verblassen. */
+function drawShouts(ctx: CanvasRenderingContext2D, shouts: readonly Shout[]): void {
+  for (const sh of shouts) {
+    const age = sh.max - sh.life;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, sh.life / 20, age / 6);
+    ctx.translate(sh.x, sh.y - age * 0.2);
+    ctx.rotate(((sh.x % 7) - 3) * 0.02);
+    text(ctx, sh.text, 0, 0, 22, '#fff3e0', 'center', UI);
+    ctx.restore();
+  }
 }
 
 /** Schnellkampf: zwei Standard-Stile wie in Etappe 1, danach wieder die Auswahl. */
@@ -264,7 +306,11 @@ export class FightScreen implements Screen {
   private frame = 0;
   private lastSimTick = -1;
   private lastPhase = '';
-  private intro = 110;
+  private intro = INTRO_TICKS;
+  /** Promoter vor dem Kampf (Karriere, Underground in der Halle). */
+  private readonly promoter: boolean;
+  /** Die Halle: Zurufe, Pfiffe, Brüllen (nicht vor einer Kulisse und nicht im Sparring). */
+  private hall: Hall | null;
   private paused = false;
   private overTicks = 0;
   /** Ringrichter, nur im Ring: nicht vor einer Szene (Gym) und nicht im Sparring. */
@@ -272,6 +318,9 @@ export class FightScreen implements Screen {
 
   constructor(readonly setup: FightSetup) {
     this.referee = setup.scene || setup.mode === 'sparring' ? null : new Referee();
+    this.hall = setup.scene || setup.mode === 'sparring' ? null : new Hall(setup.seed, setup.crowd ?? 1);
+    this.promoter = !setup.scene && (setup.mode === 'career' || setup.mode === 'underground');
+    if (this.promoter) this.intro += PROMOTER_TICKS;
     this.match = createMatchFromDefs(setup.p1, setup.p2, setup.seed, setup.config);
     this.ai = new AiController(setup.seed * 31 + 7, setup.aiReaction ?? 14);
     if (setup.p1Stamina !== undefined) this.match.fighters[0].stamina = Math.max(0, Math.min(100, setup.p1Stamina));
@@ -333,7 +382,15 @@ export class FightScreen implements Screen {
     }
     const player: Intent = input.sample();
     if (this.intro > 0) {
+      // den Promoter kann man überspringen
+      if (this.intro > INTRO_TICKS && (keys.has('Enter') || keys.has('Space'))) this.intro = INTRO_TICKS + 1;
       this.intro--;
+      // nach jedem Namen brüllt die Halle
+      const pt = INTRO_TICKS + PROMOTER_TICKS - this.intro;
+      if (this.promoter && this.intro > INTRO_TICKS && (pt === 55 || pt === 120) && (this.setup.crowd ?? 1) > 0) {
+        sound().cues([{ kind: 'roar', power: 0.6 + 0.4 * (this.setup.crowd ?? 1), pan: 0 }]);
+        this._cheer = 1;
+      }
       if (this.intro === 0) sound().cues([{ kind: 'bell', power: 1, pan: 0 }]);
       return null;
     }
@@ -355,6 +412,10 @@ export class FightScreen implements Screen {
     }
     this.handleEvents(m.events);
     this.updateEffects(this.slowTicks > 0 ? 1 / 3 : 1);
+    if (this.hall) {
+      sound().cues(this.hall.step(m));
+      if (this.hall.roared) this._cheer = 1;
+    }
     if (m.phase === 'roundBreak' && this.lastPhase !== 'roundBreak') this.fx.newRound();
     this.lastPhase = m.phase;
     const ko = m.events.find((e) => e.type === 'ko' || e.type === 'tko');
@@ -670,7 +731,15 @@ export class FightScreen implements Screen {
       ctx.fillRect(0, VIEW_H - 34, VIEW_W, 34);
       drawControlHints(ctx, hints, VIEW_H - 17);
     }
-    if (this.intro > 0 && !this.paused) {
+    if (this.hall) drawShouts(ctx, this.hall.shouts);
+    const call = this.promoter && this.intro > INTRO_TICKS ? promoterLine(INTRO_TICKS + PROMOTER_TICKS - this.intro, this.setup.callNames ?? this.setup.names) : null;
+    if (call && !this.paused) {
+      text(ctx, call.small, VIEW_W / 2, call.big ? 250 : 300, call.big ? 30 : 44, '#e0e0e0');
+      if (call.big) {
+        bigCall(ctx, call.big);
+      }
+      text(ctx, 'ENTER weiter', VIEW_W - 24, VIEW_H - 54, 18, '#bdbdbd', 'right', UI);
+    } else if (this.intro > 0 && !this.paused) {
       const spar = this.mode === 'sparring';
       const label = this.intro > 45 ? (spar ? 'SPARRING' : 'RUNDE 1') : spar ? 'LOS!' : 'KÄMPFT!';
       text(ctx, label, VIEW_W / 2, 300, 90, this.intro > 45 ? '#ffffff' : '#e53935');

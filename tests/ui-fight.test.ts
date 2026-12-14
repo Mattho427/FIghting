@@ -9,7 +9,7 @@ import { createContext } from '../src/ui/context';
 import { GymScreen } from '../src/ui/gym';
 import { LOCKER_SLOTS, LockerScreen } from '../src/ui/locker';
 import { TECHNIQUES } from '../src/progress/techniques';
-import { FightScreen, SelectScreen, quickSetup, type Screen } from '../src/ui/screens';
+import { FightScreen, SelectScreen, quickSetup, type Screen, PROMOTER_TICKS } from '../src/ui/screens';
 import { SparringResultScreen, sparringQuality, sparringSetup } from '../src/ui/sparring';
 import { UndergroundScreen } from '../src/ui/underground';
 import { FightNightScreen } from '../src/ui/fightnight';
@@ -133,7 +133,8 @@ test('underground mit neuling-gegner nutzt 55 % der werte', () => {
   expect(store.saves).toHaveLength(1);
   const before = structuredClone(p);
   f.match.fighters[1].health = 0;
-  s = until(s, k, 'fight', 600);
+  // vor dem Underground-Kampf ruft erst der Promoter
+  s = until(s, k, 'fight', 600 + PROMOTER_TICKS);
   expect(s.name).toBe('result');
   s = step(s, k, 40);
   s = key(s, k, 'Enter');

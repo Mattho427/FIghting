@@ -61,6 +61,7 @@ export class FightNightScreen implements Screen {
       p2: d.p2,
       seed: ((hashSeed(`${p.career.seed}:${p.career.day}`) & 0xffff) + 1) >>> 0,
       names: ['DU', opp.name.toUpperCase()],
+      callNames: [p.name.toUpperCase(), `„${opp.nickname.toUpperCase()}“ ${opp.name.toUpperCase()}`],
       mode: 'career',
       p1Stamina: d.stamina,
       p2Stamina: d.p2Stamina,

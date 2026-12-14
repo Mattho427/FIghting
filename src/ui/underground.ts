@@ -46,6 +46,7 @@ export class UndergroundScreen implements Screen {
       p2: this.opponentStyle(),
       seed: (Date.now() & 0xffff) + 1,
       names: ['DU', this.strength.toUpperCase()],
+      callNames: [p.name.toUpperCase(), `DER ${this.strength.toUpperCase()}`],
       mode: 'underground',
       onEnd: () => this.back(),
     });
