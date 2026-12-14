@@ -8,7 +8,7 @@ import { enterClinch } from '../sim/grapple';
 import { enterGround } from '../sim/ground';
 import { createMatchFromDefs, stepMatch } from '../sim/match';
 import type { Dir, Fighter, FighterAction, GroundPosition, Match, MatchEvent, MoveDef, Side, StyleDef } from '../sim/types';
-import { stars, type Drill, type DrillCall, type DrillId, type DrillResult, type PressKey, type TrainerLines } from './types';
+import { stars, type DrillCall, type DrillId, type DrillResult, type PressKey, type TrainerLines } from './types';
 
 /** Schadensfaktor in Übungen: Training, kein Kampf. */
 export const DRILL_DAMAGE = 0.3;
@@ -67,7 +67,7 @@ export function isPlayerHit(e: MatchEvent, side: 0 | 1): boolean {
  * Spieler ist Seite 0, Trainer/Partner Seite 1 (per Skript gesteuert).
  * Niemand wird ausgeknockt, niemandem geht die Puste aus, die Runde endet nie von selbst.
  */
-export abstract class DrillBase implements Drill {
+export abstract class DrillBase<Id extends string = DrillId> {
   readonly match: Match;
   tick = 0;
   done = false;
@@ -86,7 +86,7 @@ export abstract class DrillBase implements Drill {
   private lineUntil = 0;
 
   constructor(
-    readonly id: DrillId,
+    readonly id: Id,
     player: StyleDef,
     partner: StyleDef,
     seed: number,

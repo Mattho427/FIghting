@@ -14,7 +14,7 @@ import type { DrillId, PressKey, TrainerLines } from './types';
 const CALL_WINDOW = 24;
 
 /** Wird ein Takedown dieses Kämpfers in diesem Schritt entschieden? */
-function takedownResolving(f: Fighter): boolean {
+export function takedownResolving(f: Fighter): boolean {
   const a = f.action;
   return a.kind === 'grapple' && a.td !== null && a.frame + 1 >= a.startup;
 }
