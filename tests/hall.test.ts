@@ -133,4 +133,14 @@ describe('die halle', () => {
     };
     expect(run()).toBe(run());
   });
+
+  test('nach dem kampfende pfeift und ruft niemand mehr', () => {
+    const { m, h } = setup();
+    for (let i = 0; i < IDLE_TICKS - 20; i++) tick(m, h);
+    m.result = { winner: 0, method: 'Entscheidung', round: 3, timeTicks: 0, detail: '' };
+    const sounds: string[] = [];
+    for (let i = 0; i < 200; i++) sounds.push(...tick(m, h, i === 0 ? [{ type: 'cut', side: 0, x: 600 }] : []));
+    expect(sounds).toEqual([]);
+    expect(h.shouts).toEqual([]);
+  });
 });

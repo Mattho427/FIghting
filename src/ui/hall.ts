@@ -66,7 +66,8 @@ export class Hall {
     this._roared = false;
     for (const s of this._shouts) s.life--;
     this._shouts = this._shouts.filter((s) => s.life > 0);
-    if (this.fill <= 0) return [];
+    // leere Halle oder Kampf vorbei: still (der Jubel zum Ende kommt aus den Kampf-Tönen)
+    if (this.fill <= 0 || m.result) return [];
     const out: Cue[] = [];
     // Leerlauf: nur im Abstand; ein neuer Schlag/Takedown-Versuch oder ein Phasenwechsel setzt zurück
     const t0 = fightTally(m, 0);
