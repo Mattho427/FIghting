@@ -10,6 +10,7 @@ import { hitClass } from '../render/motion/reaction';
 import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
+import { drawLampShadows } from '../render/light';
 import type { Accessory } from '../render/accessories';
 import { drawFigure, fightLook, type FigureLook } from '../render/figure';
 import { Referee } from '../render/referee';
@@ -421,6 +422,8 @@ export class FightScreen implements Screen {
       if (xs.has(f.side)) continue;
       xs.add(f.side);
       drawShadow(ctx, f.ax + f.pose.x * f.mirror, m.phase === 'ground' || m.phase === 'submission' ? 70 : 38);
+      // Schatten von den Lampen (nur in der Arena; Szenen haben eigenes Licht)
+      if (!this.setup.scene) drawLampShadows(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror));
     }
     for (const f of figs) {
       const fighter = m.fighters[f.side];

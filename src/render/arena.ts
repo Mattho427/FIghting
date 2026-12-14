@@ -1,5 +1,6 @@
 import { random } from '../core/rng';
 import { shade } from './color';
+import { LAMPS } from './light';
 import { bricks, cachedLayer, concrete, haze, lightPool, matFloor, rng, vignette } from './texture';
 
 export const VIEW_W = 1280;
@@ -64,7 +65,6 @@ export function makeCrowd(): Spectator[] {
   return out.sort((a, b) => a.y - b.y);
 }
 
-const LAMPS = [380, 900];
 
 /** Unbewegliche Rückwand: Ziegel, Pfeiler aus Beton, Rohre, Graffiti. */
 function arenaWall(ctx: CanvasRenderingContext2D): void {
