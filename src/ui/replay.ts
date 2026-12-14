@@ -19,6 +19,8 @@ export interface Impact {
   y: number;
   strength: number;
   counter: boolean;
+  /** Richtung des Schweißnebels (±1), falls einer wegspritzte. */
+  mist?: 1 | -1;
 }
 
 /** Ein aufgezeichneter Animationsschritt (tief kopiert). */
@@ -48,8 +50,8 @@ export class Recorder {
   }
 
   /** Ein Treffer-Funke; gehört zum nächsten aufgezeichneten Schritt. */
-  impact(x: number, y: number, strength: number, counter: boolean): void {
-    this.impacts.push({ x, y, strength, counter });
+  impact(x: number, y: number, strength: number, counter: boolean, mist?: 1 | -1): void {
+    this.impacts.push(mist ? { x, y, strength, counter, mist } : { x, y, strength, counter });
   }
 
   /** Der nächste Schritt ist der K.o. (nur der erste zählt). */

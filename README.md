@@ -252,6 +252,11 @@ Es gibt kein Geld, nur deinen Platz in der Rangliste, **Bekanntheit** und **Resp
   - Ab mittlerer Stärke spritzt zu den Tropfen ein feiner Schweißnebel weg.
   - Wer einen blutenden Gegner am Kopf trifft, hat danach Blut an der Faust oder am Fuß. Es verblasst nur langsam.
 - Gym, Stadt und Spind sehen aus wie bisher. Die neuen Details gibt es nur im Kampf.
+- **Nachgebessert:**
+  - In der Pause bleibt eine stürzende Figur stehen.
+  - Funken und Tropfen entstehen dort, wo der zurückgeschobene Körper gerade steht.
+  - Der Blutfleck an Faust und Fuß ist kleiner.
+  - Den Schweißnebel gibt es auch in der K.o.-Wiederholung.
 
 ## Steuerung
 

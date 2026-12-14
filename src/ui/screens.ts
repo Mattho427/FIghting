@@ -483,7 +483,10 @@ export class FightScreen implements Screen {
         seen.add(f.side);
         r.trails.push(f.side, solvePose(f.pose, f.ax, f.ay, f.mirror));
       }
-      for (const i of fr.impacts) r.fx.impact(i.x, i.y, i.strength, i.counter);
+      for (const i of fr.impacts) {
+        r.fx.impact(i.x, i.y, i.strength, i.counter);
+        if (i.mist) r.fx.mist(i.x, i.y, i.mist, i.strength);
+      }
     }
     r.fx.step(0.5);
   }
@@ -556,12 +559,13 @@ export class FightScreen implements Screen {
         const hx = bx + def.facing * 14 * d.s;
         const hy = FLOOR_Y + d.dy - impactY(cls) * d.s;
         this.fx.impact(hx, hy, strength, counter);
-        if (this.records) this.recorder.impact(hx, hy, strength, counter);
+        // feiner Schweißnebel bei Kopf- und Körpertreffern (auch in der Wiederholung)
+        const mist: 1 | -1 | undefined = strength >= 3 && cls !== 'low' ? (def.facing === 1 ? -1 : 1) : undefined;
+        if (mist) this.fx.mist(hx, hy, mist, strength);
+        if (this.records) this.recorder.impact(hx, hy, strength, counter, mist);
         if (strength >= 4 || counter) this.camera.kick(0.05);
         if (strength >= 4) this._cheer = 1;
         const head = cls === 'straight' || cls === 'hook';
-        // feiner Schweißnebel bei Kopf- und Körpertreffern
-        if (strength >= 3 && cls !== 'low') this.fx.mist(hx, hy, def.facing === 1 ? -1 : 1, strength);
         if (strength >= 2 || counter) {
           // Schweiß (und bei sehr harten Kopftreffern Blut) spritzt weg, in Schlagrichtung
           const away = -def.facing;

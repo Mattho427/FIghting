@@ -430,3 +430,18 @@ test('treffer: funken entstehen dort, wo der zurückgeschobene körper gerade st
   s.handleEvents([{ type: 'hit', side: 0, strength: 4, strike: 'punch' }]);
   expect(inner.fx.flashes.at(-1)!.x).toBeCloseTo(plain + 12, 6);
 });
+
+test('k.o.-wiederholung: der schweißnebel kommt mit', async () => {
+  const { Fx } = await import('../src/render/fx');
+  const { FigureHistory } = await import('../src/render/motion/blend');
+  const { Trails } = await import('../src/render/motion/trail');
+  const s = new FightScreen(quickSetup('boxing', 'muaythai', 5));
+  const inner = s as unknown as { recorder: { impacts: { mist?: number }[] }; replay: unknown; stepReplay(): void };
+  s.handleEvents([{ type: 'hit', side: 0, strength: 4, strike: 'punch' }]);
+  const rec = inner.recorder.impacts.at(-1)!;
+  expect(rec.mist).toBe(-s.match.fighters[1].facing);
+  const fx = new Fx();
+  inner.replay = { frames: [{ figs: [], looks: [{}, {}], impacts: [rec] }], t: 0, shown: -1, history: new FigureHistory(), trails: new Trails(), fx };
+  inner.stepReplay();
+  expect(fx.mistCount).toBeGreaterThan(0);
+});
