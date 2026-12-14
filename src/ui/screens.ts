@@ -551,7 +551,9 @@ export class FightScreen implements Screen {
         const strength = e.strength ?? 2;
         const counter = e.type === 'counter';
         const d = depthOf(def.z);
-        const hx = def.x + def.facing * 14 * d.s;
+        // dort, wo der Körper gerade zu sehen ist (harte Treffer schieben ihn ein Stück zurück)
+        const bx = def.x + this.anim.knockback(1 - e.side);
+        const hx = bx + def.facing * 14 * d.s;
         const hy = FLOOR_Y + d.dy - impactY(cls) * d.s;
         this.fx.impact(hx, hy, strength, counter);
         if (this.records) this.recorder.impact(hx, hy, strength, counter);
@@ -568,7 +570,7 @@ export class FightScreen implements Screen {
           const blood = head ? bloodDrops(strength, counter) + (def.cut > 0 ? 1 + Math.round(def.cut / 40) : 0) : 0;
           for (let i = 0; i < k + blood; i++) {
             const sp = 1.5 + Math.random() * 3.5;
-            this.fx.drop(def.x + away * 4, hy + Math.random() * 14, away * sp, -1.5 - Math.random() * 2.5, i >= k);
+            this.fx.drop(bx + away * 4, hy + Math.random() * 14, away * sp, -1.5 - Math.random() * 2.5, i >= k);
           }
         }
         // nur gestreift: klein und grau, damit man den Abstand lernt

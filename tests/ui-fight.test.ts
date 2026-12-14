@@ -419,3 +419,14 @@ test('pause: eine fallende figur bleibt in der luft stehen', () => {
   tick(30);
   expect(shown()).toBe(before);
 });
+
+test('treffer: funken entstehen dort, wo der zurückgeschobene körper gerade steht', () => {
+  const s = new FightScreen(quickSetup('boxing', 'muaythai', 5));
+  const inner = s as unknown as { anim: { knockback(side: number): number; kb: { x: number; v: number }[] }; fx: { flashes: { x: number }[] } };
+  s.handleEvents([{ type: 'hit', side: 0, strength: 4, strike: 'punch' }]);
+  const plain = inner.fx.flashes.at(-1)!.x;
+  inner.anim.kb[1].x = 12;
+  expect(inner.anim.knockback(1)).toBe(12);
+  s.handleEvents([{ type: 'hit', side: 0, strength: 4, strike: 'punch' }]);
+  expect(inner.fx.flashes.at(-1)!.x).toBeCloseTo(plain + 12, 6);
+});

@@ -191,6 +191,11 @@ export class Animator {
   /** Rückstoß je Kämpfer: Versatz des gezeigten Ankers (px) und seine Geschwindigkeit. */
   private kb = [{ x: 0, v: 0 }, { x: 0, v: 0 }];
 
+  /** Wie weit der gezeigte Körper gerade zurückgeschoben ist (px, Weltkoordinaten). */
+  knockback(side: number): number {
+    return this.kb[side].x;
+  }
+
   /** Stoß vom Angreifer weg (`dir` ±1): stärker = weiter, geblockt weniger. */
   private knock(side: number, dir: number, strength: number, blocked: boolean): void {
     if (!dir) return;
