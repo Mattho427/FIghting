@@ -1,4 +1,4 @@
-import { controlHints, drawHud, newHudState } from '../src/render/hud';
+import { controlHints, drawControlHints, drawHud, newHudState } from '../src/render/hud';
 import { defenseZoneStart, enterGround } from '../src/sim/ground';
 import { enterClinch } from '../src/sim/grapple';
 import { createMatch } from '../src/sim/match';
@@ -15,13 +15,33 @@ function ground(a: StyleId, b: StyleId, top: Side, pos: GroundPosition): Match {
 }
 
 describe('hinweisleiste', () => {
-  test('stand: vier hinweise, takedown-pfeil folgt der blickrichtung', () => {
+  test('stand: fünf hinweise, takedown-pfeil folgt der blickrichtung', () => {
     const m = createMatch('boxing', 'bjj', 1);
-    expect(controlHints(m, 0)).toHaveLength(4);
+    expect(controlHints(m, 0)).toHaveLength(5);
     expect(keysFor(m, 'Takedown')).toEqual(['D', 'I']);
     expect(keysFor(m, 'Clinch')).toEqual(['I']);
     m.fighters[0].facing = -1;
     expect(keysFor(m, 'Takedown')).toEqual(['A', 'I']);
+  });
+
+  test('tastenleiste im stand zeigt seitschritt, und sie passt in die breite', () => {
+    const m = createMatch('boxing', 'bjj', 1);
+    expect(keysFor(m, 'Seitschritt')).toEqual(['LEER', 'W/S']);
+    // im Clinch gibt es keinen Seitschritt
+    const c = createMatch('boxing', 'bjj', 1);
+    enterClinch(c);
+    expect(labels(c)).not.toContain('Seitschritt');
+    // gezeichnet bleibt die Leiste mit Rand im Bild
+    const f = fakeCtx();
+    const xs: number[] = [];
+    (f.ctx as unknown as { fillRect: (x: number, y: number, w: number) => void }).fillRect = (x: number, _y: number, w: number) => {
+      xs.push(x, x + w);
+    };
+    // Textbreite grob wie im Browser (15px-Schrift)
+    (f.ctx as unknown as { measureText: (t: string) => { width: number } }).measureText = (t: string) => ({ width: t.length * 8 });
+    drawControlHints(f.ctx, controlHints(m, 0), 700);
+    expect(Math.min(...xs)).toBeGreaterThan(20);
+    expect(Math.max(...xs)).toBeLessThan(1260);
   });
 
   test('clinch: judo wirft, boxer macht takedown, ↑ löst', () => {

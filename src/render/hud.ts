@@ -239,7 +239,7 @@ export interface ControlHint {
   label: string;
 }
 
-/** Was in der aktuellen Lage geht – höchstens 4 Einträge. */
+/** Was in der aktuellen Lage geht – höchstens 4 Einträge, im Stand 5 (Seitschritt). */
 export function controlHints(m: Match, player: Side): ControlHint[] {
   const me = m.fighters[player];
   switch (m.phase) {
@@ -250,6 +250,8 @@ export function controlHints(m: Match, player: Side): ControlHint[] {
         atRopes(me, m.fighters[1 - player]) ? { keys: ['W'], label: 'Herausdrehen' } : { keys: ['I'], label: 'Clinch' },
         { keys: [me.facing === 1 ? 'D' : 'A', 'I'], label: 'Takedown' },
         { keys: ['LEER'], label: 'Block · Sprawl' },
+        // Raumtiefe: Leertaste halten, W nach hinten, S nach vorn
+        { keys: ['LEER', 'W/S'], label: 'Seitschritt' },
       ];
     case 'clinch':
       return [
@@ -287,7 +289,7 @@ export function drawControlHints(ctx: CanvasRenderingContext2D, hints: ControlHi
   if (hints.length === 0) return;
   const KEY = 22;
   const GAP = 34;
-  const keyW = (k: string) => (k === 'LEER' ? KEY + 26 : KEY);
+  const keyW = (k: string) => (k === 'LEER' ? KEY + 26 : k.length > 1 ? KEY + 10 : KEY);
   ctx.font = `15px ${UI}`;
   const labelW = hints.map((h) => ctx.measureText(h.label).width);
   const widths = hints.map((h, i) => h.keys.reduce((a, k) => a + keyW(k) + 4, 0) + 2 + labelW[i]);

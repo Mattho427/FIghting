@@ -483,15 +483,19 @@ export class FightScreen implements Screen {
           }
         }
         // nur gestreift: klein und grau, damit man den Abstand lernt
-        if (e.glancing && e.text === 'GESTREIFT') this.popup(e.text, def.x, FLOOR_Y - 220, 17, '#9e9e9e', 32, true);
-        else if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50, true);
+        if (e.glancing && e.text === 'GESTREIFT') this.popup(e.text, def.x, FLOOR_Y + d.dy - 220 * d.s, 17, '#9e9e9e', 32, true);
+        else if (e.text) this.popup(e.text, def.x, FLOOR_Y + d.dy - 230 * d.s, 26, '#ffeb3b', 50, true);
       }
       if (e.type === 'knockdown') this._cheer = 1;
       if (e.type === 'ko' && this.records) {
         this.recorder.mark();
         this.koLoser = e.side === undefined ? 1 : ((1 - e.side) as Side);
       }
-      if (e.type === 'whiff' && e.text) this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y - 230, 22, '#90caf9', 40, true);
+      if (e.type === 'whiff' && e.text) {
+        // über dem Verteidiger, in seiner Tiefe
+        const d = depthOf(e.side === undefined ? 0 : this.match.fighters[1 - e.side].z);
+        this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y + d.dy - 230 * d.s, 22, '#90caf9', 40, true);
+      }
       if (e.type === 'doctor' && m.phase === 'roundBreak') this.doctorRound = m.round;
       // in der Pause sagt es das Pausenbild, keine zweite große Einblendung
       if (BIG_EVENTS.has(e.type) && e.text && !(e.type === 'doctor' && m.phase === 'roundBreak')) {

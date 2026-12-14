@@ -105,3 +105,21 @@ describe('raumtiefe: bild', () => {
     expect(scales.indexOf(ref)).toBeLessThan(lastBack);
   });
 });
+
+describe('raumtiefe: einblendungen', () => {
+  const popups = (s: FightScreen) => (s as unknown as { popups: { text: string; y: number }[] }).popups;
+
+  test('einblendung seitschritt und flanke, über dem kopf des versetzten verteidigers', () => {
+    const s = new FightScreen({ ...quickSetup('boxing', 'judo', 4), mode: 'quick' });
+    s.match.fighters[1].z = 40;
+    s.handleEvents([{ type: 'whiff', side: 0, x: s.match.fighters[1].x, text: 'SEITSCHRITT' }]);
+    s.handleEvents([{ type: 'hit', side: 0, strength: 2, text: 'FLANKE!' }]);
+    const step = popups(s).find((p) => p.text === 'SEITSCHRITT');
+    const flank = popups(s).find((p) => p.text === 'FLANKE!');
+    expect(step).toBeDefined();
+    expect(flank).toBeDefined();
+    // hinten steht der Kopf höher: die Einblendung auch
+    expect(step!.y).toBeLessThan(FLOOR_Y - 230);
+    expect(flank!.y).toBeLessThan(FLOOR_Y - 230);
+  });
+});

@@ -94,6 +94,6 @@ describe('hinweise kampftiefe', () => {
     expect(labels(m)).toContain('Herausdrehen');
     expect(labels(m)).not.toContain('Clinch');
     expect(controlHints(m, 0).find((h) => h.label === 'Herausdrehen')!.keys).toEqual(['W']);
-    expect(controlHints(m, 0)).toHaveLength(4);
+    expect(controlHints(m, 0)).toHaveLength(5);
   });
 });
