@@ -39,6 +39,8 @@ export function cornerAdvice(m: Match, side: Side): string {
   const me = m.fighters[side];
   const opp = m.fighters[1 - side];
   if (me.cut >= 40) return 'Der Cut blutet – halt die Deckung hoch!';
+  if (me.arms >= 60) return 'Deine Arme sind schwer – weniger schlagen, mehr bewegen.';
+  if (opp.arms >= 60) return 'Seine Hände kommen runter – jetzt zum Kopf!';
   if (me.leg >= 50) return 'Dein Bein ist angeschlagen – raus aus seiner Trittdistanz!';
   if (opp.body >= 40) return 'Sein Körper ist weich – geh zur Leber!';
   if (opp.leg >= 40) return 'Er hinkt schon – bleib an den Lowkicks!';

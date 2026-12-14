@@ -1,4 +1,5 @@
 import { LOW_STAMINA } from './constants';
+import { WINDED_SLOW } from './fatigue';
 import { maxStamina } from './zones';
 import type { Dir, Fighter, Side, StyleDef } from './types';
 
@@ -31,6 +32,8 @@ export function createFighter(style: StyleDef, side: Side, x: number, alt: boole
     openUntil: -1,
     liverAt: -1,
     cut: 0,
+    arms: 0,
+    winded: 0,
   };
 }
 
@@ -51,7 +54,8 @@ export function spendStamina(f: Fighter, n: number): void {
 /** Erholung; Körperschaden bremst sie und begrenzt die erreichbare Ausdauer. */
 export function regenStamina(f: Fighter, mult = 1): void {
   const cap = maxStamina(f);
-  if (f.stamina >= cap) return;
+  // nach einem Körpertreffer bleibt die Luft kurz weg
+  if (f.stamina >= cap || f.winded > 0) return;
   const k = mult * (1 - f.body / 200) * (1 - 0.2 * (f.style.drained ?? 0));
   f.stamina = Math.min(cap, f.stamina + (0.1 + (f.style.stats.cardio / 100) * 0.12) * k);
 }
@@ -65,7 +69,8 @@ export function powerMult(f: Fighter): number {
 export function frames(f: Fighter, n: number): number {
   const speed = 1.15 - (f.style.stats.speed / 100) * 0.3;
   const tired = f.stamina < LOW_STAMINA ? 1.25 : 1;
-  return Math.max(1, Math.round(n * speed * tired));
+  const winded = f.winded > 0 ? WINDED_SLOW : 1;
+  return Math.max(1, Math.round(n * speed * tired * winded));
 }
 
 export function setAction(f: Fighter, action: Fighter['action']): void {

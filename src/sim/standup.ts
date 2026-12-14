@@ -1,4 +1,5 @@
 import type { Intent } from '../core/input';
+import { armCost, armFrames, armHold, armPower, armRecover, armWhiff } from './fatigue';
 import { ARENA_LEFT, ARENA_RIGHT, MIN_SEPARATION } from './constants';
 import { applyHit } from './damage';
 import { frames, powerMult, regenStamina, setAction, spendStamina } from './fighter';
@@ -44,9 +45,12 @@ export function chooseStrike(f: Fighter, i: Intent): MoveDef | null {
 }
 
 export function startStrike(f: Fighter, move: MoveDef): void {
-  const startup = frames(f, move.startup);
-  const total = startup + move.active + frames(f, move.recovery);
+  // schwere Arme: Faust und Ellbogen kommen langsamer
+  const slow = armFrames(f, move);
+  const startup = frames(f, move.startup * slow);
+  const total = startup + move.active + frames(f, move.recovery * slow);
   spendStamina(f, move.stamina);
+  armCost(f, move);
   setAction(f, { kind: 'strike', move, frame: 0, startup, total, connected: false });
 }
 
@@ -181,6 +185,7 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   if (a.frame < a.startup || a.frame >= activeEnd) {
     if (a.frame === activeEnd) {
       a.connected = true;
+      armWhiff(attacker, a.move);
       m.events.push({ type: 'whiff', side: attacker.side, x: attacker.x });
     }
     return false;
@@ -190,6 +195,7 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   a.connected = true;
   // neben der Blicklinie: gerade Schläge gehen vorbei, Bogenschläge erwischen noch
   if (!inClinch && offLine(attacker, defender) > lineFor(a.move)) {
+    armWhiff(attacker, a.move);
     m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: steppedAside(defender) ? 'SEITSCHRITT' : 'VORBEI' });
     return false;
   }
@@ -197,6 +203,7 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   const open = m.tick < defender.openUntil;
   const ducking = !open && isDucking(defender);
   if (!open && (ducking || isLevelChanging(defender)) && a.move.height === 'high' && !inClinch) {
+    armWhiff(attacker, a.move);
     m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: 'AUSGEWICHEN' });
     return false;
   }
@@ -207,7 +214,7 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   const before = m.events.length;
   const counter = !blocked && (open || isVulnerable(defender));
   const stand = inClinch ? {} : { dist, ropes: atRopes(defender, attacker) };
-  applyHit(m, attacker.side, a.move, powerMult(attacker) * extraMult * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
+  applyHit(m, attacker.side, a.move, powerMult(attacker) * armPower(attacker, a.move) * extraMult * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
   if (flank) {
     const hit = m.events.slice(before).find((e) => e.type === 'hit' || e.type === 'counter');
     if (hit) hit.text = 'FLANKE!';
@@ -295,6 +302,9 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
     const ropes = atRopes(f, fs[1 - f.side]) ? 0.5 : 1;
     if (k === 'idle' || k === 'walk') regenStamina(f, ropes);
     else if (k === 'block' || k === 'duck' || k === 'blockstun') regenStamina(f, 0.4 * ropes);
+    // Arme: Deckung oben halten kostet, Leerlauf erholt
+    if (k === 'block' || k === 'blockstun') armHold(f);
+    else if (k !== 'strike') armRecover(f);
   }
   separate(m);
   // Tiefe: im Ring bleiben, auf den Gegner eindrehen

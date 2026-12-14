@@ -52,6 +52,7 @@ export function stepMatch(m: Match, intents: [Intent, Intent]): void {
   for (const f of m.fighters) {
     if (intents[f.side].pressed.block) f.blockPressedAt = m.tick;
     if (f.defendLockout > 0) f.defendLockout--;
+    if (f.winded > 0) f.winded--;
     f.daze = Math.max(0, f.daze - DAZE_DECAY);
   }
   switch (m.phase) {

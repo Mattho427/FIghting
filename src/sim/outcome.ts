@@ -1,4 +1,5 @@
 import { planeDist } from './depth';
+import { ARM_BREAK } from './fatigue';
 import type { Intent } from '../core/input';
 import { FOLLOW_RANGE, KNOCKDOWNS_FOR_TKO, KNOCKDOWN_DAZE, KNOCKDOWN_TICKS, START_X } from './constants';
 import { setAction } from './fighter';
@@ -128,6 +129,8 @@ export function stepRoundBreak(m: Match): void {
     f.body = Math.max(0, f.body - ZONE_RECOVERY);
     f.daze = 0;
     f.health = Math.min(100, f.health + 8);
+    f.arms *= ARM_BREAK;
+    f.winded = 0;
     f.duckTicks = 0;
     f.awayTicks = 0;
     f.defendLockout = 0;

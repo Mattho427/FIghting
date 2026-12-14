@@ -6,6 +6,7 @@ import {
 } from './constants';
 import { applyHit } from './damage';
 import { powerMult, regenStamina, setAction, spendStamina, staminaFactor } from './fighter';
+import { armCost, armPower, armRecover } from './fatigue';
 import { addPoints } from './scoring';
 import type {
   Dir, Fighter, GroundActionKind, GroundPosition, GroundState, Match, MoveDef, PendingAction, Side, SideKey, SubFamily, SubmissionId,
@@ -366,6 +367,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
       const s = strikes.length === 1 ? strikes[0] : strikes[random(m.rng) < 0.5 ? 0 : 1];
       const move = s.heavy ? GROUND_HEAVY : GROUND_LIGHT;
       spendStamina(m.fighters[s.side], move.stamina);
+      armCost(m.fighters[s.side], move);
       g.strike = { by: s.side, heavy: s.heavy, frame: 0, startup: move.startup };
       activity = true;
     }
@@ -379,7 +381,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
       const att = m.fighters[st.by];
       const def = m.fighters[1 - st.by];
       const pos = POSITIONS[g.position];
-      const mult = (g.top === st.by ? pos.strikeTop : pos.strikeBottom) * powerMult(att) * (1 + 0.3 * advantageOf(g, st.by));
+      const mult = (g.top === st.by ? pos.strikeTop : pos.strikeBottom) * powerMult(att) * (1 + 0.3 * advantageOf(g, st.by)) * armPower(att, st.heavy ? GROUND_HEAVY : GROUND_LIGHT);
       const move = st.heavy ? GROUND_HEAVY : GROUND_LIGHT;
       applyHit(m, st.by, move, mult, { blocked: intents[def.side].held.block, counter: false });
       activity = true;
@@ -400,7 +402,10 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
 
   for (const f of m.fighters) {
     const busy = (g.pending && g.pending.by === f.side) || (g.strike && g.strike.by === f.side);
-    if (!busy) regenStamina(f, 0.5);
+    if (!busy) {
+      regenStamina(f, 0.5);
+      armRecover(f);
+    }
   }
 
   g.idleTicks = activity ? 0 : g.idleTicks + 1;

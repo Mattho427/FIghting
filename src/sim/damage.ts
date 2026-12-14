@@ -1,6 +1,7 @@
 import { random } from '../core/rng';
 import { BLOCK_DAMAGE, BLOCK_DAZE, COUNTER_MULT, HEALTH_DAMAGE_SCALE, KNOCKDOWN_DAZE } from './constants';
 import { addPoints } from './scoring';
+import { armBlock, droop, windHit } from './fatigue';
 import type { Fighter, Match, MoveDef, Side } from './types';
 import { LEG_BUCKLE, LIVER_DELAY, LIVER_MIN, reachFactor, zoneOf } from './zones';
 
@@ -40,8 +41,13 @@ export function applyHit(m: Match, attacker: Side, move: MoveDef, mult: number, 
   // ausgezehrt vom Gewichtmachen: schwächeres Kinn
   daze *= (1 + 0.35 * (def.style.drained ?? 0)) * (1 + 0.6 * (def.style.concussion ?? 0));
   if (o.blocked) {
-    dmg *= BLOCK_DAMAGE;
-    daze *= BLOCK_DAZE;
+    // hängt die Deckung (schwere Arme, keine Luft), kommen Kopftreffer durch
+    const d = zone === 'head' ? droop(def) : 0;
+    dmg *= BLOCK_DAMAGE + 0.25 * d;
+    daze *= BLOCK_DAZE + 0.3 * d;
+    armBlock(def, move);
+  } else if (zone === 'body') {
+    windHit(m, attacker, def, move, mult);
   }
   def.health = Math.max(0, def.health - dmg);
   def.daze = Math.min(100, def.daze + daze);

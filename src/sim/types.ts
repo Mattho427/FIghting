@@ -198,6 +198,10 @@ export interface Fighter {
   liverAt: number;
   /** Cut über dem Auge, 0 = keiner, 100 = der Ringarzt bricht ab. */
   cut: number;
+  /** 0..100: schwere Arme vom Schlagen und Blocken. */
+  arms: number;
+  /** Ticks, die nach einem Körpertreffer noch die Luft wegbleibt. */
+  winded: number;
 }
 
 export type Phase = 'distance' | 'clinch' | 'ground' | 'submission' | 'knockdown' | 'roundBreak' | 'over';
@@ -290,7 +294,7 @@ export type MatchEventType =
   | 'knockdown' | 'followDown' | 'getUp'
   | 'groundAction' | 'defended' | 'position' | 'sweep' | 'escape' | 'standup' | 'refStandup' | 'groundHit'
   | 'subStart' | 'tap' | 'subEscape'
-  | 'legBuckle' | 'liverShot' | 'feinted' | 'pivot' | 'stanceSwitch' | 'sidestep' | 'cut' | 'doctor' | 'inside'
+  | 'legBuckle' | 'liverShot' | 'feinted' | 'pivot' | 'stanceSwitch' | 'sidestep' | 'cut' | 'doctor' | 'inside' | 'winded'
   | 'roundEnd' | 'roundStart' | 'ko' | 'tko' | 'decision';
 
 export interface MatchEvent {

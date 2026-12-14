@@ -5,6 +5,7 @@ import {
   ARENA_LEFT, ARENA_RIGHT, CLINCH_BREAK_HOLD, CLINCH_DISTANCE, CLINCH_IDLE_BREAK, GRAB_RANGE,
 } from './constants';
 import { frames, regenStamina, setAction, spendStamina, staminaFactor } from './fighter';
+import { armRecover } from './fatigue';
 import { enterGround } from './ground';
 import { addPoints } from './scoring';
 import { isActionable, resolveStrike, startStrike, tickAction } from './standup';
@@ -298,6 +299,7 @@ export function stepClinch(m: Match, intents: [Intent, Intent]): void {
   for (const f of m.fighters) {
     if (f.action.kind === 'strike') busy = true;
     if (f.action.kind === 'idle' || f.action.kind === 'block') regenStamina(f, 0.6);
+    if (f.action.kind === 'idle') armRecover(f);
   }
   driveToRopes(m);
   placeInClinch(m);
