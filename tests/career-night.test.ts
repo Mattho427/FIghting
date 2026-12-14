@@ -116,7 +116,8 @@ test('abbruch in der pause (result null) zählt als niederlage „Aufgegeben"', 
   expect(outcomeOf(m)).toEqual({ winner: 'opponent', method: 'Aufgegeben', share: 0 });
   m.score = [[6, 4], [3, 3], [0, 0]];
   m.result = { winner: 0, method: 'Entscheidung', round: 3, timeTicks: 0, detail: '' };
-  expect(outcomeOf(m)).toEqual({ winner: 'player', method: 'Entscheidung', share: 0.5625 });
+  expect(outcomeOf(m)).toMatchObject({ winner: 'player', method: 'Entscheidung', share: 0.5625 });
+  expect(outcomeOf(m).wear).toEqual({ cut: 0, body: 0, leg: 0, knockdowns: 0, sub: null });
   m.result = { winner: null, method: 'Unentschieden', round: 3, timeTicks: 0, detail: '' };
   expect(outcomeOf(m).winner).toBeNull();
 });

@@ -3,6 +3,7 @@ import { applySession, canQuickTrain, type SessionKind, type SessionResult, type
 import type { FighterProfile } from '../progress/types';
 import type { StyleId } from '../sim/types';
 import { decayMuscle } from '../fitness/train';
+import { HEALED, hardTraining, healNight } from './injury';
 import { boutText, resolveNight, rivalNews, settleAbandoned } from './night';
 import { opponentStyle, styleRating } from './opponent';
 import { opponentById } from './roster';
@@ -30,6 +31,7 @@ export function train(p: FighterProfile, gym: StyleId, kind: SessionKind, qualit
   const factor = energyFactor(c.energy);
   spendEnergy(c, ENERGY_COST[kind]);
   sweat(c, TRAINING_SWEAT);
+  if (kind === 'sparring') hardTraining(c);
   // Nur echtes Training (nicht völlig erschöpft) zählt für die Revanche: vorher stärker werden.
   if (factor === 1) for (const b of Object.values(c.blocks)) b.units += 1;
   return { ...applySession(p, gym, kind, quality, focus, factor), factor };
@@ -156,6 +158,7 @@ export function sleep(p: FighterProfile): void {
   c.day += 1;
   c.energy = c.recovery.shift() ?? 100;
   dietEnergy(c);
+  for (const k of healNight(c)) news.push(HEALED[k]);
   const lost = decayMuscle(p);
   if (lost > 0) news.push(`Seit über einer Woche kein Krafttraining: Muskeln −${lost} (jetzt ${Math.round(p.fitness.muscle)}).`);
   if (weekdayOf(c) === 0) {

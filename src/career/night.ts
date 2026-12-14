@@ -1,10 +1,11 @@
 import { random, type Rng } from '../core/rng';
 import type { FighterProfile } from '../progress/types';
 import type { Accessory } from '../render/accessories';
-import type { Match, ResultMethod, StyleDef } from '../sim/types';
+import type { Match, ResultMethod, StyleDef, SubmissionId } from '../sim/types';
+import { afterNumbed, injuriesFromFight } from './injury';
 import { opponentReaction, opponentStrength, opponentStyle, styleRating } from './opponent';
 import { RIVAL_ID, opponentById, type LineKind } from './roster';
-import { PLAYER, hashSeed, placeOf, weekOf, type CareerState, type Offer } from './state';
+import { PLAYER, hashSeed, placeOf, weekOf, type CareerState, type InjuryKind, type Offer } from './state';
 
 export interface Bout {
   a: string;
@@ -25,6 +26,18 @@ export interface FightOutcome {
   method: ResultMethod | 'Aufgegeben';
   /** Eigene Punkte / alle Punkte (0..1). */
   share: number;
+  /** Endzustand deines Kämpfers (fehlt bei Abbruch). */
+  wear?: FightWear;
+}
+
+/** Was vom Kampf an deinem Kämpfer hängen bleibt. */
+export interface FightWear {
+  cut: number;
+  body: number;
+  leg: number;
+  knockdowns: number;
+  /** Griff, mit dem du abgeklopft hast (null: kein Aufgeben). */
+  sub: SubmissionId | null;
 }
 
 export interface FightReport {
@@ -36,6 +49,8 @@ export interface FightReport {
   respect: number;
   line: string;
   results: Bout[];
+  /** Neue oder schlimmere Verletzungen. */
+  injuries: InjuryKind[];
 }
 
 const BACKGROUND_BOUTS = 3;
@@ -137,7 +152,10 @@ export function outcomeOf(m: Match): FightOutcome {
     all += a + b;
   }
   const w = m.result.winner;
-  return { winner: w === 0 ? 'player' : w === 1 ? 'opponent' : null, method: m.result.method, share: all > 0 ? mine / all : 0.5 };
+  const f = m.fighters[0];
+  const sub = m.result.method === 'Submission' && w === 1 && m.submission ? m.submission.id : null;
+  const wear: FightWear = { cut: f.cut, body: f.body, leg: f.leg, knockdowns: f.knockdowns, sub };
+  return { winner: w === 0 ? 'player' : w === 1 ? 'opponent' : null, method: m.result.method, share: all > 0 ? mine / all : 0.5, wear };
 }
 
 function pick(lines: string[], seed: number): string {
@@ -210,11 +228,13 @@ export function applyFight(p: FighterProfile, o: FightOutcome): FightReport {
   const hardLoss = o.winner === 'opponent' && (o.method === 'KO' || o.method === 'TKO' || o.method === 'Aufgegeben');
   c.recovery = hardLoss ? [50, 50] : o.method === 'Entscheidung' || o.method === 'Unentschieden' ? [70] : [85];
   c.lastFightWeek = weekOf(c);
+  // Spritze: die betäubte Verletzung wird schlimmer; dazu, was dieser Kampf hinterlassen hat
+  const injuries = [...new Set([...afterNumbed(c), ...injuriesFromFight(c, o)])];
   c.booked = null;
   c.fresh = false;
   const line = opponentLine(p, id, 'after', o);
   const results = resolveNight(p, card);
-  return { placeBefore, placeAfter: placeOf(c, PLAYER), fame: c.fame - fame0, respect: c.respect - respect0, line, results };
+  return { placeBefore, placeAfter: placeOf(c, PLAYER), fame: c.fame - fame0, respect: c.respect - respect0, line, results, injuries };
 }
 
 /** Was der Kampf braucht: Gegner-Stildaten, Reaktionszeit, deine Startausdauer, Zuschauer und Zubehör. */

@@ -35,6 +35,19 @@ export interface Offer {
   weighIn?: WeighIn;
   /** Der Kampf hat schon begonnen (wird beim Start gespeichert); endet er nie, zählt er als Aufgabe. */
   started?: boolean;
+  /** Spritze vom Doc für diesen Kampf. */
+  numbed?: boolean;
+}
+
+export type InjuryKind = 'cut' | 'ribs' | 'leg' | 'head' | 'arm';
+export const INJURY_KINDS: InjuryKind[] = ['cut', 'ribs', 'leg', 'head', 'arm'];
+
+/** Eine Verletzung: Schwere 0..1, seit Tag `since`, verheilt am Tag `heal`. */
+export interface Injury {
+  kind: InjuryKind;
+  sev: number;
+  since: number;
+  heal: number;
 }
 
 export interface CareerState {
@@ -70,6 +83,8 @@ export interface CareerState {
   diet: boolean;
   /** Tag des letzten Wiegens (−1: nie); in der Nacht danach trinkt man alles zurück. */
   weighedDay: number;
+  /** Offene Verletzungen (höchstens eine je Art). */
+  injuries: Injury[];
 }
 
 export function createCareer(seed: number): CareerState {
@@ -78,7 +93,7 @@ export function createCareer(seed: number): CareerState {
     ladder: [...ROSTER].sort((a, b) => a.startPlace - b.startPlace).map((o) => o.id).concat(PLAYER),
     offers: [], offersWeek: -1, booked: null, nightDoneWeek: -1, lastFightWeek: -1,
     record: { wins: 0, losses: 0, draws: 0 }, met: {}, blocks: {}, news: [], fresh: true,
-    weight: 75, water: 0, diet: false, weighedDay: -1,
+    weight: 75, water: 0, diet: false, weighedDay: -1, injuries: [],
   };
 }
 
@@ -108,6 +123,17 @@ const kg = (v: unknown, d: number): number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 40 && v <= 150 ? Math.round(v * 100) / 100 : d;
 const known = (id: unknown): id is string => typeof id === 'string' && ROSTER.some((o) => o.id === id);
 
+function repairInjuries(v: unknown): Injury[] {
+  if (!Array.isArray(v)) return [];
+  const out: Injury[] = [];
+  for (const x of v) {
+    if (!isObj(x) || !INJURY_KINDS.includes(x.kind as InjuryKind) || out.some((i) => i.kind === x.kind)) continue;
+    if (![x.sev, x.since, x.heal].every((n) => typeof n === 'number' && Number.isFinite(n))) continue;
+    out.push({ kind: x.kind as InjuryKind, sev: Math.max(0, Math.min(1, x.sev as number)), since: num(x.since, 0, 1e6, 0), heal: num(x.heal, 0, 1e6, 0) });
+  }
+  return out;
+}
+
 const VERDICTS: WeighIn['verdict'][] = ['made', 'penalty', 'off'];
 
 function repairWeighIn(v: unknown): WeighIn | null {
@@ -124,7 +150,8 @@ function repairOffer(v: unknown): Offer | null {
   return { opponent: v.opponent, mainEvent: v.mainEvent === true, underdog: v.underdog === true, rival: v.rival === true, rematch: v.rematch === true,
     limit: kg(v.limit, 0),
     ...(repairWeighIn(v.weighIn) ? { weighIn: repairWeighIn(v.weighIn)! } : {}),
-    ...(v.started === true ? { started: true } : {}) };
+    ...(v.started === true ? { started: true } : {}),
+    ...(v.numbed === true ? { numbed: true } : {}) };
 }
 
 /** Macht aus gespeicherten (evtl. kaputten) Karriere-Daten einen gültigen Stand; fehlt alles, eine frische Karriere. */
@@ -168,6 +195,7 @@ export function repairCareer(raw: unknown, seed: number): CareerState {
   c.water = typeof raw.water === 'number' && Number.isFinite(raw.water) ? Math.max(0, Math.min(5, Math.round(raw.water * 100) / 100)) : 0;
   c.diet = raw.diet === true;
   c.weighedDay = num(raw.weighedDay, -1, 1e6, -1);
+  c.injuries = repairInjuries(raw.injuries);
   if (Array.isArray(raw.news)) c.news = raw.news.filter((s): s is string => typeof s === 'string').slice(0, 12);
   return c;
 }

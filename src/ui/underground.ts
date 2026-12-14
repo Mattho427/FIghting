@@ -1,3 +1,4 @@
+import { hardTraining } from '../career/injury';
 import type { KeyboardInput } from '../core/input';
 import { ENERGY_COST, spendEnergy } from '../career/week';
 import { buildStyle } from '../progress/profile';
@@ -38,6 +39,7 @@ export class UndergroundScreen implements Screen {
   private start(): Screen {
     const p = activeProfile(this.ctx);
     spendEnergy(p.career, ENERGY_COST.trainingFight);
+    hardTraining(p.career);
     void this.ctx.save();
     return new FightScreen({
       p1: buildStyle(p),
