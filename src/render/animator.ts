@@ -11,10 +11,11 @@ import { FigureStates, type FigureState } from './motion/figureState';
 import { Footwork, legIK } from './motion/feet';
 import { breathe, breathRate } from './motion/body';
 import { Ragdoll } from './motion/ragdoll';
+import { NO_REACH, bendOf, limbOf, reachLimb, reachWeight, strikeTarget, type Limb } from './motion/reach';
 import { hitClass, reactionImpulses, reactPose, type HitClass } from './motion/reaction';
 
 export { strikePose };
-import { lerpAngle, lerpPose, solvePose, withAngles, type Pose, type SegmentId } from './skeleton';
+import { SEGMENTS, lerpAngle, lerpPose, solvePose, withAngles, type Pose, type SegmentId } from './skeleton';
 import { Transition } from './motion/transition';
 
 export interface RenderFigure {
@@ -63,6 +64,13 @@ interface Shown {
   key: string;
   trans: Transition;
 }
+
+/** Schneller dreht sich kein Glied im Bild (Grad je Bild), außer bei Schlag, Treffer und Spiegeln. */
+const MAX_TURN_TICK = 30;
+
+/** Ab dieser Kontrolle (Betrag, 0..1) greifen die Hände im Clinch; so schnell blenden sie ein und aus (je Bild). */
+const CLINCH_HANDS_FROM = 0.15;
+const CLINCH_HANDS_RATE = 0.08;
 
 /** So viele Bilder darf der letzte Treffer zurückliegen, damit er den Sturz bestimmt. */
 const DOLL_HIT_WINDOW = 20;
@@ -172,6 +180,16 @@ export class Animator {
   /** Letzter Treffer je Kämpfer (Art, Wucht, Bild-Tick), damit der Sturz zum Schlag passt. */
   private lastHit: ({ cls: HitClass; strength: number; at: number } | null)[] = [null, null];
   private frame = 0;
+  /** Zuletzt gezeigte Haltung je Kämpfer (für die Drehgrenze). */
+  private lastOut: ({ pose: Pose; mirror: 1 | -1 } | null)[] = [null, null];
+  /** Gewicht der Clinch-Hände je Kämpfer, [innen, außen] (gleitet). */
+  private clinchW: [number, number][] = [[0, 0], [0, 0]];
+
+  /** Gewicht `w[i]` höchstens CLINCH_HANDS_RATE je Bild Richtung `goal` bewegen; gibt den neuen Wert zurück. */
+  private glide(w: [number, number], i: 0 | 1, goal: number): number {
+    w[i] += Math.max(-CLINCH_HANDS_RATE, Math.min(CLINCH_HANDS_RATE, goal - w[i]));
+    return w[i];
+  }
   /** Gezeigte Tiefe je Kämpfer: gleitet höchstens 4 px je Schritt (kein Sprung beim Clinch). */
   private shownZ = [0, 0];
   private pending: [Partial<Record<SegmentId | 'x' | 'y', number>> | null, Partial<Record<SegmentId | 'x' | 'y', number>> | null] = [null, null];
@@ -328,6 +346,8 @@ export class Animator {
       const anim = STRIKES[a.move.anim];
       return anim ? strikeLimb(base, anim.hit(base)) : null;
     }) as [SegmentId | null, SegmentId | null];
+    this.reach(m, shownPose, mirror, turn);
+    this.calm(m, shownPose, mirror);
     const states = this.states.update(m, ([0, 1] as Side[]).map((side) => ({ side, pose: shownPose[side], ax: this.shown[side]!.ax, mirror: mirror[side] })), limbs);
     // Zeichenreihenfolge
     for (const side of [0, 1] as Side[]) {
@@ -436,6 +456,83 @@ export class Animator {
     const tops: Target = { pose: topPose, ax: g.anchorX, mirror, spring, snapTurn: true, key: `g:${key}:t` };
     const bottoms: Target = { pose: bottomPose, ax: g.anchorX, mirror, spring, snapTurn: true, key: `g:${key}:b` };
     return top === 0 ? [tops, bottoms] : [bottoms, tops];
+  }
+
+  /**
+   * Kein Glied dreht sich im Bild schneller als MAX_TURN_TICK je Bild – außer im eigenen Schlag, im Tick eines
+   * eingesteckten Treffers oder beim Spiegeln. Gibt außerdem eigene Kopien heraus (nie das Objekt der Feder).
+   */
+  private calm(m: Match, poses: Pose[], mirror: (1 | -1)[]): void {
+    for (const side of [0, 1] as Side[]) {
+      const prev = this.lastOut[side];
+      const f = m.fighters[side];
+      const struck = m.events.some((e) => (e.type === 'hit' || e.type === 'counter' || e.type === 'ko' || e.type === 'tko' || e.type === 'knockdown') && e.side === 1 - side);
+      const a = { ...poses[side].a };
+      if (prev && prev.mirror === mirror[side] && f.action.kind !== 'strike' && !struck) {
+        for (const k of SEGMENTS) {
+          const d = lerpAngle(prev.pose.a[k], a[k], 1) - prev.pose.a[k];
+          if (Math.abs(d) > MAX_TURN_TICK) a[k] = prev.pose.a[k] + Math.sign(d) * MAX_TURN_TICK;
+        }
+      }
+      poses[side] = { x: poses[side].x, y: poses[side].y, a };
+      this.lastOut[side] = { pose: poses[side], mirror: mirror[side] };
+    }
+  }
+
+  /**
+   * Treffer-IK und Clinch-Hände auf die gezeigten Haltungen, sobald beide Kämpfer stehen:
+   * Faust/Fuß landet im Treffer am Ziel, im Clinch liegen die Hände am Nacken (innen) bzw. an Schulter und Arm (außen).
+   */
+  private reach(m: Match, poses: Pose[], mirror: (1 | -1)[], turn: number[]): void {
+    if (m.phase !== 'distance' && m.phase !== 'clinch') {
+      this.clinchW = [[0, 0], [0, 0]];
+      return;
+    }
+    const joints = ([0, 1] as Side[]).map((s) => solvePose(poses[s], this.shown[s]!.ax, FLOOR_Y, mirror[s]));
+    const next = [...poses];
+    for (const side of [0, 1] as Side[]) {
+      const o = 1 - side;
+      const f = m.fighters[side];
+      const a = f.action;
+      const ax = this.shown[side]!.ax;
+      const steady = Math.abs(turn[side]) >= 0.999;
+      let striking: Limb | null = null;
+      if (steady && a.kind === 'strike' && !NO_REACH.has(a.move.anim)) {
+        const base = m.phase === 'clinch' ? POSES.clinch : stanceFor(f);
+        const anim = STRIKES[a.move.anim];
+        const hit = anim?.hit(base);
+        striking = hit ? limbOf(strikeLimb(base, hit)) : null;
+        if (hit && striking) {
+          const w = reachWeight(a.frame, a.startup, a.move.active, a.total);
+          const from = striking.startsWith('arm') ? joints[side].shoulder : joints[side].pelvis;
+          next[side] = reachLimb(next[side], ax, FLOOR_Y, mirror[side], striking, strikeTarget(joints[o], from, a.move.height), w, bendOf(hit, striking));
+        }
+      }
+      // Gewicht innen/außen je für sich: wechselt die Kontrolle, gleiten die Hände um statt zu springen
+      let cw = 0;
+      if (m.phase === 'clinch' && steady) {
+        const at = m.clinch?.pummelAt[side] ?? -1;
+        const swim = at >= 0 && m.tick - at >= 0 && m.tick - at < PUMMEL_SWIM;
+        cw = swim ? 0 : Math.max(0, Math.min(1, (Math.abs(controlOf(m, side)) - CLINCH_HANDS_FROM) / 0.4));
+      }
+      const inside = controlOf(m, side) >= 0;
+      const wIn = this.glide(this.clinchW[side], 0, inside ? cw : 0);
+      const wOut = this.glide(this.clinchW[side], 1, inside ? 0 : cw);
+      if (m.phase !== 'clinch' || (wIn <= 0 && wOut <= 0)) continue;
+      const oj = joints[o];
+      const away = Math.sign(oj.neck.x - joints[side].neck.x) || 1;
+      for (const limb of ['armN', 'armF'] as const) {
+        if (limb === striking) continue;
+        const bend = bendOf(POSES.clinch, limb);
+        // innen: Hände hinter dem Hinterkopf verschränkt; außen: an Schulter und Oberarm
+        const behind = { x: oj.neck.x + (oj.head.x - oj.neck.x) * 0.55 + away * 5, y: oj.neck.y + (oj.head.y - oj.neck.y) * 0.55 + (limb === 'armN' ? -2 : 2) };
+        const frame = { x: oj.shoulder.x, y: oj.shoulder.y + (limb === 'armN' ? 2 : 10) };
+        if (wIn > 0) next[side] = reachLimb(next[side], ax, FLOOR_Y, mirror[side], limb, behind, wIn, bend);
+        if (wOut > 0) next[side] = reachLimb(next[side], ax, FLOOR_Y, mirror[side], limb, frame, wOut, bend);
+      }
+    }
+    poses[0] = next[0];
+    poses[1] = next[1];
   }
 
   /** Die Gliederpuppe dieses Kämpfers: beim ersten Aufruf aus der gezeigten Haltung und dem letzten Treffer, dann je Bild ein Schritt. */
