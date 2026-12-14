@@ -7,7 +7,7 @@ import { boutText, resolveNight, rivalNews, settleAbandoned } from './night';
 import { opponentStyle, styleRating } from './opponent';
 import { opponentById } from './roster';
 import { FIGHT_DAY, PLAYER, placeOf, weekOf, weekdayOf, type CareerState, type Offer } from './state';
-import { TRAINING_SWEAT, dietEnergy, nightWeight, offerLimit, sweat } from './weight';
+import { TRAINING_SWEAT, WEIGH_DAY, dietEnergy, nightWeight, offerLimit, sweat, weighIn, weighText } from './weight';
 
 export const ENERGY_COST = { drill: 30, sparring: 40, quick: 15, trainingFight: 20 };
 
@@ -145,7 +145,14 @@ export function sleep(p: FighterProfile): void {
     }
     news.push(...resolveNight(p).slice(0, 3).map(boutText));
   }
-  nightWeight(p);
+  // Freitag mit Kampf, aber nicht beim Wiegen gewesen: der Veranstalter wiegt dich noch am Abend
+  if (weekdayOf(c) === WEIGH_DAY && c.booked && !c.booked.weighIn) {
+    const o = opponentById(c.booked.opponent);
+    const w = weighIn(p);
+    if (w) news.push(`Du warst nicht beim Wiegen – der Veranstalter hat dich spät abends noch auf die Waage gestellt. ${weighText(w, o?.nickname ?? '?')}`);
+  }
+  // nach dem Wiegen trinkt man alles zurück
+  nightWeight(p, c.weighedDay === c.day);
   c.day += 1;
   c.energy = c.recovery.shift() ?? 100;
   dietEnergy(c);

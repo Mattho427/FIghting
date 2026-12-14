@@ -166,6 +166,9 @@ test('samstag schlafen ohne zu kämpfen zählt als absage, nacht wird genau einm
   beginDay(p);
   acceptOffer(p, 0);
   p.career.respect = 10;
+  // macht das Limit (Etappe 17), damit hier nur das Nicht-Erscheinen zählt
+  p.career.diet = true;
+  p.career.weight = p.career.booked!.limit;
   for (let i = 0; i < FIGHT_DAY; i++) sleep(p);
   expect(p.career.day).toBe(FIGHT_DAY);
   expect(p.career.booked).not.toBeNull();

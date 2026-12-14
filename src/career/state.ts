@@ -6,6 +6,22 @@ export const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freita
 /** Samstag ist Kampfabend. */
 export const FIGHT_DAY = 5;
 
+/** Ergebnis des Wiegens am Freitagabend. */
+export interface WeighIn {
+  /** Was die Waage zeigte (kg): du und der Gegner. */
+  me: number;
+  opp: number;
+  limit: number;
+  /** Ausgezehrt 0..1 (zu viel Wasser abgekocht). */
+  drained: number;
+  oppDrained: number;
+  /** Zu schwer um (kg, ≥ 0 beim Gegner; bei dir auch negativ). */
+  over: number;
+  oppOver: number;
+  /** gemacht · Vorteil für den Gegner · Gegner sagt ab. */
+  verdict: 'made' | 'penalty' | 'off';
+}
+
 export interface Offer {
   opponent: string;
   mainEvent: boolean;
@@ -15,6 +31,8 @@ export interface Offer {
   rematch: boolean;
   /** Gewichtslimit des Veranstalters (kg). */
   limit: number;
+  /** Gewogen am Freitag (fehlt: noch nicht gewogen). */
+  weighIn?: WeighIn;
   /** Der Kampf hat schon begonnen (wird beim Start gespeichert); endet er nie, zählt er als Aufgabe. */
   started?: boolean;
 }
@@ -50,6 +68,8 @@ export interface CareerState {
   water: number;
   /** Knapp essen (abnehmen, morgens weniger Energie). */
   diet: boolean;
+  /** Tag des letzten Wiegens (−1: nie); in der Nacht danach trinkt man alles zurück. */
+  weighedDay: number;
 }
 
 export function createCareer(seed: number): CareerState {
@@ -58,7 +78,7 @@ export function createCareer(seed: number): CareerState {
     ladder: [...ROSTER].sort((a, b) => a.startPlace - b.startPlace).map((o) => o.id).concat(PLAYER),
     offers: [], offersWeek: -1, booked: null, nightDoneWeek: -1, lastFightWeek: -1,
     record: { wins: 0, losses: 0, draws: 0 }, met: {}, blocks: {}, news: [], fresh: true,
-    weight: 75, water: 0, diet: false,
+    weight: 75, water: 0, diet: false, weighedDay: -1,
   };
 }
 
@@ -88,10 +108,22 @@ const kg = (v: unknown, d: number): number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 40 && v <= 150 ? Math.round(v * 100) / 100 : d;
 const known = (id: unknown): id is string => typeof id === 'string' && ROSTER.some((o) => o.id === id);
 
+const VERDICTS: WeighIn['verdict'][] = ['made', 'penalty', 'off'];
+
+function repairWeighIn(v: unknown): WeighIn | null {
+  if (!isObj(v) || !VERDICTS.includes(v.verdict as WeighIn['verdict'])) return null;
+  const f = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : 0);
+  return {
+    me: f(v.me, 0, 200), opp: f(v.opp, 0, 200), limit: f(v.limit, 0, 200), drained: f(v.drained, 0, 1), oppDrained: f(v.oppDrained, 0, 1),
+    over: f(v.over, -100, 100), oppOver: f(v.oppOver, 0, 100), verdict: v.verdict as WeighIn['verdict'],
+  };
+}
+
 function repairOffer(v: unknown): Offer | null {
   if (!isObj(v) || !known(v.opponent)) return null;
   return { opponent: v.opponent, mainEvent: v.mainEvent === true, underdog: v.underdog === true, rival: v.rival === true, rematch: v.rematch === true,
     limit: kg(v.limit, 0),
+    ...(repairWeighIn(v.weighIn) ? { weighIn: repairWeighIn(v.weighIn)! } : {}),
     ...(v.started === true ? { started: true } : {}) };
 }
 
@@ -135,6 +167,7 @@ export function repairCareer(raw: unknown, seed: number): CareerState {
   c.weight = kg(raw.weight, 0);
   c.water = typeof raw.water === 'number' && Number.isFinite(raw.water) ? Math.max(0, Math.min(5, Math.round(raw.water * 100) / 100)) : 0;
   c.diet = raw.diet === true;
+  c.weighedDay = num(raw.weighedDay, -1, 1e6, -1);
   if (Array.isArray(raw.news)) c.news = raw.news.filter((s): s is string => typeof s === 'string').slice(0, 12);
   return c;
 }

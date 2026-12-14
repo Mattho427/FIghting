@@ -1,6 +1,7 @@
+import { random } from '../core/rng';
 import type { FighterProfile } from '../progress/types';
 import { opponentById } from './roster';
-import type { CareerState } from './state';
+import { hashSeed, weekOf, weekdayOf, type CareerState, type WeighIn } from './state';
 
 /** Gewicht ohne Muskeln (kg); Muskeln aus dem Fitnessstudio machen schwerer. */
 export const BASE_WEIGHT = 75;
@@ -75,4 +76,61 @@ export function repairWeight(p: FighterProfile): void {
   if (!(c.weight > 0)) c.weight = naturalWeight(p);
   for (const o of c.offers) if (!(o.limit > 0)) o.limit = offerLimit(p, o.opponent);
   if (c.booked && !(c.booked.limit > 0)) c.booked.limit = offerLimit(p, c.booked.opponent);
+}
+
+/** Am Freitagabend wird gewogen. */
+export const WEIGH_DAY = 4;
+/** Bis hierhin drückt der Veranstalter ein Auge zu; bis MAX_OVER verlangt der Gegner einen Vorteil, darüber sagt er ab. */
+export const GRACE = 0.5;
+export const MAX_OVER = 2;
+/** So viel Wasser (kg) lässt sich ohne Folgen abkochen; je 3 kg mehr ganz ausgezehrt. */
+const FREE_WATER = 1;
+const DRAIN_SPAN = 3;
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+/** Ausgezehrt 0..1 nach so viel abgekochtem Wasser (kg). */
+export function drainOf(water: number): number {
+  return clamp01((water - FREE_WATER) / DRAIN_SPAN);
+}
+
+/** Wiegen am Freitag (oder beim Schlafen am Freitag nachgeholt). Nur einmal; ohne Kampf oder an einem anderen Tag null. */
+export function weighIn(p: FighterProfile): WeighIn | null {
+  const c = p.career;
+  const b = c.booked;
+  if (!b || weekdayOf(c) !== WEIGH_DAY) return null;
+  if (b.weighIn) return b.weighIn;
+  const o = opponentById(b.opponent);
+  const me = scaleWeight(c);
+  const over = r2(me - b.limit);
+  const drained = r2(drainOf(c.water));
+  // Der Gegner kocht nur Wasser ab; je mehr, desto eher verfehlt er.
+  const natural = o?.weight ?? b.limit;
+  const cut = natural - b.limit;
+  const oppDrained = cut > 0 ? r2(drainOf(cut)) : 0;
+  const rng = { seed: hashSeed(`${c.seed}:${weekOf(c)}:${b.opponent}:waage`) };
+  const missChance = 0.05 + 0.04 * Math.max(0, cut - 3);
+  const missed = cut > 0 && random(rng) < missChance;
+  const oppOver = missed ? r1(0.6 + random(rng) * 1.2) : 0;
+  const opp = cut > 0 ? r2(b.limit + oppOver - (missed ? 0 : r1(random(rng) * 0.4))) : natural;
+  const verdict: WeighIn['verdict'] = over <= GRACE ? 'made' : over <= MAX_OVER || b.rival ? 'penalty' : 'off';
+  const w: WeighIn = { me, opp, limit: b.limit, drained, oppDrained, over, oppOver, verdict };
+  c.weighedDay = c.day;
+  if (oppOver > 0) c.respect = Math.min(100, c.respect + 2);
+  if (verdict === 'penalty') c.respect = Math.max(0, c.respect - 3);
+  if (verdict === 'off') {
+    c.respect = Math.max(0, c.respect - 5);
+    c.fame = Math.max(0, c.fame - 2);
+    c.booked = null;
+  } else b.weighIn = w;
+  return w;
+}
+
+/** Kurztext zum Wiegen (Morgenmeldung, Szene). */
+export function weighText(w: WeighIn, nickname: string): string {
+  const kg = (v: number) => v.toFixed(1).replace('.', ',');
+  if (w.verdict === 'off') return `Du bringst ${kg(w.me)} kg auf die Waage, Limit ${kg(w.limit)}. „${nickname}“ sagt den Kampf ab.`;
+  if (w.verdict === 'penalty') return `Du bringst ${kg(w.me)} kg auf die Waage, Limit ${kg(w.limit)}. „${nickname}“ verlangt einen Vorteil: Du gehst müde in den Ring.`;
+  return `Du bringst ${kg(w.me)} kg auf die Waage, Limit ${kg(w.limit)}: gemacht.`;
 }
