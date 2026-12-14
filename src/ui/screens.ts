@@ -10,7 +10,7 @@ import { hitClass } from '../render/motion/reaction';
 import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
-import { drawLampShadows } from '../render/light';
+import { Flashes, drawLampShadows } from '../render/light';
 import type { Accessory } from '../render/accessories';
 import { drawFigure, fightLook, type FigureLook } from '../render/figure';
 import { Referee } from '../render/referee';
@@ -225,6 +225,8 @@ export class FightScreen implements Screen {
   private popups: Popup[] = [];
   /** Treffer-Blitze, Funken, Tropfen und Flecken auf der Matte. */
   private fx = new Fx();
+  /** Kamerablitze im Publikum (nur in der Arena, nicht im Sparring). */
+  private flashes = new Flashes();
   /** K.o.-Zeitlupe: verbleibende Bildschirm-Ticks und Phase (0 = Animationsschritt). */
   private slowTicks = 0;
   /** 0..1: wie sehr die vordere Reihe gerade aufspringt (harter Treffer, Niederschlag). */
@@ -290,6 +292,7 @@ export class FightScreen implements Screen {
     if (this.slowPhase !== 0) {
       // Zeitlupe: nur jeder dritte Bildschirm-Tick ist ein Animationsschritt; Funken und Tropfen fliegen langsam weiter
       this.fx.step(1 / 3);
+      this.flashes.step(1 / 3, 1);
       this.overTicks++;
       if (this.overTicks > 150) return this.finish();
       return null;
@@ -335,6 +338,11 @@ export class FightScreen implements Screen {
     return this._cheer;
   }
 
+  /** Wie viele Kamerablitze es in diesem Kampf schon gab. */
+  get flashCount(): number {
+    return this.flashes.spawned;
+  }
+
   /** Wie viele Schweißtropfen gerade fliegen. */
   get sweatDrops(): number {
     return this.fx.flying;
@@ -344,6 +352,7 @@ export class FightScreen implements Screen {
   handleEvents(events: MatchEvent[]): void {
     sound().cues(cuesFor(events));
     const m = this.match;
+    if (!this.setup.scene && this.mode !== 'sparring') this.flashes.trigger(events, this.crowdFill);
     for (const e of events) {
       if ((e.type === 'hit' || e.type === 'counter') && e.side !== undefined) {
         const def = this.match.fighters[1 - e.side];
@@ -397,6 +406,7 @@ export class FightScreen implements Screen {
     }
     this.popups = this.popups.filter((p) => p.life > 0);
     this.fx.step(dt);
+    this.flashes.step(dt, 1);
     this._cheer *= Math.pow(0.9, dt);
   }
 
@@ -411,6 +421,7 @@ export class FightScreen implements Screen {
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
     else {
       drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill, { view: visibleX(view), cheer: this._cheer });
+      this.flashes.draw(ctx);
       this.ropes.drawBack(ctx);
     }
     this.fx.drawFloor(ctx);
@@ -434,6 +445,7 @@ export class FightScreen implements Screen {
     this.fx.draw(ctx);
     ctx.globalAlpha = 1;
     ctx.restore();
+    this.flashes.drawGlow(ctx, VIEW_W, VIEW_H);
 
     this.hud.looks = [0, 1].map((i) => {
       const f = m.fighters[i];

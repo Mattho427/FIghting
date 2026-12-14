@@ -1,4 +1,5 @@
 import { FLOOR_Y } from './arena';
+import type { MatchEvent } from '../sim/types';
 import type { Joints, Vec } from './skeleton';
 
 /** Die zwei Lampen über dem Ring (x) und die Höhe, aus der ihr Licht kommt. */
@@ -143,4 +144,119 @@ export function drawHaze(ctx: CanvasRenderingContext2D, t: number): void {
     ctx.fill();
   }
   ctx.restore();
+}
+
+/** Ein Blitz im Publikum (Weltkoordinaten), `life` in Ticks. */
+export interface Flash {
+  x: number;
+  y: number;
+  life: number;
+  max: number;
+}
+
+const FLASH_LIFE = 9;
+const FLASH_X: [number, number] = [60, 1220];
+const FLASH_Y: [number, number] = [410, 530];
+
+/** Wie viele Blitze ein Ereignis auslöst und über wie viele Ticks sie sich verteilen. */
+function flashesFor(e: MatchEvent): [number, number] {
+  if ((e.type === 'hit' || e.type === 'counter') && (e.strength ?? 0) >= 7) return [2, 12];
+  if ((e.type === 'hit' || e.type === 'counter') && (e.strength ?? 0) >= 4) return [1, 12];
+  if (e.type === 'knockdown') return [5, 12];
+  if (e.type === 'liverShot' || e.type === 'legBuckle') return [4, 12];
+  if (e.type === 'ko') return [12, 60];
+  return [0, 0];
+}
+
+/** Kamerablitze im Publikum bei großen Momenten; `rand` ist austauschbar (Tests). */
+export class Flashes {
+  private pending: number[] = [];
+  private flashes: Flash[] = [];
+  /** Wie viele Blitze bisher aufgeleuchtet sind. */
+  spawned = 0;
+
+  constructor(private rand: () => number = Math.random) {}
+
+  /** Plant Blitze für die Ereignisse eines Ticks; `fill` ist die Besetzung der Halle (0..1). */
+  trigger(events: MatchEvent[], fill: number): void {
+    if (fill <= 0) return;
+    for (const e of events) {
+      const [n, spread] = flashesFor(e);
+      if (n === 0) continue;
+      const count = Math.max(1, Math.round(n * Math.min(1, fill)));
+      for (let i = 0; i < count; i++) this.pending.push(i === 0 ? 0 : this.rand() * spread);
+    }
+  }
+
+  /**
+   * Einen Tick weiter: `dt` lässt die Blitze verglühen (in der Zeitlupe ein Bruchteil),
+   * `spawnDt` lässt geplante Blitze näher rücken (das Gewitter bleibt in Echtzeit).
+   */
+  step(dt = 1, spawnDt = dt): void {
+    for (const f of this.flashes) f.life -= dt;
+    this.flashes = this.flashes.filter((f) => f.life > 1e-6);
+    const still: number[] = [];
+    for (const d of this.pending) {
+      const left = d - spawnDt;
+      if (left > 0) {
+        still.push(left);
+        continue;
+      }
+      this.flashes.push({
+        x: FLASH_X[0] + this.rand() * (FLASH_X[1] - FLASH_X[0]),
+        y: FLASH_Y[0] + this.rand() * (FLASH_Y[1] - FLASH_Y[0]),
+        life: FLASH_LIFE,
+        max: FLASH_LIFE,
+      });
+      this.spawned++;
+    }
+    this.pending = still;
+  }
+
+  /** Gerade leuchtende Blitze. */
+  get live(): number {
+    return this.flashes.length;
+  }
+
+  /** Wie sehr die Halle gerade aufgehellt ist (0..0.18). */
+  get glow(): number {
+    let g = 0;
+    for (const f of this.flashes) g += 0.05 * (f.life / f.max);
+    return Math.min(0.18, g);
+  }
+
+  all(): Flash[] {
+    return this.flashes.map((f) => ({ ...f }));
+  }
+
+  /** Die Blitze selbst: heller Stern mit Strahlen und weichem Hof. */
+  draw(ctx: CanvasRenderingContext2D): void {
+    for (const f of this.flashes) {
+      const k = f.life / f.max;
+      const r = 26 * (0.6 + 0.4 * k);
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+      g.addColorStop(0, `rgba(255, 255, 255, ${(0.9 * k).toFixed(3)})`);
+      g.addColorStop(0.25, `rgba(235, 245, 255, ${(0.45 * k).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(235, 245, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(f.x - r, f.y - r, r * 2, r * 2);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.8 * k).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      const ray = 16 * k + 4;
+      ctx.moveTo(f.x - ray, f.y);
+      ctx.lineTo(f.x + ray, f.y);
+      ctx.moveTo(f.x, f.y - ray * 0.7);
+      ctx.lineTo(f.x, f.y + ray * 0.7);
+      ctx.stroke();
+    }
+  }
+
+  /** Kurzes Aufhellen des ganzen Bildes (im Bildschirm-Raum, über der Welt). */
+  drawGlow(ctx: CanvasRenderingContext2D, w = 1280, h = 720): void {
+    const g = this.glow;
+    if (g <= 0) return;
+    ctx.fillStyle = `rgba(255, 250, 240, ${g.toFixed(3)})`;
+    ctx.fillRect(0, 0, w, h);
+  }
 }

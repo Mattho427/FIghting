@@ -368,3 +368,24 @@ test('harter treffer: schweißtropfen fliegen', () => {
   for (let i = 0; i < 40; i++) s.updateEffects();
   expect(s.sweatDrops).toBe(0);
 });
+
+/** K.o. im Kampf, dann eine Sekunde weiter: wie viele Blitze gab es? */
+function flashesAfterKo(kind: 'arena' | 'scene' | 'sparring'): number {
+  const base = quickSetup('boxing', 'judo', 4);
+  const f = new FightScreen(kind === 'scene' ? { ...base, mode: 'quick', scene: () => {} } : { ...base, mode: kind === 'sparring' ? 'sparring' : 'quick' });
+  const k = new FakeKeys();
+  step(f, k, 112);
+  f.match.fighters[1].health = 0;
+  // die K.o.-Zeitlupe verlangsamt auch die Blitze: 140 Bildschirm-Ticks reichen für das ganze Gewitter
+  for (let i = 0; i < 140; i++) {
+    f.tick(k.input);
+    f.captureFigures();
+  }
+  return f.flashCount;
+}
+
+test('kampf: blitze in der arena, nicht vor einer szene und nicht im sparring', () => {
+  expect(flashesAfterKo('arena')).toBeGreaterThanOrEqual(10);
+  expect(flashesAfterKo('scene')).toBe(0);
+  expect(flashesAfterKo('sparring')).toBe(0);
+});
