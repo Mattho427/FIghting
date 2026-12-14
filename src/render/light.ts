@@ -108,6 +108,9 @@ export function motes(t: number): { x: number; y: number; a: number }[] {
   return out;
 }
 
+/** Höhe der Schwaden im Verhältnis zur Breite. */
+const HAZE_FLAT = 0.32;
+
 /** Dunstschwaden und Staub, nur im Licht der Lampen (ein Beschnitt für beide Kegel). */
 export function drawHaze(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.save();
@@ -120,19 +123,24 @@ export function drawHaze(ctx: CanvasRenderingContext2D, t: number): void {
     ctx.closePath();
   }
   ctx.clip();
-  // Schwaden: treiben in 20 bis 40 Sekunden hin und her
+  // Schwaden: zwei flache Schichten je Lampe, treiben in 20 bis 40 Sekunden hin und her
+  // (flach, weil jede Fläche im Bild Zeit kostet)
   LAMPS.forEach((lx, li) => {
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 2; k++) {
       const period = (1200 + 600 * k + 300 * li) / (2 * Math.PI);
       const cx = lx + Math.sin(t / period + k * 2.1) * (60 + 40 * k);
       const cy = 190 + 120 * k + Math.sin(t / (period * 1.7) + li) * 25;
       const r = 110 + 30 * k;
       const a = 0.05 + 0.04 * (0.5 + 0.5 * Math.sin(t / (period * 0.8) + k + li));
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
       g.addColorStop(0, `rgba(205, 190, 170, ${a.toFixed(3)})`);
       g.addColorStop(1, 'rgba(205, 190, 170, 0)');
       ctx.fillStyle = g;
-      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, HAZE_FLAT);
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.restore();
     }
   });
   // Staub in drei Helligkeitsstufen

@@ -85,6 +85,13 @@ describe('dunst und staub', () => {
     expect(f.calls.clip).toBe(1);
     expect(f.draws()).toBeLessThanOrEqual(12);
   });
+
+  test('dunst: zwei flache schwaden je lampe (fläche kostet zeit)', () => {
+    const f = fakeCtx();
+    drawHaze(f.ctx, 1234);
+    expect(f.calls.createRadialGradient).toBe(2 * LAMPS.length);
+    expect(f.calls.scale).toBe(2 * LAMPS.length);
+  });
 });
 
 /** Fester Zufall für die Blitze. */
