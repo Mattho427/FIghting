@@ -159,6 +159,11 @@ if (res.phase !== 'result') await fail('kein Ergebnis');
 if (res.record !== '1-0-0') await fail(`Bilanz ${res.record}`);
 await page.screenshot({ path: `${out}/week-result.png` });
 await press('Enter');
+// verletzt: erst zum Doc ins Hinterzimmer
+if ((await state()).screen === 'doc') {
+  await page.waitForTimeout(400);
+  await press('Escape');
+}
 await expectScreen('hub', 'nach dem Kampfabend');
 const before = await state();
 
