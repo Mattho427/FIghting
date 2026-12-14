@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { FLOOR_Y, VIEW_H } from '../src/render/arena';
-import { Flashes, LAMPS, drawHaze, drawLampShadows, inCone, lampShadowAlpha, motes, shadowPoint } from '../src/render/light';
+import { Flashes, LAMPS, drawHaze, drawLampShadows, hazeSwaths, inCone, lampShadowAlpha, motes, shadowPoint } from '../src/render/light';
 import { PAIRS, STANCES } from '../src/render/poses';
 import { solvePose, type Joints, type Vec } from '../src/render/skeleton';
 import type { MatchEvent } from '../src/sim/types';
@@ -79,11 +79,27 @@ describe('dunst und staub', () => {
     }
   });
 
-  test('dunst: im kegel beschnitten, wenige aufrufe', () => {
+  test('dunst: ohne beschnitt (kostet zeit), wenige aufrufe', () => {
     const f = fakeCtx();
     drawHaze(f.ctx, 1234);
-    expect(f.calls.clip).toBe(1);
+    expect(f.calls.clip ?? 0).toBe(0);
     expect(f.draws()).toBeLessThanOrEqual(12);
+  });
+
+  test('dunst: schwaden bleiben in ihrem kegel', () => {
+    for (let t = 0; t < 8000; t += 37) {
+      const sw = hazeSwaths(t);
+      expect(sw).toHaveLength(2 * LAMPS.length);
+      for (const w of sw) {
+        expect(inCone(w.cx - w.rx, w.cy, w.lx)).toBeGreaterThan(0);
+        expect(inCone(w.cx + w.rx, w.cy, w.lx)).toBeGreaterThan(0);
+        expect(w.ry).toBeLessThan(w.rx);
+        expect(w.a).toBeGreaterThanOrEqual(0.05);
+        expect(w.a).toBeLessThanOrEqual(0.09);
+      }
+    }
+    // sie treiben
+    expect(Math.abs(hazeSwaths(0)[0].cx - hazeSwaths(300)[0].cx)).toBeGreaterThan(5);
   });
 
   test('dunst: zwei flache schwaden je lampe (fläche kostet zeit)', () => {

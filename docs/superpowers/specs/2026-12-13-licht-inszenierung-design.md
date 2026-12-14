@@ -86,7 +86,7 @@ Für den Trefferstopp:
   - Das Ergebnis wird auf ±260 px um p.x begrenzt.
   - Es liegt bei y = FLOOR_Y + 4 + 0,06 · h: der Schatten fällt etwas zum Zuschauer hin auf die Matte.
   - Deckkraft je Lampe 0,2 · max(0, 1 − |Becken.x − lx| / 760). Strichbreite 13 px (Rumpf 22 px), Kopf als Kreis mit Radius 13.
-- **Dunst:** je Lampe zwei weiche, flache Schwaden (radiale Verläufe, Höhe 0,32 der Breite), die in 20 bis 40 s hin und her treiben. Deckkraft 0,05 bis 0,09. (Ursprünglich drei runde; die Fläche kostete in der Messung 1,7 ms je Bild.)
+- **Dunst:** je Lampe zwei weiche, flache Schwaden (radiale Verläufe, Höhe 0,32 der Grundgröße), die in 20 bis 40 s hin und her treiben und ganz in ihrem Kegel bleiben (kein Beschnitt). Deckkraft 0,05 bis 0,09. (Ursprünglich drei runde mit Beschnitt; das kostete in der Messung 1,7 ms je Bild.)
 - **Staub:**
   - 22 Körner je Lampe; jedes hat eine feste Bahn aus seinem Index (Hash), treibt langsam abwärts und seitwärts und taucht oben wieder auf.
   - Ein Korn ist nur im Kegel sichtbar. Seine Helligkeit fällt von der Mitte des Kegels zum Rand.
