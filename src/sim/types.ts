@@ -127,6 +127,10 @@ export interface StyleDef {
   ai: AiProfile;
   /** Muskeln 0–100 aus dem Fitnessstudio (nur der Spieler). */
   muscle?: number;
+  /** Ausgezehrt vom Gewichtmachen 0..1 (nur Karrierekampf): weniger Luft, schwächeres Kinn. */
+  drained?: number;
+  /** Gewichtsvorteil auf die Schlagkraft (−0.06..0.06, nur Karrierekampf). */
+  weightEdge?: number;
 }
 
 export type GrappleKind = 'shoot' | 'clinchEntry' | 'clinchTakedown' | 'pullGuard';

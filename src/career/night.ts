@@ -39,6 +39,11 @@ export interface FightReport {
 }
 
 const BACKGROUND_BOUTS = 3;
+/** Wer das Limit verfehlt, geht mit so viel weniger Ausdauer in den Ring. */
+export const WEIGHT_PENALTY = 15;
+/** Gewichtsvorteil: so viel Schlagkraft je kg, höchstens 6 %. */
+const WEIGHT_EDGE_PER_KG = 0.01;
+const WEIGHT_EDGE_MAX = 0.06;
 const FINISH: (ResultMethod | 'Aufgegeben')[] = ['KO', 'TKO', 'Submission'];
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
@@ -213,14 +218,25 @@ export function applyFight(p: FighterProfile, o: FightOutcome): FightReport {
 }
 
 /** Was der Kampf braucht: Gegner-Stildaten, Reaktionszeit, deine Startausdauer, Zuschauer und Zubehör. */
-export function fightSetupData(p: FighterProfile, offer: Offer): { p2: StyleDef; reaction: number; stamina: number; crowd: number; accessories: Accessory[] } {
+export function fightSetupData(p: FighterProfile, offer: Offer): {
+  p2: StyleDef; reaction: number; stamina: number; p2Stamina: number; p1Drained: number; weightEdge: number; crowd: number; accessories: Accessory[];
+} {
   const c = p.career;
   const o = opponentById(offer.opponent)!;
   const week = weekOf(c);
+  const w = offer.weighIn;
+  // Kampfgewicht: du mit zurückgetrunkenem Wasser, der Gegner mit seinem natürlichen Gewicht
+  const edge = w ? Math.max(-WEIGHT_EDGE_MAX, Math.min(WEIGHT_EDGE_MAX, (c.weight - o.weight) * WEIGHT_EDGE_PER_KG)) : 0;
+  const weightEdge = Math.round(edge * 1000) / 1000;
+  const p2 = { ...opponentStyle(o, week), drained: w?.oppDrained ?? 0, weightEdge: -weightEdge };
   return {
-    p2: opponentStyle(o, week),
+    p2,
     reaction: opponentReaction(opponentStrength(o, week)),
-    stamina: Math.max(60, c.energy),
+    // zu schwer: der Gegner verlangt einen Vorteil, du gehst müde in den Ring (und umgekehrt)
+    stamina: Math.max(60, c.energy) - (w?.verdict === 'penalty' ? WEIGHT_PENALTY : 0),
+    p2Stamina: 100 - (w && w.oppOver > 0 ? WEIGHT_PENALTY : 0),
+    p1Drained: w?.drained ?? 0,
+    weightEdge,
     crowd: 0.35 + 0.65 * (c.fame / 100),
     accessories: [...o.accessories],
   };

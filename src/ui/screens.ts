@@ -53,6 +53,8 @@ export interface FightSetup {
   mode: FightMode;
   /** Ausdauer, mit der du (Seite 0) startest (Karriere: müde in den Kampf). */
   p1Stamina?: number;
+  /** Ausdauer, mit der der Gegner startet (Karriere: hat das Gewicht verfehlt). */
+  p2Stamina?: number;
   /** Reaktionszeit der KI in Ticks (Standard 14). */
   aiReaction?: number;
   /** Anteil der Zuschauer in der Halle 0..1 (Standard 1). */
@@ -269,6 +271,7 @@ export class FightScreen implements Screen {
     this.match = createMatchFromDefs(setup.p1, setup.p2, setup.seed, setup.config);
     this.ai = new AiController(setup.seed * 31 + 7, setup.aiReaction ?? 14);
     if (setup.p1Stamina !== undefined) this.match.fighters[0].stamina = Math.max(0, Math.min(100, setup.p1Stamina));
+    if (setup.p2Stamina !== undefined) this.match.fighters[1].stamina = Math.max(0, Math.min(100, setup.p2Stamina));
     this.hud = newHudState(setup.names);
     this.captureFigures();
   }
