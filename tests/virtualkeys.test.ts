@@ -97,10 +97,19 @@ describe('gamepad', () => {
 });
 
 describe('bildschirmtastatur', () => {
-  test('zeichen und löschen', () => {
-    expect(textKeys('insertText', 'Ki')).toEqual([{ code: 'Unidentified', key: 'K' }, { code: 'Unidentified', key: 'i' }]);
-    expect(textKeys('deleteContentBackward', null)).toEqual([{ code: 'Backspace', key: 'Backspace' }]);
-    expect(textKeys('insertLineBreak', null)).toEqual([{ code: 'Enter', key: 'Enter' }]);
-    expect(textKeys('insertText', null)).toEqual([]);
+  const B = { code: 'Backspace', key: 'Backspace' };
+  const ch = (key: string) => ({ code: 'Unidentified', key });
+  test('getippte zeichen', () => {
+    expect(textKeys(' ', ' Ki')).toEqual([ch('K'), ch('i')]);
+  });
+  test('löschen, auch über den anfang hinaus', () => {
+    expect(textKeys(' Ki', ' K')).toEqual([B]);
+    expect(textKeys(' ', '')).toEqual([B]);
+  });
+  test('wort-vorschlag ersetzt: erst löschen, dann neu', () => {
+    expect(textKeys(' Kin', ' Kim ')).toEqual([B, ch('m'), ch(' ')]);
+  });
+  test('nichts geändert', () => {
+    expect(textKeys(' Ki', ' Ki')).toEqual([]);
   });
 });

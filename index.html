@@ -2,13 +2,13 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Underground Fight</title>
   <meta name="claude:search" content="Ein 2D-Kampfspiel im Browser: Du wählst einen von sieben Kampfstilen (Boxen, Kickboxen, Muay Thai, Ringen, Judo, BJJ, Karate) und kämpfst mit der Tastatur gegen einen Computergegner. Gekämpft wird in Distanz, im Clinch und am Boden mit Positionen und Submissions, in einer düsteren Underground-Halle mit Publikum. Ähnlich wie klassische Beat-'em-ups und MMA-Spiele.">
   <style>
     html, body { margin: 0; height: 100%; background: #07070a; overflow: hidden; }
     body { display: flex; align-items: center; justify-content: center; }
-    canvas { display: block; image-rendering: auto; outline: none; }
+    canvas { display: block; image-rendering: auto; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   </style>
 </head>
 <body>

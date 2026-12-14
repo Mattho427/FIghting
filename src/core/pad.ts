@@ -33,10 +33,14 @@ export class PadMapper {
   }
 }
 
-/** Eingaben der Bildschirmtastatur → Tastaturereignisse für das Namensfeld. */
-export function textKeys(inputType: string, data: string | null): { code: string; key: string }[] {
-  if (inputType === 'deleteContentBackward') return [{ code: 'Backspace', key: 'Backspace' }];
-  if (inputType === 'insertLineBreak' || inputType === 'insertParagraph') return [{ code: 'Enter', key: 'Enter' }];
-  if (!data) return [];
-  return [...data].map((ch) => ({ code: 'Unidentified', key: ch }));
+/** Bildschirmtastatur: Feldinhalt vorher/nachher → Löschtasten und getippte Zeichen (funktioniert auch mit Wortvorschlägen). */
+export function textKeys(before: string, after: string): { code: string; key: string }[] {
+  const a = [...before];
+  const b = [...after];
+  let same = 0;
+  while (same < a.length && same < b.length && a[same] === b[same]) same++;
+  const out: { code: string; key: string }[] = [];
+  for (let i = same; i < a.length; i++) out.push({ code: 'Backspace', key: 'Backspace' });
+  for (const ch of b.slice(same)) out.push({ code: 'Unidentified', key: ch });
+  return out;
 }

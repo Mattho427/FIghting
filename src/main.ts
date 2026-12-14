@@ -4,6 +4,8 @@ import { loadVolume, nextVolume, saveVolume, volumeLabel, type KeyValue } from '
 import { setSound, sound } from './audio/sound';
 import { KeyboardInput, WASD, isNavKey } from './core/input';
 import { FixedLoop } from './core/loop';
+import { PadMapper, textKeys, type PadState } from './core/pad';
+import { VirtualKeys } from './core/virtualkeys';
 import { VIEW_H, VIEW_W } from './render/arena';
 import { runGallery } from './render/gallery';
 import { runGymPreview, runScenePreview } from './render/gyms/preview';
@@ -16,6 +18,7 @@ import { HubScreen } from './ui/hub';
 import { MorningScreen } from './ui/morning';
 import { FightScreen, type Screen } from './ui/screens';
 import { TitleScreen } from './ui/title';
+import { TouchControls, type TouchExtras } from './ui/touch';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 
@@ -74,33 +77,125 @@ function start(): void {
   const game = { get screen() { return screen; }, ctx: career, audio };
   (window as unknown as { __game: typeof game }).__game = game;
 
+  const toView = (clientX: number, clientY: number) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: ((clientX - r.left) / r.width) * VIEW_W, y: ((clientY - r.top) / r.height) * VIEW_H };
+  };
   canvas.addEventListener('mousedown', (e) => {
     audio.unlock();
-    const r = canvas.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * VIEW_W;
-    const y = ((e.clientY - r.top) / r.height) * VIEW_H;
+    const { x, y } = toView(e.clientX, e.clientY);
     const next = screen.click?.(x, y);
     if (next) screen = next;
     canvas.focus();
   });
+
+  // Touch und Gamepad schicken dieselben Tastendrücke wie die Tastatur (an das Fenster).
+  const keys = new VirtualKeys(window);
+  const touch = new TouchControls();
+  let touchMode = false;
+  const mode = () => screen.controls ?? 'menu';
+  const extras = (): TouchExtras => ({ plan: screen.name === 'hub', keyboard: typing() });
+  const sendKey = (code: string, key: string) =>
+    window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, key, repeat: false }));
+  // Verstecktes Eingabefeld für die Bildschirmtastatur bei der Namenseingabe.
+  const field = document.createElement('input');
+  field.type = 'text';
+  field.autocomplete = 'off';
+  field.setAttribute('autocapitalize', 'words');
+  field.setAttribute('aria-label', 'Name');
+  field.setAttribute('autocorrect', 'off');
+  field.spellcheck = false;
+  field.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;';
+  document.body.appendChild(field);
+  // Ein Leerzeichen als Anker, damit Löschen auch bei leerem Feld ein Ereignis auslöst.
+  let fieldWas = ' ';
+  const resetField = () => { field.value = fieldWas = ' '; field.setSelectionRange(1, 1); };
+  field.addEventListener('keydown', (e) => {
+    // Echte Tasten aus dem Feld nicht doppelt zählen: Zeichen kommen über „input“, Enter schicken wir selbst.
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); sendKey('Enter', 'Enter'); resetField(); }
+  });
+  field.addEventListener('keyup', (e) => e.stopPropagation());
+  field.addEventListener('input', () => {
+    for (const k of textKeys(fieldWas, field.value)) sendKey(k.code, k.key);
+    fieldWas = field.value;
+    if (!field.value.startsWith(' ')) resetField();
+  });
+  const touchList = (e: TouchEvent, fn: (id: number, x: number, y: number) => void) => {
+    for (const t of Array.from(e.changedTouches)) {
+      const { x, y } = toView(t.clientX, t.clientY);
+      fn(t.identifier, x, y);
+    }
+  };
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    audio.unlock();
+    touchMode = true;
+    touchList(e, (id, x, y) => {
+      const hit = touch.down(id, x, y, mode(), extras());
+      if (hit?.id === 'keyboard') { resetField(); field.focus(); }
+      else if (!hit) {
+        const next = screen.click?.(x, y);
+        if (next) screen = next;
+      }
+    });
+    keys.sync('touch', touch.codes());
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    touchList(e, (id, x, y) => touch.move(id, x, y));
+    keys.sync('touch', touch.codes());
+  }, { passive: false });
+  const lift = (e: TouchEvent) => {
+    e.preventDefault();
+    audio.unlock();
+    touchList(e, (id) => touch.up(id));
+    keys.sync('touch', touch.codes());
+  };
+  canvas.addEventListener('touchend', lift, { passive: false });
+  canvas.addEventListener('touchcancel', lift, { passive: false });
+
+  const pads = new PadMapper();
+  let hadPad = false;
+  const readPad = (): PadState | null => {
+    const list = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    for (const p of list) if (p && p.connected !== false) return { buttons: p.buttons.map((b) => b.pressed), axes: [...p.axes] };
+    return null;
+  };
+  const pollPad = () => {
+    const pad = readPad();
+    if (pad && !hadPad) toast = { text: 'Controller verbunden', until: performance.now() + 2000 };
+    if (!pad && hadPad) toast = { text: 'Controller getrennt', until: performance.now() + 2000 };
+    hadPad = !!pad;
+    keys.sync('pad', pads.codes(pad, mode()));
+  };
+  window.addEventListener('blur', () => { touch.clear(); keys.releaseAll(); });
 
   // Ohne Fokus (z. B. eingebettet, bevor jemand hineinklickt) kommen keine Tasten an: Spiel anhalten und Hinweis zeigen.
   const focused = () => document.hasFocus();
   const loop = new FixedLoop(
     () => {
       if (!focused()) return;
+      pollPad();
       const next = screen.tick(input);
       if (next) screen = next;
       if (screen instanceof FightScreen) screen.captureFigures();
+      if (!typing() && document.activeElement === field) field.blur();
     },
     () => {
       ctx.setTransform(canvas.width / VIEW_W, 0, 0, canvas.height / VIEW_H, 0, 0);
       screen.draw(ctx);
       sceneNow();
+      if (touchMode) touch.draw(ctx, mode(), extras());
       if (performance.now() < toast.until) {
         ctx.fillStyle = 'rgba(0,0,0,0.7)';
-        ctx.fillRect(VIEW_W / 2 - 118, 104, 236, 44);
+        ctx.fillRect(VIEW_W / 2 - 160, 104, 320, 44);
         text(ctx, toast.text, VIEW_W / 2, 134, 22, '#ffffff', 'center');
+      }
+      if ((touchMode || navigator.maxTouchPoints > 0) && window.innerHeight > window.innerWidth) {
+        ctx.fillStyle = 'rgba(0,0,0,0.85)';
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+        text(ctx, 'BITTE QUER HALTEN', VIEW_W / 2, VIEW_H / 2 + 20, 64, '#ffffff', 'center');
       }
       if (!focused()) {
         ctx.fillStyle = 'rgba(0,0,0,0.75)';

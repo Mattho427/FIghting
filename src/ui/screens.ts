@@ -1,3 +1,4 @@
+import type { ControlMode } from '../core/pad';
 import { Hall, type Shout } from './hall';
 import { drawTallySheet, tallyNote } from '../render/tallysheet';
 import { fightTally } from '../sim/tally';
@@ -39,6 +40,8 @@ export interface Screen {
   click?(x: number, y: number): Screen | null;
   /** true, solange Pfeil- und Lauftasten gespielt werden (Taktspiel): dann kein Menü-Klickton. */
   readonly quietKeys?: boolean;
+  /** Welche Touch- und Controller-Belegung gilt: 'action' im laufenden Spiel, sonst Menü. */
+  readonly controls?: ControlMode;
 }
 
 export type FightMode = 'quick' | 'underground' | 'sparring' | 'career';
@@ -312,6 +315,10 @@ export class FightScreen implements Screen {
   /** Die Halle: Zurufe, Pfiffe, Brüllen (nicht vor einer Kulisse und nicht im Sparring). */
   private hall: Hall | null;
   private paused = false;
+
+  get controls(): ControlMode {
+    return this.paused ? 'menu' : 'action';
+  }
   private overTicks = 0;
   /** Ringrichter, nur im Ring: nicht vor einer Szene (Gym) und nicht im Sparring. */
   readonly referee: Referee | null;
@@ -761,7 +768,7 @@ export class FightScreen implements Screen {
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       text(ctx, 'PAUSE', VIEW_W / 2, 300, 80, '#ffffff');
       const quit = this.mode === 'quick' ? 'zur Auswahl' : this.mode === 'underground' ? 'zurück in die Stadt' : 'abbrechen (ohne Fortschritt)';
-      text(ctx, `ESC weiter   ·   Q / ENTER ${quit}`, VIEW_W / 2, 380, 24, '#bdbdbd', 'center', UI);
+      text(ctx, `ESC / ZURÜCK weiter   ·   Q / ENTER / OK ${quit}`, VIEW_W / 2, 380, 24, '#bdbdbd', 'center', UI);
     }
   }
 

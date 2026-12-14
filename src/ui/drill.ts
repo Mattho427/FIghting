@@ -1,3 +1,4 @@
+import type { ControlMode } from '../core/pad';
 import type { KeyboardInput } from '../core/input';
 import { INTRO_TICKS } from '../drills/base';
 import { createDrill } from '../drills/core';
@@ -35,6 +36,10 @@ export class DrillScreen implements Screen {
   session: SessionResult | null = null;
   result: DrillResult | null = null;
   private _phase: DrillPhase = 'run';
+
+  get controls(): ControlMode {
+    return this._phase === 'run' ? 'action' : 'menu';
+  }
   private anim = new Animator();
   private history = new FigureHistory();
   private t = 0;

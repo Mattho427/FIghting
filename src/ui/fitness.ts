@@ -1,3 +1,4 @@
+import type { ControlMode } from '../core/pad';
 import type { KeyboardInput } from '../core/input';
 import { energyFactor } from '../career/week';
 import { SAUNA_ENERGY, SAUNA_WATER, kgText, sauna, scaleWeight } from '../career/weight';
@@ -58,6 +59,10 @@ export class FitnessScreen implements Screen {
 
   get mode(): FitnessMode {
     return this._mode;
+  }
+
+  get controls(): ControlMode {
+    return this.quietKeys ? 'action' : 'menu';
   }
 
   get quietKeys(): boolean {
