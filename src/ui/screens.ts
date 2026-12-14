@@ -1,3 +1,5 @@
+import { drawTallySheet, tallyNote } from '../render/tallysheet';
+import { fightTally } from '../sim/tally';
 import { cuesFor } from '../audio/cues';
 import { sound } from '../audio/sound';
 import { AiController } from '../ai/ai';
@@ -679,6 +681,11 @@ export class FightScreen implements Screen {
       text(ctx, `RUNDE ${m.round} VORBEI`, VIEW_W / 2, 300, 64, '#ffffff');
       text(ctx, `ECKE: ${cornerAdvice(m, 0)}`, VIEW_W / 2, 370, 26, '#ffe082', 'center', UI);
       if (this.doctorRound === m.round) text(ctx, 'DER RINGARZT SCHAUT SICH DEN CUT AN', VIEW_W / 2, 418, 24, '#ef9a9a', 'center', UI);
+      // der Zettel des Trainers schiebt sich von rechts herein
+      const k = Math.max(0, Math.min(1, (m.config.breakTicks - m.breakTicks) / 20));
+      const slide = 1 - (1 - (1 - k) * (1 - k));
+      const tally = m.rounds[Math.min(m.round, m.rounds.length) - 1].tally;
+      drawTallySheet(ctx, 960 + slide * 340, 392, `Runde ${m.round}`, tally[0], tally[1]);
     }
     if (this.paused) {
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
@@ -769,6 +776,11 @@ export class ResultScreen implements Screen {
     text(ctx, `Runde ${r.round}, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, VIEW_W / 2, 356, 24, '#bdbdbd', 'center', UI);
     // die drei Zettel der Punktrichter
     if (lines[1]) text(ctx, lines[1], VIEW_W / 2, 410, 22, '#e0e0e0', 'center', UI, false);
+    // der Zettel des Trainers über den ganzen Kampf
+    const m = this.fight.match;
+    const you = fightTally(m, 0);
+    const opp = fightTally(m, 1);
+    drawTallySheet(ctx, 975, 170, 'Gesamt', you, opp, tallyNote(you, opp));
     const next = this.fight.mode === 'underground' ? 'ENTER zurück in die Stadt' : 'ENTER neue Auswahl';
     text(ctx, `${next}   ·   R Revanche`, VIEW_W / 2, 560, 26, '#ffffff', 'center', FONT);
     ctx.globalAlpha = 1;

@@ -1,3 +1,4 @@
+import { drawTallySheet, tallyNote } from '../render/tallysheet';
 import type { KeyboardInput } from '../core/input';
 import { ABANDONED, applyFight, settleAbandoned, boutText, fightSetupData, nightCard, opponentLine, outcomeOf, type FightOutcome, type FightReport, type NightCard } from '../career/night';
 import { INJURY_SHORT, residual } from '../career/injury';
@@ -206,8 +207,11 @@ export class FightNightScreen implements Screen {
     text(ctx, 'DIE ANDEREN KÄMPFE', r.x + r.w / 2, r.y + 310, 18, ACCENT);
     rep.results.forEach((b, i) => text(ctx, boutText(b), r.x + r.w / 2, r.y + 346 + i * 28, 16, '#e0e0e0', 'center', UI_FONT, false));
     if (!rep.results.length) text(ctx, '–', r.x + r.w / 2, r.y + 346, 16, '#e0e0e0', 'center', UI_FONT, false);
-    drawFighterIdle(ctx, opponentLook(o), STYLES[o.baseStyle].stance, 1020, 640, this.t, 1, -1);
-    speech(ctx, rep.line, 1020, 400, 20);
+    // mit Zettel tritt der Gegner zur Seite, der Zettel liegt dazwischen
+    const ox = out.tally ? 1150 : 1020;
+    drawFighterIdle(ctx, opponentLook(o), STYLES[o.baseStyle].stance, ox, 640, this.t, 1, -1);
+    speech(ctx, rep.line, ox, 400, 20);
+    if (out.tally) drawTallySheet(ctx, 795, 392, 'Gesamt', out.tally[0], out.tally[1], tallyNote(out.tally[0], out.tally[1]));
     footer(ctx, 'Enter zurück in die Stadt');
   }
 

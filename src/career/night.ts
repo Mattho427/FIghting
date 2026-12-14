@@ -1,3 +1,4 @@
+import { fightTally, type Tally } from '../sim/tally';
 import { random, type Rng } from '../core/rng';
 import type { FighterProfile } from '../progress/types';
 import type { Accessory } from '../render/accessories';
@@ -28,6 +29,8 @@ export interface FightOutcome {
   share: number;
   /** Endzustand deines Kämpfers (fehlt bei Abbruch). */
   wear?: FightWear;
+  /** Zettel des Trainers über den ganzen Kampf: [du, er] (fehlt bei Abbruch). */
+  tally?: [Tally, Tally];
 }
 
 /** Was vom Kampf an deinem Kämpfer hängen bleibt. */
@@ -155,7 +158,7 @@ export function outcomeOf(m: Match): FightOutcome {
   const f = m.fighters[0];
   const sub = m.result.method === 'Submission' && w === 1 && m.submission ? m.submission.id : null;
   const wear: FightWear = { cut: f.cut, body: f.body, leg: f.leg, knockdowns: f.knockdowns, sub };
-  return { winner: w === 0 ? 'player' : w === 1 ? 'opponent' : null, method: m.result.method, share: all > 0 ? mine / all : 0.5, wear };
+  return { winner: w === 0 ? 'player' : w === 1 ? 'opponent' : null, method: m.result.method, share: all > 0 ? mine / all : 0.5, wear, tally: [fightTally(m, 0), fightTally(m, 1)] };
 }
 
 function pick(lines: string[], seed: number): string {
