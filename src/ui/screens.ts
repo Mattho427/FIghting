@@ -11,6 +11,7 @@ import { FigureHistory } from '../render/motion/blend';
 import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
 import { Flashes, drawLampShadows } from '../render/light';
+import { Trails, drawTrails } from '../render/motion/trail';
 import type { Accessory } from '../render/accessories';
 import { drawFigure, fightLook, type FigureLook } from '../render/figure';
 import { Referee } from '../render/referee';
@@ -227,6 +228,8 @@ export class FightScreen implements Screen {
   private fx = new Fx();
   /** Kamerablitze im Publikum (nur in der Arena, nicht im Sparring). */
   private flashes = new Flashes();
+  /** Wischspuren schneller Fäuste und Füße. */
+  private trails = new Trails();
   /** K.o.-Zeitlupe: verbleibende Bildschirm-Ticks und Phase (0 = Animationsschritt). */
   private slowTicks = 0;
   /** 0..1: wie sehr die vordere Reihe gerade aufspringt (harter Treffer, Niederschlag). */
@@ -436,10 +439,16 @@ export class FightScreen implements Screen {
       // Schatten von den Lampen (nur in der Arena; Szenen haben eigenes Licht)
       if (!this.setup.scene) drawLampShadows(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror));
     }
+    const trailed = new Set<number>();
     for (const f of figs) {
       const fighter = m.fighters[f.side];
-      drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror),
-        { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter), state: f.state, mouthguard: fighter.colors.accent }, f.part));
+      const look: FigureLook = { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter), state: f.state, mouthguard: fighter.colors.accent };
+      // Wischspur schneller Schläge hinter der Figur
+      if (!trailed.has(f.side)) {
+        trailed.add(f.side);
+        drawTrails(ctx, this.trails, f.side, look);
+      }
+      drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), look, f.part));
     }
     if (!this.setup.scene) this.ropes.drawFront(ctx);
     this.fx.draw(ctx);
@@ -506,7 +515,16 @@ export class FightScreen implements Screen {
     const advanced = m.tick !== this.lastSimTick || (!!m.result && !this.paused);
     this.lastSimTick = m.tick;
     if (advanced) this.frame++;
-    this.history.push(this.anim.update(m), this.frame);
+    const figs = this.anim.update(m);
+    this.history.push(figs, this.frame);
+    if (advanced) {
+      const seen = new Set<number>();
+      for (const f of figs) {
+        if (seen.has(f.side)) continue;
+        seen.add(f.side);
+        this.trails.push(f.side, solvePose(f.pose, f.ax, f.ay, f.mirror));
+      }
+    }
     if (advanced) this.referee?.update(m);
     if (advanced) this.ropes.update([m.fighters[0].x, m.fighters[1].x], [0, 1].map((i) => m.knockdown?.downed === i));
     this.camera.update(m, this.frame);
