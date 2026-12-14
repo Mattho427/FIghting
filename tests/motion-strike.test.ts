@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { strikeLimb, strikePose } from '../src/render/motion/strike';
+import { drivePx, strikeLimb, strikePose } from '../src/render/motion/strike';
 import { STANCES, STRIKES } from '../src/render/poses';
 import { SEGMENTS, type Pose } from '../src/render/skeleton';
 import { STYLES, STYLE_ORDER } from '../src/sim/styles';
@@ -50,7 +50,7 @@ describe('schlagphasen', () => {
     all((base, hit, mv, name) => {
       const p = strikePose(base, mv, mv.startup, mv.startup, total(mv));
       for (const k of SEGMENTS) expect(diff(p.a[k], hit.a[k]), `${name}:${k}`).toBeLessThan(1e-6);
-      expect(p.x, name).toBeCloseTo(hit.x + 4);
+      expect(p.x, name).toBeCloseTo(hit.x + drivePx(mv));
       expect(p.y, name).toBeCloseTo(hit.y);
     });
   });
@@ -58,7 +58,7 @@ describe('schlagphasen', () => {
   test('nachschwung: kurz nach dem aktiven teil liegt das becken weiter vorn als im treffer', () => {
     all((base, hit, mv, name) => {
       const p = strikePose(base, mv, mv.startup + mv.active + 1, mv.startup, total(mv));
-      expect(p.x, name).toBeGreaterThan(hit.x + 4);
+      expect(p.x, name).toBeGreaterThan(hit.x + drivePx(mv));
     });
   });
 

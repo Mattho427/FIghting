@@ -65,6 +65,14 @@ interface Shown {
   trans: Transition;
 }
 
+/** Rückstoß: Feder (Steifigkeit, Dämpfung), Stoß je Treffer-Stärke, höchste Stoßgeschwindigkeit, Anteil beim Block, höchster Versatz (px). */
+const KB_K = 0.06;
+const KB_D = 0.45;
+const KB_PER_STRENGTH = 0.4;
+const KB_MAX_V = 9;
+const KB_BLOCK = 0.45;
+const KB_MAX = 16;
+
 /** Schneller dreht sich kein Glied im Bild (Grad je Bild), außer bei Schlag, Treffer und Spiegeln. */
 const MAX_TURN_TICK = 30;
 
@@ -180,6 +188,15 @@ export class Animator {
   /** Letzter Treffer je Kämpfer (Art, Wucht, Bild-Tick), damit der Sturz zum Schlag passt. */
   private lastHit: ({ cls: HitClass; strength: number; at: number } | null)[] = [null, null];
   private frame = 0;
+  /** Rückstoß je Kämpfer: Versatz des gezeigten Ankers (px) und seine Geschwindigkeit. */
+  private kb = [{ x: 0, v: 0 }, { x: 0, v: 0 }];
+
+  /** Stoß vom Angreifer weg (`dir` ±1): stärker = weiter, geblockt weniger. */
+  private knock(side: number, dir: number, strength: number, blocked: boolean): void {
+    if (!dir) return;
+    this.kb[side].v += dir * Math.min(KB_MAX_V, strength * KB_PER_STRENGTH) * (blocked ? KB_BLOCK : 1);
+  }
+
   /** Zuletzt gezeigte Haltung je Kämpfer (für die Drehgrenze). */
   private lastOut: ({ pose: Pose; mirror: 1 | -1 } | null)[] = [null, null];
   /** Gewicht der Clinch-Hände je Kämpfer, [innen, außen] (gleitet). */
@@ -216,8 +233,14 @@ export class Animator {
           for (const [k, v] of Object.entries(imp) as [SegmentId | 'x' | 'y', number][]) acc[k] = (acc[k] ?? 0) + v;
           this.pending[def] = acc;
         }
+        // Rückstoß: weg vom Angreifer, nur im Stand
+        if (e.type !== 'groundHit' && m.phase === 'distance') this.knock(def, Math.sign(m.fighters[def].x - m.fighters[e.side].x), strength, false);
         if (strength > 3) this.shake = Math.max(this.shake, Math.min(12, strength * 1.6));
         this.hype = Math.min(1, this.hype + strength * 0.03);
+      }
+      if (e.type === 'block' && e.side !== undefined && m.phase === 'distance') {
+        const def = 1 - e.side;
+        this.knock(def, Math.sign(m.fighters[def].x - m.fighters[e.side].x), e.strength ?? 0, true);
       }
       if (e.type === 'knockdown' || e.type === 'takedown' || e.type === 'throw' || e.type === 'tap' || e.type === 'ko' || e.type === 'tko') {
         this.shake = Math.max(this.shake, 14);
@@ -228,6 +251,10 @@ export class Animator {
     this.shake *= 0.82;
     this.hype = Math.max(0, this.hype - 0.004);
 
+    for (const k of this.kb) {
+      k.v += -KB_K * k.x - KB_D * k.v;
+      k.x = Math.max(-KB_MAX, Math.min(KB_MAX, k.x + k.v));
+    }
     for (const side of [0, 1] as Side[]) this.breath[side] += breathRate(m.fighters[side].stamina, m.fighters[side].winded > 0);
     const targets = this.targets(m);
     const out: RenderFigure[] = [];
@@ -264,8 +291,9 @@ export class Animator {
         cur.trans.step();
         if (tg.raw) cur.spring.snap(tg.pose);
         else cur.spring.step(goal ?? tg.pose, goal ? SPRINGS.guard : tg.spring);
-        // Der Anker ist die Position aus dem Spiel: nie verzögert (Treffer und Abstand stimmen so immer).
-        cur.ax = tg.ax;
+        // Der Anker ist die Position aus dem Spiel: nie verzögert (Treffer und Abstand stimmen so immer);
+        // dazu nur der kurze Rückstoß eines Treffers (im Stand)
+        cur.ax = tg.ax + (tg.key.startsWith('g:') ? 0 : this.kb[side].x);
       }
       let shownMirror = cur.mirror;
       let tv = 1;

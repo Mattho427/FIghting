@@ -13,8 +13,15 @@ const WINDUP = 0.3;
 /** Ausholen: so weit (Grad) gehen Glied und Rumpf vom Treffer weg, so weit (px) das Becken zurück. */
 const WIND_DEG = 12;
 const WIND_PX = 4;
-/** Gewicht aufs vordere Bein im Treffer. */
-const DRIVE_PX = 4;
+/** Gewicht aufs vordere Bein im Treffer: Grundwert plus je Schadenspunkt, höchstens DRIVE_MAX (px). */
+const DRIVE_BASE = 2;
+const DRIVE_PER_DAMAGE = 0.5;
+const DRIVE_MAX = 9;
+
+/** So weit (px) schiebt ein Schlag das Becken im Treffer nach vorn: schwere Schläge weiter als leichte. */
+export function drivePx(move: MoveDef): number {
+  return Math.min(DRIVE_MAX, DRIVE_BASE + move.damage * DRIVE_PER_DAMAGE);
+}
 /** Nachschwung: Anteil der Erholung, Becken weiter vor (px), Glied über das Ziel (Grad). */
 const FOLLOW = 0.25;
 const FOLLOW_PX = 3;
@@ -56,7 +63,7 @@ export function strikePose(base: Pose, move: MoveDef, frame: number, startup: nu
   const hit = shape.hit(base);
   const limb = strikeLimb(base, hit);
   const activeEnd = startup + move.active;
-  const driven: Pose = { ...hit, x: hit.x + DRIVE_PX };
+  const driven: Pose = { ...hit, x: hit.x + drivePx(move) };
 
   if (frame < startup) {
     const t = frame / startup;
