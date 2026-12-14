@@ -1,3 +1,5 @@
+import type { Intent } from '../core/input';
+import { frames, setAction, spendStamina } from './fighter';
 import type { Fighter, Match, MoveDef } from './types';
 
 /** Halbe Ringtiefe (px): |z| bleibt immer darunter. */
@@ -36,7 +38,7 @@ export function turnRate(f: Fighter): number {
 /** Wer schlägt, taumelt oder selbst zur Seite tritt, dreht sich nicht ein. */
 function canTurn(f: Fighter): boolean {
   const k = f.action.kind;
-  return k !== 'strike' && k !== 'hitstun' && k !== 'blockstun' && k !== 'stumble';
+  return k !== 'strike' && k !== 'hitstun' && k !== 'blockstun' && k !== 'stumble' && k !== 'sidestep';
 }
 
 /** Dreht die Blicklinie ein Stück auf den Gegner zu. */
@@ -59,4 +61,39 @@ export function alignDepth(m: Match, z: number): void {
 /** Die mittlere Tiefe beider Kämpfer. */
 export function meanDepth(m: Match): number {
   return (m.fighters[0].z + m.fighters[1].z) / 2;
+}
+
+/** Weg eines Seitschritts (px Tiefe) und seine Ausdauer. */
+export const SIDESTEP = 36;
+export const SIDESTEP_STAMINA = 3;
+
+/** Leertaste gehalten und W neu gedrückt: +1 (nach hinten), mit S: −1 (nach vorn), sonst 0. */
+export function wantsSidestep(i: Intent): 0 | 1 | -1 {
+  if (!i.held.block) return 0;
+  if (i.pressed.up && !i.pressed.down) return 1;
+  if (i.pressed.down && !i.pressed.up) return -1;
+  return 0;
+}
+
+export function startSidestep(f: Fighter, dir: 1 | -1): void {
+  spendStamina(f, SIDESTEP_STAMINA);
+  setAction(f, { kind: 'sidestep', dir, frame: 0, total: frames(f, 12) });
+}
+
+/** Ein Tick des Seitschritts; am Ende schaut man auf den Gegner. */
+export function tickSidestep(f: Fighter, opp: Fighter): void {
+  const a = f.action;
+  if (a.kind !== 'sidestep') return;
+  f.actionTicks++;
+  a.frame++;
+  f.z = clampZ(f.z + (a.dir * SIDESTEP) / a.total);
+  if (a.frame >= a.total) {
+    setAction(f, { kind: 'idle' });
+    f.aim = opp.z;
+  }
+}
+
+/** Tritt der Verteidiger gerade zur Seite? */
+export function steppedAside(def: Fighter): boolean {
+  return def.action.kind === 'sidestep';
 }

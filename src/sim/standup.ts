@@ -3,7 +3,7 @@ import { ARENA_LEFT, ARENA_RIGHT, MIN_SEPARATION } from './constants';
 import { applyHit } from './damage';
 import { frames, powerMult, regenStamina, setAction, spendStamina } from './fighter';
 import { tickGrappleDistance, tryStartGrappleFromDistance } from './grapple';
-import { GUARD_LINE, clampZ, lineFor, offLine, planeDist, turnToward } from './depth';
+import { GUARD_LINE, clampZ, lineFor, offLine, planeDist, startSidestep, steppedAside, tickSidestep, turnToward, wantsSidestep } from './depth';
 import type { Dir, Fighter, Match, MoveDef } from './types';
 
 /** Gehtempo; Beinschaden macht bis zu 35 % langsamer. */
@@ -104,7 +104,7 @@ export function tickAction(f: Fighter): void {
 export function isVulnerable(f: Fighter): boolean {
   const a = f.action;
   if (a.kind === 'strike') return a.frame < a.startup || a.frame >= a.startup + a.move.active;
-  return a.kind === 'grapple' || a.kind === 'stumble' || a.kind === 'pivot';
+  return a.kind === 'grapple' || a.kind === 'stumble' || a.kind === 'pivot' || a.kind === 'sidestep';
 }
 
 /** Dauer des Herausdrehens: gute Beinarbeit dreht schneller. */
@@ -190,7 +190,7 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   a.connected = true;
   // neben der Blicklinie: gerade Schläge gehen vorbei, Bogenschläge erwischen noch
   if (!inClinch && offLine(attacker, defender) > lineFor(a.move)) {
-    m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: 'VORBEI' });
+    m.events.push({ type: 'whiff', side: attacker.side, x: defender.x, text: steppedAside(defender) ? 'SEITSCHRITT' : 'VORBEI' });
     return false;
   }
   // nach einer Finte offen: Block und Ducken schützen nicht, jeder Treffer ist ein Konter
@@ -252,6 +252,12 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
     const i = intents[f.side];
     if (isActionable(f)) {
       f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
+      // Leertaste + W/S: Seitschritt (vor dem Auslagenwechsel, damit W mit Leertaste nicht wechselt)
+      const step = wantsSidestep(i);
+      if (step !== 0) {
+        startSidestep(f, step);
+        continue;
+      }
       if (i.pressed.up) {
         startFootwork(f, opp);
         continue;
@@ -274,6 +280,7 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
   for (const f of fs) {
     if (f.action.kind === 'grapple') tickGrappleDistance(m, f);
     else if (f.action.kind === 'pivot' || f.action.kind === 'switch' || f.action.kind === 'feint') tickFootwork(m, f, fs[1 - f.side]);
+    else if (f.action.kind === 'sidestep') tickSidestep(f, fs[1 - f.side]);
     else tickAction(f);
     if (m.phase !== 'distance') return;
   }

@@ -147,6 +147,8 @@ export type FighterAction =
   | { kind: 'switch'; frame: number; total: number }
   /** Angetäuschte Führhand: kein Schaden, öffnet einen Gegner, der darauf reagiert. */
   | { kind: 'feint'; frame: number; total: number }
+  /** Seitschritt in die Tiefe: +1 nach hinten, −1 nach vorn. */
+  | { kind: 'sidestep'; dir: 1 | -1; frame: number; total: number }
   | { kind: 'down' }
   | { kind: 'ground' };
 

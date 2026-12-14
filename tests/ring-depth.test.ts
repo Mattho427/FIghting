@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { emptyButtons, makeIntent, NO_INTENT, type Buttons, type Intent } from '../src/core/input';
-import { GUARD_LINE, LINE_ARC, LINE_STRAIGHT, RING_DEPTH, offLine, planeDist, turnRate } from '../src/sim/depth';
+import { GUARD_LINE, LINE_ARC, LINE_STRAIGHT, RING_DEPTH, SIDESTEP, offLine, planeDist, turnRate } from '../src/sim/depth';
+import { frames } from '../src/sim/fighter';
 import { enterClinch, stepClinch } from '../src/sim/grapple';
 import { createMatch } from '../src/sim/match';
 import { endRound, stepRoundBreak } from '../src/sim/outcome';
@@ -173,5 +174,114 @@ describe('raumtiefe: tiefe, linie, eindrehen', () => {
       expect(f.z).toBe(0);
       expect(f.aim).toBe(0);
     }
+  });
+});
+
+/** Spieler-Eingaben mit Flanken: jede Zeile sind die gehaltenen Tasten eines Ticks. */
+class Keys {
+  private prev = emptyButtons();
+  next(...keys: (keyof Buttons)[]): Intent {
+    const now = hold(...keys);
+    const i = makeIntent(this.prev, now);
+    this.prev = now;
+    return i;
+  }
+}
+
+function standoff(): Match {
+  const m = createMatch('boxing', 'boxing', 1);
+  m.fighters[0].x = 400;
+  m.fighters[1].x = 800;
+  return m;
+}
+
+/** Leertaste halten, dann W bzw. S tippen; läuft, bis der Seitschritt vorbei ist. */
+function sidestep(m: Match, key: 'up' | 'down'): number {
+  const k = new Keys();
+  stepDistance(m, [k.next('block'), NO_INTENT]);
+  stepDistance(m, [k.next('block', key), NO_INTENT]);
+  let n = 1;
+  while (m.fighters[0].action.kind === 'sidestep' && n < 60) {
+    stepDistance(m, [k.next('block'), NO_INTENT]);
+    n++;
+  }
+  return n;
+}
+
+describe('raumtiefe: seitschritt', () => {
+  test('leertaste + w tritt nach hinten, + s nach vorn', () => {
+    const back = standoff();
+    const k = new Keys();
+    stepDistance(back, [k.next('block'), NO_INTENT]);
+    const st0 = back.fighters[0].stamina;
+    stepDistance(back, [k.next('block', 'up'), NO_INTENT]);
+    expect(back.fighters[0].action.kind).toBe('sidestep');
+    expect(back.fighters[0].stamina).toBeLessThan(st0 - 2);
+    const back2 = standoff();
+    const n = sidestep(back2, 'up');
+    expect(n).toBe(frames(back2.fighters[0], 12));
+    expect(back2.fighters[0].z).toBeCloseTo(SIDESTEP);
+    const front = standoff();
+    sidestep(front, 'down');
+    expect(front.fighters[0].z).toBeCloseTo(-SIDESTEP);
+  });
+
+  test('w allein wechselt weiter die auslage, s allein duckt, leertaste allein blockt', () => {
+    const a = standoff();
+    stepDistance(a, [new Keys().next('up'), NO_INTENT]);
+    expect(a.fighters[0].action.kind).toBe('switch');
+    const b = standoff();
+    stepDistance(b, [new Keys().next('down'), NO_INTENT]);
+    expect(b.fighters[0].action.kind).toBe('duck');
+    const c = standoff();
+    stepDistance(c, [new Keys().next('block'), NO_INTENT]);
+    expect(c.fighters[0].action.kind).toBe('block');
+  });
+
+  test('seitschritt an der ringkante bleibt an der kante und kostet trotzdem', () => {
+    const m = standoff();
+    m.fighters[0].z = RING_DEPTH;
+    const k = new Keys();
+    stepDistance(m, [k.next('block'), NO_INTENT]);
+    const st0 = m.fighters[0].stamina;
+    stepDistance(m, [k.next('block', 'up'), NO_INTENT]);
+    expect(m.fighters[0].action.kind).toBe('sidestep');
+    expect(m.fighters[0].stamina).toBeLessThan(st0 - 2);
+    expect(m.fighters[0].z).toBe(RING_DEPTH);
+  });
+
+  test('nach dem seitschritt schaut man auf den gegner', () => {
+    const m = standoff();
+    m.fighters[1].z = 10;
+    m.fighters[1].aim = 10;
+    sidestep(m, 'down');
+    expect(m.fighters[0].aim).toBe(10);
+  });
+
+  test('seitschritt weicht geraden schlägen aus', () => {
+    const m = createMatch('boxing', 'boxing', 1);
+    const { att, def } = strikeAt(m, JAB, 70, 20);
+    def.action = { kind: 'sidestep', dir: 1, frame: 6, total: 12 };
+    expect(resolveStrike(m, att, def)).toBe(false);
+    expect(m.events.some((e) => e.type === 'whiff' && e.text === 'SEITSCHRITT')).toBe(true);
+  });
+
+  test('bogenschlag erwischt den seitschritt als konter', () => {
+    const m = createMatch('boxing', 'boxing', 1);
+    const { att, def } = strikeAt(m, HOOK, 50, 20);
+    def.action = { kind: 'sidestep', dir: 1, frame: 6, total: 12 };
+    expect(resolveStrike(m, att, def)).toBe(true);
+    expect(m.events.some((e) => e.type === 'counter')).toBe(true);
+  });
+
+  test('sprawl mit gehaltener leertaste: w wechselt nicht die auslage', () => {
+    const m = standoff();
+    const k = new Keys();
+    stepDistance(m, [k.next('block'), NO_INTENT]);
+    const pressedAt = m.fighters[0].blockPressedAt;
+    stepDistance(m, [k.next('block', 'up'), NO_INTENT]);
+    expect(m.fighters[0].action.kind).not.toBe('switch');
+    expect(m.fighters[0].stance).toBe('ortho');
+    expect(m.fighters[0].blockPressedAt).toBe(pressedAt);
   });
 });
