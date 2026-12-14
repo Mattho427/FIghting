@@ -400,3 +400,22 @@ test('kampf: blitze in der arena, nicht vor einer szene und nicht im sparring', 
   expect(flashesAfterKo('scene')).toBe(0);
   expect(flashesAfterKo('sparring')).toBe(0);
 });
+
+test('pause: eine fallende figur bleibt in der luft stehen', () => {
+  const k = new FakeKeys();
+  const s = new FightScreen(quickSetup('boxing', 'muaythai', 4));
+  const tick = (n: number) => { for (let i = 0; i < n; i++) { s.tick(k.input); s.captureFigures(); } };
+  // Intro abwarten, dann Seite 1 schwer benommen: Niederschlag
+  for (let i = 0; i < 2000 && s.match.tick < 30; i++) tick(1);
+  (s as unknown as { ai: { decide: () => unknown } }).ai.decide = () => ({ held: {}, pressed: {} });
+  s.match.fighters[1].daze = 200;
+  for (let i = 0; i < 200 && s.match.phase !== 'knockdown'; i++) tick(1);
+  expect(s.match.phase).toBe('knockdown');
+  tick(8);
+  const shown = () => JSON.stringify((s as unknown as { history: { at(a: number): { pose: unknown; side: number }[] } }).history.at(1).map((f) => [f.side, f.pose]));
+  k.press('Escape');
+  tick(1);
+  const before = shown();
+  tick(30);
+  expect(shown()).toBe(before);
+});

@@ -780,6 +780,8 @@ export class FightScreen implements Screen {
   }
 
   private history = new FigureHistory();
+  /** Die zuletzt berechneten Figuren (in der Pause wiederverwendet). */
+  private lastFigs: RenderFigure[] | null = null;
   /** Folgt den Kämpfern und zoomt heran (nur die Welt, nicht Anzeige und Einblendungen). */
   readonly camera = new Camera();
   /** Ringseile (nur in der Arena), schwingen, wenn jemand hineindrückt. */
@@ -796,7 +798,9 @@ export class FightScreen implements Screen {
     const advanced = m.tick !== this.lastSimTick || (!!m.result && !this.paused);
     this.lastSimTick = m.tick;
     if (advanced) this.frame++;
-    const figs = this.anim.update(m);
+    // in der Pause steht das Bild: auch eine fallende Figur bleibt, wo sie ist
+    const figs = this.paused && this.lastFigs ? this.lastFigs : this.anim.update(m);
+    this.lastFigs = figs;
     this.history.push(figs, this.frame);
     if (advanced) {
       const seen = new Set<number>();
