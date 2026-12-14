@@ -84,6 +84,9 @@ export function beltTail(knot: Vec, mirror: 1 | -1, sway: number, swing = 0): [V
   return [turn(mirror * 2 - s * 3 * mirror, 7), turn(mirror * 3 - s * 8 * mirror, 15)];
 }
 
+/** Blut an Faust und Fuß (Anfang der rgba-Farbe, dahinter die Deckkraft). */
+export const GORE = 'rgba(120,10,16,';
+
 /** Schatten unter dem Kinn. */
 export const CHIN_SHADOW = 'rgba(40,20,15,0.22)';
 
@@ -187,7 +190,7 @@ function legCover(o: Outfit): [number, number] {
 const FRONT = (j: Joints): 1 | -1 => (j.mirror === 1 ? -1 : 1);
 const BACK = (j: Joints): 1 | -1 => (j.mirror === 1 ? 1 : -1);
 
-function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: number, p: Palette, look: FigureLook): void {
+function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: number, p: Palette, look: FigureLook, gore = 0): void {
   const { d, n } = frame(elbow, hand);
   const c = add(hand, d, r * 0.55);
   const rot = Math.atan2(d.y, d.x);
@@ -235,6 +238,12 @@ function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: numbe
     oval(ctx, add(c, d, r * 0.25), r * 0.62, r * 0.9, rot);
     wrapFill();
     crease(ctx, add(add(c, d, r * 0.05), n, r * 0.75), add(c, d, r * 0.35), add(add(c, d, r * 0.15), n, -r * 0.75), shade(WRAP, 0.78), 1);
+  }
+  if (gore > 0.02) {
+    // Blut des Gegners auf den Knöcheln
+    oval(ctx, add(c, d, r * 0.45), r * 0.5, r * 0.8, rot);
+    ctx.fillStyle = `${GORE}${(0.75 * gore).toFixed(3)})`;
+    ctx.fill();
   }
 }
 
@@ -309,13 +318,19 @@ function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
     const at = lerp(j.shoulder, elbow, 0.45);
     limb(ctx, lerp(at, elbow, -0.07), lerp(at, elbow, 0.08), { w0: W.uArm + 5, wm: W.uArm + 5, w1: W.uArm + 5, mid: 0.5, cap0: 'flat', cap1: 'flat' }, { fill: p.accent, line: shade(look.colors.accent, 0.4) });
   }
-  drawFist(ctx, elbow, hand, W.fist, p, look);
+  drawFist(ctx, elbow, hand, W.fist, p, look, st ? (near ? st.gore.handN : st.gore.handF) : 0);
 }
 
-function drawFoot(ctx: CanvasRenderingContext2D, foot: Vec, toe: Vec, w: number, p: Palette): void {
+function drawFoot(ctx: CanvasRenderingContext2D, foot: Vec, toe: Vec, w: number, p: Palette, gore = 0): void {
   const { d } = frame(foot, toe);
   const heel = add(foot, d, -3);
   limb(ctx, heel, add(toe, d, 2), { w0: w * 1.15, wm: w * 1.05, w1: w * 0.8, mid: 0.35 }, { fill: p.skin, line: p.skinLine });
+  if (gore > 0.02) {
+    // Blut auf dem Spann
+    oval(ctx, lerp(foot, toe, 0.45), w * 0.7, w * 0.35, Math.atan2(d.y, d.x));
+    ctx.fillStyle = `${GORE}${(0.7 * gore).toFixed(3)})`;
+    ctx.fill();
+  }
 }
 
 function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: FigureLook): void {
@@ -335,7 +350,7 @@ function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
   const t = st ? (near ? st.tense.legN : st.tense.legF) : 0;
   // ein Lowkick drückt das vordere (kameranahe) Bein kurz ein
   const dent = st && near ? st.legDent : 0;
-  drawFoot(ctx, foot, toe, W.foot, p);
+  drawFoot(ctx, foot, toe, W.foot, p, st ? (near ? st.gore.footN : st.gore.footF) : 0);
   limb(ctx, knee, foot, tensed(shin, t, dent), skin);
   limb(ctx, j.pelvis, knee, tensed(thigh, t, dent), skin);
   // Rötung: dauerhaft aus dem Beinschaden, kurz aufleuchtend nach einem Lowkick

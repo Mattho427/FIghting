@@ -2,6 +2,7 @@ import { zoneOf } from '../../sim/zones';
 import type { Match, Side } from '../../sim/types';
 import { solvePose, type Pose, type SegmentId, type Vec } from '../skeleton';
 import { Dangle } from './dangle';
+import { bloodDrops } from '../fx';
 
 /** Was man einem Kämpfer gerade ansieht – nur fürs Bild, alles 0..1 (sway −1..1). */
 export interface FigureState {
@@ -35,6 +36,8 @@ export interface FigureState {
   swing: { hair: number; belt: number };
   /** Gesicht nach einem harten Kopftreffer: −1..1, gedämpfte Schwingung (positiv = gestaucht). */
   squash: number;
+  /** Blut des Gegners an Fäusten und Füßen (0..1), verblasst sehr langsam. */
+  gore: { handN: number; handF: number; footN: number; footF: number };
 }
 
 export const NEUTRAL: FigureState = {
@@ -42,7 +45,17 @@ export const NEUTRAL: FigureState = {
   tense: { armN: 0, armF: 0, legN: 0, legF: 0 },
   dent: 0, legDent: 0, legFlare: 0, faceFlare: 0, arms: 0,
   sway: 0, kick: [0, 0], ko: false, swing: { hair: 0, belt: 0 }, squash: 0,
+  gore: { handN: 0, handF: 0, footN: 0, footF: 0 },
 };
+
+type GoreKey = keyof FigureState['gore'];
+/** Welches Glied das Blut abbekommt, je schlagendem Segment. */
+const GORE_OF: Partial<Record<SegmentId, GoreKey>> = {
+  uArmN: 'handN', fArmN: 'handN', uArmF: 'handF', fArmF: 'handF',
+  thighN: 'footN', shinN: 'footN', thighF: 'footF', shinF: 'footF',
+};
+const GORE_PER_HIT = 0.5;
+const GORE_FALL = 0.0002;
 
 /** Nach so vielen Ticks ist das Gesicht wieder ruhig. */
 const SQUASH_TICKS = 40;
@@ -88,7 +101,7 @@ const toward = (v: number, goal: number, step: number) => (v < goal ? Math.min(g
 const angleDelta = (a: number, b: number) => Math.abs(((((b - a) % 360) + 540) % 360) - 180);
 
 function fresh(): FigureState {
-  return { ...NEUTRAL, tense: { ...NEUTRAL.tense }, kick: [0, 0], swing: { hair: 0, belt: 0 } };
+  return { ...NEUTRAL, tense: { ...NEUTRAL.tense }, kick: [0, 0], swing: { hair: 0, belt: 0 }, gore: { ...NEUTRAL.gore } };
 }
 
 /** Die gezeigte Lage einer Figur, aus der Bewegung und Schwung abgelesen werden. */
@@ -137,6 +150,7 @@ export class FigureStates {
       s.legFlare = fall(s.legFlare, LEG_FLARE_FALL);
       s.faceFlare = fall(s.faceFlare, FACE_FLARE_FALL);
       s.arms = fall(s.arms, ARMS_FALL);
+      for (const k of Object.keys(s.gore) as GoreKey[]) s.gore[k] = fall(s.gore[k], GORE_FALL);
     }
     if (newTick) for (const q of this.squash) q.t = Math.min(SQUASH_TICKS, q.t + 1);
     const hits: [number, number] = [0, 0];
@@ -158,6 +172,14 @@ export class FigureStates {
         s.legFlare = 1;
       } else {
         s.faceFlare = 1;
+        // Faust oder Fuß nimmt Blut mit, wenn der Gegner blutet (offener Cut oder sehr harter Treffer)
+        const limb = limbs[e.side];
+        const key = limb ? GORE_OF[limb] : undefined;
+        const bleeds = m.fighters[def].cut > 0 || bloodDrops(e.strength ?? 0, e.type === 'counter') > 0;
+        if (e.type !== 'groundHit' && by.kind === 'strike' && (by.move.kind === 'punch' || by.move.kind === 'kick') && key && bleeds) {
+          const g = this.s[e.side].gore;
+          g[key] = Math.min(1, g[key] + GORE_PER_HIT);
+        }
         this.squash[def] = { amp: Math.min(1, (e.strength ?? 0) / SQUASH_FULL), t: 0 };
       }
     }
