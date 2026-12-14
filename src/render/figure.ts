@@ -2,7 +2,7 @@ import type { Colors, Outfit } from '../sim/types';
 import { drawAccessories, hairColor, hasAccessory, type Accessory } from './accessories';
 import { mix, shade } from './color';
 import { BONES, type Joints, type Vec } from './skeleton';
-import { LINE, add, crease, frame, limb, litFill, oval, type LimbShape } from './body';
+import { LINE, add, crease, frame, lightStops, limb, litFill, oval, type LimbShape } from './body';
 import { faceShape } from './face';
 import type { FigureState } from './motion/figureState';
 
@@ -66,6 +66,9 @@ export function beltTail(knot: Vec, mirror: 1 | -1, sway: number, swing = 0): [V
   const turn = (dx: number, dy: number): Vec => ({ x: knot.x + dx * c - dy * n, y: knot.y + dx * n + dy * c });
   return [turn(mirror * 2 - s * 3 * mirror, 7), turn(mirror * 3 - s * 8 * mirror, 15)];
 }
+
+/** Schatten unter dem Kinn. */
+export const CHIN_SHADOW = 'rgba(40,20,15,0.22)';
 
 const red = (alpha: number) => `rgba(200,40,45,${alpha.toFixed(3)})`;
 
@@ -352,6 +355,12 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
   const wa = 14.5 * (1 + (W.torso - 1) * 0.4);
   // Hals mit Nackenmuskel
   limb(ctx, j.neck, lerp(j.neck, j.head, 0.62), { w0: W.neck * 1.3, wm: W.neck * 1.05, w1: W.neck, mid: 0.4 }, { fill: p.skin, line: p.skinLine });
+  // weicher Schatten unter dem Kinn (das Licht kommt von oben); nur im Kampf, sonst bleibt die Figur wie bisher
+  if (look.state) {
+    oval(ctx, lerp(j.neck, j.head, 0.5), W.neck * 0.5, 3.2, Math.atan2(j.head.y - j.neck.y, j.head.x - j.neck.x) + Math.PI / 2);
+    ctx.fillStyle = CHIN_SHADOW;
+    ctx.fill();
+  }
   // Becken (Hose)
   oval(ctx, at(0.02, 0), 16, 15, Math.atan2(u.y, u.x));
   ctx.strokeStyle = p.bottomLine;
@@ -384,10 +393,9 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
   ctx.lineWidth = LINE * 2;
   ctx.lineJoin = 'round';
   ctx.stroke();
+  // Licht von oben: Kante an den Schultern, Kernschatten am Bauch, Rücklicht der Matte am Becken
   const g = ctx.createLinearGradient(at(1, 0).x, at(1, 0).y, j.pelvis.x, j.pelvis.y);
-  g.addColorStop(0, mix(p.top, '#ffffff', 0.12));
-  g.addColorStop(0.5, p.top);
-  g.addColorStop(1, shade(p.top, 0.72));
+  for (const [o, c] of lightStops(p.top)) g.addColorStop(o, c);
   ctx.fillStyle = g;
   ctx.fill();
   const fold = shade(p.top, 0.72);
@@ -486,9 +494,7 @@ function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): v
   ctx.lineWidth = 0.01;
   ctx.strokeStyle = 'rgba(0,0,0,0)';
   const g = ctx.createLinearGradient(at(0, r).x, at(0, r).y, at(0, -r).x, at(0, -r).y);
-  g.addColorStop(0, mix(p.skin, '#ffffff', 0.12));
-  g.addColorStop(0.55, p.skin);
-  g.addColorStop(1, shade(p.skin, 0.78));
+  for (const [o, c] of lightStops(p.skin)) g.addColorStop(o, c);
   ctx.fillStyle = g;
   shapes();
   // Nase

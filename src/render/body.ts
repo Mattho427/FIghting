@@ -38,10 +38,22 @@ export function frame(a: Vec, b: Vec): { d: Vec; n: Vec; len: number } {
 export function litFill(ctx: CanvasRenderingContext2D, center: Vec, n: Vec, half: number, base: string): CanvasGradient {
   const up = n.y <= 0 ? 1 : -1;
   const g = ctx.createLinearGradient(center.x + n.x * half * up, center.y + n.y * half * up, center.x - n.x * half * up, center.y - n.y * half * up);
-  g.addColorStop(0, mix(base, '#ffffff', 0.16));
-  g.addColorStop(0.35, base);
-  g.addColorStop(1, shade(base, 0.68));
+  for (const [o, c] of lightStops(base)) g.addColorStop(o, c);
   return g;
+}
+
+/**
+ * Licht von der Lampe oben: helle Kante oben, Kernschatten, darunter etwas Rücklicht von der Matte.
+ * Gilt für Glieder, Rumpf und Kopf (0 = oben, 1 = unten).
+ */
+export function lightStops(base: string): [number, string][] {
+  return [
+    [0, mix(base, '#ffffff', 0.26)],
+    [0.12, mix(base, '#ffffff', 0.1)],
+    [0.42, base],
+    [0.82, shade(base, 0.64)],
+    [1, shade(base, 0.74)],
+  ];
 }
 
 function limbPath(ctx: CanvasRenderingContext2D, a: Vec, b: Vec, s: LimbShape): void {

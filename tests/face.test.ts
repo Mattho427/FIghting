@@ -88,8 +88,8 @@ describe('gesicht', () => {
     // Stand vor Etappe 14
     expect(count('wrestling')).toBe(81);
     expect(count('muaythai')).toBe(83);
-    // ein neutraler Zustand ohne Mundschutz zeichnet genauso viel
-    expect(count('wrestling', { state: state({}) })).toBe(81);
+    // ein neutraler Zustand ohne Mundschutz zeichnet genauso viel, dazu seit Etappe 25 der Kinnschatten
+    expect(count('wrestling', { state: state({}) })).toBe(82);
   });
 
   test('figur: mundschutz in der akzentfarbe, wenn der mund offen ist', () => {
