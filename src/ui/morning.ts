@@ -7,6 +7,7 @@ import { drawHomeScene } from '../render/homeScene';
 import { text } from '../render/hud';
 import { drawEnergy, offerText } from './careerWidgets';
 import { limitText } from '../career/weight';
+import { injuryLine } from '../career/injury';
 import { activeProfile, type GameContext } from './context';
 import type { Screen } from './screens';
 import { ACCENT, UI_FONT, footer, panel, wrapText } from './widgets';
@@ -46,9 +47,17 @@ export class MorningScreen implements Screen {
     const nightOver = weekdayOf(c) === FIGHT_DAY && c.nightDoneWeek >= weekOf(c) && !c.fresh;
     text(ctx, nightOver ? 'GUTEN ABEND' : c.fresh ? 'GUTEN MORGEN' : 'WEITER GEHT’S', VIEW_W / 2, r.y + 86, 18, ACCENT);
     drawEnergy(ctx, VIEW_W / 2 - 150, r.y + 112, 300, c.energy);
-    if (c.fresh && c.energy < 100) text(ctx, 'Noch nicht ganz erholt vom letzten Kampf.', VIEW_W / 2, r.y + 150, 14, '#ffb74d', 'center', UI_FONT, false);
-
-    let y = r.y + 190;
+    let y = r.y + 150;
+    if (c.fresh && c.energy < 100) {
+      text(ctx, 'Noch nicht ganz erholt vom letzten Kampf.', VIEW_W / 2, y, 14, '#ffb74d', 'center', UI_FONT, false);
+      y += 22;
+    }
+    const hurt = injuryLine(c);
+    if (hurt) {
+      text(ctx, hurt, VIEW_W / 2, y, 14, '#ff8a65', 'center', UI_FONT, false);
+      y += 22;
+    }
+    y = Math.max(r.y + 190, y + 18);
     const lines: string[] = [];
     const news = nightOver ? ['Der Kampfabend ist vorbei. Zeit, nach Hause zu gehen und zu schlafen.'] : c.news;
     for (const n of news.length ? news : ['Nichts Neues. Ein guter Tag zum Trainieren.']) {

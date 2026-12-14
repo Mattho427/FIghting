@@ -1,5 +1,6 @@
 import type { KeyboardInput } from '../core/input';
 import { ABANDONED, applyFight, settleAbandoned, boutText, fightSetupData, nightCard, opponentLine, outcomeOf, type FightOutcome, type FightReport, type NightCard } from '../career/night';
+import { INJURY_SHORT, residual } from '../career/injury';
 import { opponentById } from '../career/roster';
 import { PLAYER, hashSeed, placeOf, weekOf, type Offer } from '../career/state';
 import { buildStyle } from '../progress/profile';
@@ -9,6 +10,7 @@ import { STYLES } from '../sim/styles';
 import type { Match } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { opponentLook } from './ranking';
+import { DocScreen } from './doc';
 import { FightScreen, type Screen } from './screens';
 import { ACCENT, UI_FONT, playerLook, drawFighterIdle, footer, panel, speech } from './widgets';
 
@@ -88,7 +90,13 @@ export class FightNightScreen implements Screen {
       return null;
     }
     if (this._phase === 'faceoff') return this.startFight();
-    return this.phaseT > 20 ? this.back() : null;
+    return this.phaseT > 20 ? this.leave() : null;
+  }
+
+  /** Nach dem Ergebnis: verletzt geht es erst zum Doc ins Hinterzimmer. */
+  private leave(): Screen {
+    const hurt = this.report?.injuries ?? [];
+    return hurt.length ? new DocScreen(this.ctx, this.back, hurt) : this.back();
   }
 
   tick(input: KeyboardInput): Screen | null {
@@ -100,7 +108,7 @@ export class FightNightScreen implements Screen {
     if (!this.offer && this._phase !== 'result') return this.back();
     if (keys.has('Enter') || keys.has('Space') || keys.has('KeyJ')) return this.advance();
     if (keys.has('Escape') && this._phase !== 'result') return this.back();
-    if (keys.has('Escape') && this._phase === 'result' && this.phaseT > 20) return this.back();
+    if (keys.has('Escape') && this._phase === 'result' && this.phaseT > 20) return this.leave();
     return null;
   }
 
@@ -164,6 +172,10 @@ export class FightNightScreen implements Screen {
     text(ctx, offer.underdog ? 'Du bist Außenseiter' : 'Du bist Favorit', VIEW_W / 2, 250, 18, '#ffca28', 'center', UI_FONT);
     text(ctx, `${offer.mainEvent ? 'Hauptkampf' : 'Vorkampf'} · 3 × 2 Minuten · deine Ausdauer ${Math.max(60, c.energy)}`,
       VIEW_W / 2, 278, 15, '#e0e0e0', 'center', UI_FONT, false);
+    const hurt = c.injuries.filter((i) => residual(i, c.day) > 0).map((i) => INJURY_SHORT[i.kind]);
+    if (hurt.length) {
+      text(ctx, `angeschlagen: ${hurt.join(', ')}${offer.numbed ? ' · mit Spritze' : ''}`, VIEW_W / 2, 304, 15, '#ff8a65', 'center', UI_FONT, false);
+    }
     footer(ctx, 'Enter: Kampf! · Esc zurück in die Stadt');
   }
 

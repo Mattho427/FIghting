@@ -2,7 +2,7 @@ import type { KeyboardInput } from '../core/input';
 import { opponentById } from '../career/roster';
 import type { WeighIn } from '../career/state';
 import { kgText, weighIn } from '../career/weight';
-import { VIEW_H, VIEW_W } from '../render/arena';
+import { BACKROOM_FLOOR as FLOOR, drawBackroom } from '../render/backroom';
 import { text } from '../render/hud';
 import { STYLES } from '../sim/styles';
 import { activeProfile, type GameContext } from './context';
@@ -13,7 +13,6 @@ export type WeighPhase = 'me' | 'opp';
 
 /** So lange (Ticks) steht man mindestens auf der Waage, bevor Enter weiterschaltet. */
 const HOLD = 20;
-const FLOOR = 566;
 const SCALE_X = 560;
 
 const GREEN = '#81c784';
@@ -67,55 +66,6 @@ export class WeighInScreen implements Screen {
   }
 
   // ---------------------------------------------------------------- Zeichnen
-
-  /** Kahler Raum hinter der Halle: Ziegel, eine nackte Glühbirne, Kisten. */
-  private drawRoom(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = '#1a1412';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    // Ziegel
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-    ctx.lineWidth = 2;
-    for (let y = 20, row = 0; y < FLOOR; y += 34, row++) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(VIEW_W, y);
-      for (let x = (row % 2) * 45; x < VIEW_W; x += 90) {
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y + 34);
-      }
-      ctx.stroke();
-    }
-    // Boden
-    ctx.fillStyle = '#241b17';
-    ctx.fillRect(0, FLOOR, VIEW_W, VIEW_H - FLOOR);
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.fillRect(0, FLOOR, VIEW_W, 4);
-    // Kisten links
-    ctx.fillStyle = '#3e2c22';
-    ctx.fillRect(70, FLOOR - 120, 150, 120);
-    ctx.fillRect(110, FLOOR - 200, 110, 80);
-    ctx.strokeStyle = '#2a1d16';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(70, FLOOR - 120, 150, 120);
-    ctx.strokeRect(110, FLOOR - 200, 110, 80);
-    // Glühbirne am Kabel, flackert ein wenig
-    const flicker = 0.92 + 0.08 * Math.sin(this.t * 0.37) * Math.sin(this.t * 0.11);
-    ctx.strokeStyle = '#111';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(SCALE_X, 0);
-    ctx.lineTo(SCALE_X, 118);
-    ctx.stroke();
-    const glow = ctx.createRadialGradient(SCALE_X, 130, 10, SCALE_X, 220, 560);
-    glow.addColorStop(0, `rgba(255,214,150,${0.42 * flicker})`);
-    glow.addColorStop(1, 'rgba(255,214,150,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.fillStyle = `rgba(255,236,190,${flicker})`;
-    ctx.beginPath();
-    ctx.arc(SCALE_X, 128, 11, 0, Math.PI * 2);
-    ctx.fill();
-  }
 
   /** Alte Waage: Plattform, Säule, runde Anzeige mit Zeiger (60 bis 90 kg). */
   private drawScale(ctx: CanvasRenderingContext2D, kg: number): void {
@@ -181,7 +131,7 @@ export class WeighInScreen implements Screen {
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
-    this.drawRoom(ctx);
+    drawBackroom(ctx, this.t, SCALE_X);
     text(ctx, 'WIEGEN', 60, 62, 46, ACCENT, 'left');
     text(ctx, 'Hinterzimmer · Freitagabend', 60, 102, 18, '#ffffff', 'left', UI_FONT);
     const w = this.result;

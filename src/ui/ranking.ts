@@ -3,6 +3,7 @@ import { opponentById, type OpponentDef } from '../career/roster';
 import { FIGHT_DAY, PLAYER, weekOf, weekdayOf } from '../career/state';
 import { acceptOffer, declineOffer, respectNeeded } from '../career/week';
 import { WEIGH_DAY, limitText } from '../career/weight';
+import { adviceDays, dayWord, injuryLine } from '../career/injury';
 import { SUB_NAMES, techniqueById } from '../progress/techniques';
 import type { FighterProfile } from '../progress/types';
 import { VIEW_W, drawArena } from '../render/arena';
@@ -13,6 +14,7 @@ import { dayLabel, drawEnergy, offerText, ratingGap } from './careerWidgets';
 import { activeProfile, type GameContext } from './context';
 import type { Screen } from './screens';
 import { UndergroundScreen } from './underground';
+import { DocScreen } from './doc';
 import { WeighInScreen } from './weighin';
 import { ACCENT, UI_FONT, appearanceLook, drawFighterIdle, playerLook, footer, inRect, panel, wrap, wrapText, type Rect } from './widgets';
 
@@ -65,6 +67,8 @@ export class RankingScreen implements Screen {
     // Freitagabend: Wiegen im Hinterzimmer (einmal)
     if (weekdayOf(c) === WEIGH_DAY && c.booked && !c.booked.weighIn) out.push('weigh');
     this.p.career.offers.forEach((_, i) => out.push(`accept:${i}`, `decline:${i}`));
+    // Verletzt: der Doc sitzt hinten
+    if (adviceDays(c) > 0) out.push('doc');
     out.push('training', 'back');
     return out;
   }
@@ -101,6 +105,7 @@ export class RankingScreen implements Screen {
       this._selected = 0;
       return new WeighInScreen(this.ctx, () => new RankingScreen(this.ctx, this.back));
     }
+    if (action === 'doc') return new DocScreen(this.ctx, () => new RankingScreen(this.ctx, this.back));
     if (action === 'training') return new UndergroundScreen(this.ctx, () => new RankingScreen(this.ctx, this.back));
     return this.back();
   }
@@ -127,12 +132,15 @@ export class RankingScreen implements Screen {
   }
 
   private actionRect(i: number): Rect {
-    const a = this.actions[i];
-    const offers = this.p.career.offers.length + (this.actions.includes('weigh') ? 1 : 0);
-    if (a.startsWith('accept:')) return { x: 560, y: 430 + Number(a.slice(7)) * 50, w: 470, h: 44 };
-    if (a.startsWith('decline:')) return { x: 1040, y: 430 + Number(a.slice(8)) * 50, w: 200, h: 44 };
-    const row = a === 'weigh' ? 0 : offers + (a === 'training' ? 0 : 1);
-    return { x: 560, y: 430 + row * 50, w: 680, h: 44 };
+    const all = this.actions;
+    // Zusagen und Absagen teilen sich eine Zeile
+    const rowOf = (x: string) => x.replace(/^(accept|decline):/, 'offer:');
+    const rows = [...new Set(all.map(rowOf))];
+    const a = all[i];
+    const y = 430 + rows.indexOf(rowOf(a)) * 50;
+    if (a.startsWith('accept:')) return { x: 560, y, w: 470, h: 44 };
+    if (a.startsWith('decline:')) return { x: 1040, y, w: 200, h: 44 };
+    return { x: 560, y, w: 680, h: 44 };
   }
 
   click(x: number, y: number): Screen | null {
@@ -234,6 +242,8 @@ export class RankingScreen implements Screen {
     const p = this.p;
     const c = p.career;
     text(ctx, this.status(), 560, 404, 17, '#ffca28', 'left', UI_FONT);
+    const rest = adviceDays(c);
+    if (rest > 0) text(ctx, `Doc: noch ${dayWord(rest)} Pause`, 1240, 404, 14, '#ffb74d', 'right', UI_FONT, false);
     this.actions.forEach((a, i) => {
       const r = this.actionRect(i);
       const sel = i === this._selected;
@@ -250,6 +260,9 @@ export class RankingScreen implements Screen {
       } else if (a === 'weigh') {
         label = 'Wiegen im Hinterzimmer';
         sub = c.booked ? limitText(p, c.booked.limit) : '';
+      } else if (a === 'doc') {
+        label = 'Doc im Hinterzimmer';
+        sub = injuryLine(c);
       } else if (a === 'training') {
         label = 'Trainingskampf';
         sub = '−20 Energie · freie Wahl von Stil und Stärke · kein Fortschritt';

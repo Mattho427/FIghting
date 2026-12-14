@@ -51,7 +51,7 @@ Alle Schweren werden auf 0..1 begrenzt. Würger (Triangle, Rear Naked Choke) ver
 ### Anzeigen
 
 - Morgenmeldung: Zeile „Verletzt: Rippen (noch 5 Tage) · Cut (noch 2 Tage)“.
-- Rangliste: Bei jedem Angebot steht in Orange „Doc: noch X Tage Pause“, solange du verletzt bist.
+- Rangliste: Rechts über den Angeboten steht in Orange „Doc: noch X Tage Pause“, solange du verletzt bist.
 - Gegenüberstellung: „angeschlagen: Rippen, Bein“ unter deiner Ausdauer (und „mit Spritze“).
 
 ### Speichern
