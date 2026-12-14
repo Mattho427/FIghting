@@ -4,12 +4,13 @@ import { GRAB_RANGE } from '../sim/constants';
 import { POSITIONS, advantageOf, availableSub, defenseZoneStart } from '../sim/ground';
 import { INSIDE, controlOf } from '../sim/grapple';
 import { atRopes, duckFrames } from '../sim/standup';
+import { RING_DEPTH, lineFor, offLine, planeDist } from '../sim/depth';
 import type { Fighter, Match, MoveDef, Side } from '../sim/types';
 import { closeRange } from '../sim/zones';
 import { behindOnCards } from '../sim/corner';
 import { AttackMemory } from './memory';
 
-type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block' | 'up' | 'left' | 'right';
+type PressKey = 'light' | 'heavy' | 'kick' | 'grab' | 'block' | 'up' | 'down' | 'left' | 'right';
 
 /** Stile, die oft die Auslage wechseln. */
 const SWITCHERS = ['kickboxing', 'karate', 'muaythai'];
@@ -41,6 +42,11 @@ export class AiController {
   private seenFeint = -1;
   private oppFeints: number[] = [];
   private feintFollowUntil = -1;
+  /** Seitschritt: in diesem Tick auslösen (−1: keiner), Richtung; danach aus dem Winkel angreifen. */
+  private stepAt = -1;
+  private stepDir: 1 | -1 = 1;
+  private angleUntil = -1;
+  private seenStep = -1;
 
   constructor(seed: number, readonly reaction = 14) {
     this.rng = { seed: seed >>> 0 || 1 };
@@ -135,11 +141,30 @@ export class AiController {
           return;
         }
         const defend = this.predicted ? 0.85 : 0.35 + st.headMovement / 300;
-        if (dist <= oa.move.reach + 20 && this.r() < defend) {
+        // gegen einen geraden Schlag zur Seite treten, wenn noch Zeit ist (nicht, wenn sie das Muster schon liest)
+        const stepInTime = oa.startup - oa.frame >= 4;
+        if (canAct && !this.predicted && !oa.move.arc && stepInTime && dist <= oa.move.reach + 20 && this.r() < st.footwork / 250) {
+          this.planStep(m, me);
+        } else if (dist <= oa.move.reach + 20 && this.r() < defend) {
           // Ducken nur, wenn bis zum Treffer noch Zeit ist; gegen schnelle Schläge hilft nur der Block
           const duckInTime = oa.startup - oa.frame > duckFrames(me) + 1;
           if (oa.move.height === 'high' && st.headMovement > 60 && duckInTime && this.r() < 0.6) this.duckUntil = m.tick + 20;
           else this.guardUntil = m.tick + oa.startup + oa.move.active + 4;
+        }
+      }
+    }
+    // Seitschritt des Gegners: mit einem Bogenschlag nachsetzen
+    if (oa.kind === 'sidestep') {
+      const start = m.tick - opp.actionTicks;
+      if (opp.actionTicks >= Math.min(oa.total - 1, Math.floor(this.reaction / 2)) && this.seenStep !== start) {
+        this.seenStep = start;
+        const arcs = this.movesInRange(me, opp).filter((mv) => mv.arc);
+        const free = me.action.kind === 'idle' || me.action.kind === 'walk' || me.action.kind === 'block';
+        if (free && arcs.length > 0 && this.r() < 0.35) {
+          const pick = arcs[Math.floor(this.r() * arcs.length)];
+          if (pick.down) hold.down = true;
+          press.push(pick.key);
+          return;
         }
       }
     }
@@ -166,6 +191,14 @@ export class AiController {
       }
     }
     if (me.action.kind !== 'idle' && me.action.kind !== 'walk' && me.action.kind !== 'block' && me.action.kind !== 'duck') return;
+    if (this.stepAt >= 0 && m.tick >= this.stepAt) {
+      // Leertaste halten und W (nach hinten) bzw. S (nach vorn) tippen
+      this.stepAt = -1;
+      hold.block = true;
+      press.push(this.stepDir === 1 ? 'up' : 'down');
+      this.angleUntil = m.tick + 14 + 24;
+      return;
+    }
     if (m.tick < this.duckUntil) {
       hold.down = true;
       return;
@@ -176,7 +209,15 @@ export class AiController {
     }
 
     const tired = me.stamina < 30;
-    const punish = this.movesInRange(me, dist);
+    const punish = this.movesInRange(me, opp);
+    // nach dem eigenen Seitschritt: aus dem Winkel angreifen
+    if (m.tick < this.angleUntil && punish.length > 0 && this.r() < 0.3) {
+      const pick = punish[Math.floor(this.r() * punish.length)];
+      if (pick.down) hold.down = true;
+      press.push(pick.key);
+      this.angleUntil = -1;
+      return;
+    }
     // Nach eigener Finte: zuschlagen, solange der Gegner offen ist
     if (m.tick < this.feintFollowUntil && opp.openUntil > m.tick && punish.length > 0) {
       const pick = punish[Math.floor(this.r() * punish.length)];
@@ -235,6 +276,11 @@ export class AiController {
       press.push(pick.key);
       return;
     }
+    // Umkreisen: im Mittelfeld ab und zu von sich aus zur Seite treten
+    if (!tired && oa.kind !== 'strike' && dist > 90 && dist < 200 && this.r() < 0.002 * (st.footwork / 100)) {
+      this.planStep(m, me);
+      return;
+    }
     // Bewegen
     if (pressRopes && dist > p.preferredRange) {
       hold[toward] = true;
@@ -253,12 +299,27 @@ export class AiController {
     if (this.moveDir === -1) hold[away] = true;
   }
 
-  private movesInRange(me: Fighter, dist: number): { key: PressKey; down: boolean }[] {
+  /** Seitschritt für den nächsten handlungsfähigen Tick vormerken, zur Ringmitte hin. */
+  private planStep(m: Match, me: Fighter): void {
+    this.stepAt = m.tick;
+    if (me.z > 4) this.stepDir = -1;
+    else if (me.z < -4) this.stepDir = 1;
+    else this.stepDir = this.r() < 0.5 ? 1 : -1;
+    // an der Kante immer zur Mitte
+    if (Math.abs(me.z) > RING_DEPTH - 8) this.stepDir = me.z > 0 ? -1 : 1;
+  }
+
+  private movesInRange(me: Fighter, opp: Fighter): { key: PressKey; down: boolean; arc: boolean }[] {
     const mv = me.style.moves;
-    const out: { key: PressKey; down: boolean }[] = [];
+    const dist = planeDist(me, opp);
+    const off = offLine(me, opp);
+    const out: { key: PressKey; down: boolean; arc: boolean }[] = [];
     const add = (move: MoveDef | null, key: PressKey, down: boolean) => {
       // im Wirkbereich: nicht nur gestreift (> 0.9) und nicht zu nah (< 0.35), nah-taugliche Schläge auch eng
-      if (move && dist <= move.reach * 0.88 && dist >= move.reach * (closeRange(move) ? 0.3 : 0.55)) out.push({ key, down });
+      if (!move || dist > move.reach * 0.88 || dist < move.reach * (closeRange(move) ? 0.3 : 0.55)) return;
+      // und auf der Linie (gerade Schläge) bzw. nah genug daran (Bogenschläge)
+      if (off > lineFor(move) * 0.9) return;
+      out.push({ key, down, arc: !!move.arc });
     };
     add(mv.j, 'light', false);
     add(mv.j, 'light', false);

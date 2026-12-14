@@ -83,8 +83,8 @@ describe('übergänge', () => {
             const p = prev.find((q) => q.side === f.side && q.part === f.part);
             const fighter = m.fighters[f.side];
             // Schläge sind absichtlich explosiv, ein Treffer ist ein Stoß; beim Spiegeln springt das Bild ohnehin
-            // auch ein K.o. durch einen geblockten Schlag (Restschaden) ist ein Stoß
-            const struck = m.events.some((e) => (e.type === 'hit' || e.type === 'counter' || e.type === 'ko' || e.type === 'tko') && e.side === 1 - f.side);
+            // auch ein K.o. oder Niederschlag durch einen geblockten Schlag (Restschaden) ist ein Stoß
+            const struck = m.events.some((e) => (e.type === 'hit' || e.type === 'counter' || e.type === 'ko' || e.type === 'tko' || e.type === 'knockdown') && e.side === 1 - f.side);
             if (!p || p.mirror !== f.mirror || fighter.action.kind === 'strike' || struck) continue;
             for (const k of SEGMENTS) {
               expect(diff(p.pose.a[k], f.pose.a[k]), `seed ${seed} t ${t} ${m.phase} ${fighter.action.kind} ${k}`).toBeLessThanOrEqual(30);
