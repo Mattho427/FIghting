@@ -1,3 +1,4 @@
+import type { Tally } from './tally';
 import type { Rng } from '../core/rng';
 
 export type Side = 0 | 1;
@@ -326,6 +327,8 @@ export interface RoundStats {
   knockdowns: [number, number];
   /** Saubere Treffer im Stand je Schlag-ID: landed[seite][id]. */
   landed: [Record<string, number>, Record<string, number>];
+  /** Strichliste des Trainers je Seite. */
+  tally: [Tally, Tally];
 }
 
 export interface Match {

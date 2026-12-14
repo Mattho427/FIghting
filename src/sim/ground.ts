@@ -7,6 +7,7 @@ import {
 import { applyHit } from './damage';
 import { powerMult, regenStamina, setAction, spendStamina, staminaFactor } from './fighter';
 import { armCost, armPower, armRecover } from './fatigue';
+import { countThrow } from './tally';
 import { addPoints } from './scoring';
 import type {
   Dir, Fighter, GroundActionKind, GroundPosition, GroundState, Match, MoveDef, PendingAction, Side, SideKey, SubFamily, SubmissionId,
@@ -368,6 +369,7 @@ export function stepGround(m: Match, intents: [Intent, Intent]): void {
       const move = s.heavy ? GROUND_HEAVY : GROUND_LIGHT;
       spendStamina(m.fighters[s.side], move.stamina);
       armCost(m.fighters[s.side], move);
+      countThrow(m, s.side);
       g.strike = { by: s.side, heavy: s.heavy, frame: 0, startup: move.startup };
       activity = true;
     }

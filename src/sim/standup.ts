@@ -2,6 +2,7 @@ import type { Intent } from '../core/input';
 import { armCost, armFrames, armHold, armPower, armRecover, armWhiff } from './fatigue';
 import { ARENA_LEFT, ARENA_RIGHT, MIN_SEPARATION } from './constants';
 import { applyHit } from './damage';
+import { countThrow } from './tally';
 import { frames, powerMult, regenStamina, setAction, spendStamina } from './fighter';
 import { tickGrappleDistance, tryStartGrappleFromDistance } from './grapple';
 import { GUARD_LINE, clampZ, lineFor, offLine, planeDist, startSidestep, steppedAside, tickSidestep, turnToward, wantsSidestep } from './depth';
@@ -279,6 +280,7 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
       if (move) {
         f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
         startStrike(f, move);
+        countThrow(m, f.side);
       } else {
         applyStance(f, i, opp);
       }

@@ -1,3 +1,4 @@
+import { emptyTally } from './tally';
 import type { Intent } from '../core/input';
 import { BREAK_TICKS, DAZE_DECAY, ROUNDS, ROUND_TICKS, START_X } from './constants';
 import { tickDelayed } from './damage';
@@ -32,7 +33,7 @@ export function createMatchFromDefs(a: StyleDef, b: StyleDef, seed: number, conf
     knockdown: null,
     breakTicks: 0,
     score: Array.from({ length: cfg.rounds }, () => [0, 0] as [number, number]),
-    rounds: Array.from({ length: cfg.rounds }, (): RoundStats => ({ strike: [0, 0], grapple: [0, 0], knockdowns: [0, 0], landed: [{}, {}] })),
+    rounds: Array.from({ length: cfg.rounds }, (): RoundStats => ({ strike: [0, 0], grapple: [0, 0], knockdowns: [0, 0], landed: [{}, {}], tally: [emptyTally(), emptyTally()] })),
     cards: [[], [], []],
     result: null,
     events: [],

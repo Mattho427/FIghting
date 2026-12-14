@@ -1,3 +1,4 @@
+import { countTakedown, countThrow } from './tally';
 import { alignDepth, planeDist } from './depth';
 import type { Intent } from '../core/input';
 import { random } from '../core/rng';
@@ -161,7 +162,9 @@ export function tickGrappleDistance(m: Match, f: Fighter): void {
 function resolveTakedown(m: Match, att: Fighter, def: Fighter, td: TakedownDef): void {
   const defended = m.tick - def.blockPressedAt <= sprawlWindow(def);
   const p = takedownChance(att, def, td, defended, controlOf(m, att.side));
-  if (random(m.rng) < p) {
+  const ok = random(m.rng) < p;
+  countTakedown(m, att.side, ok);
+  if (ok) {
     const top: Side = td.result.attackerTop ? att.side : def.side;
     const topFighter = m.fighters[top];
     const dir: Dir = (m.fighters[1 - top].x >= topFighter.x ? 1 : -1) as Dir;
@@ -248,6 +251,7 @@ export function stepClinch(m: Match, intents: [Intent, Intent]): void {
     const move = clinchStrike(f, i);
     if (move) {
       startStrike(f, move);
+      countThrow(m, f.side);
       busy = true;
       continue;
     }
