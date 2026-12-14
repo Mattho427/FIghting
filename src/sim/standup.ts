@@ -256,6 +256,7 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
       const step = wantsSidestep(i);
       if (step !== 0) {
         startSidestep(f, step);
+        m.events.push({ type: 'sidestep', side: f.side, x: f.x });
         continue;
       }
       if (i.pressed.up) {

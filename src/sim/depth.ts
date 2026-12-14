@@ -58,11 +58,6 @@ export function alignDepth(m: Match, z: number): void {
   }
 }
 
-/** Die mittlere Tiefe beider Kämpfer. */
-export function meanDepth(m: Match): number {
-  return (m.fighters[0].z + m.fighters[1].z) / 2;
-}
-
 /** Weg eines Seitschritts (px Tiefe) und seine Ausdauer. */
 export const SIDESTEP = 36;
 export const SIDESTEP_STAMINA = 3;

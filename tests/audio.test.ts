@@ -18,6 +18,10 @@ describe('töne aus kampf-ereignissen', () => {
     expect(m.events.at(-1)!.strike).toBe('kick');
   });
 
+  test('seitschritt klingt nach schleifendem fuß', () => {
+    expect(kinds(cuesFor([{ type: 'sidestep', side: 0, x: 600 }]))).toEqual(['shuffle']);
+  });
+
   test('schlag, tritt, block, fehlschlag klingen verschieden', () => {
     const ev: MatchEvent[] = [
       { type: 'hit', side: 0, strike: 'punch', strength: 4, x: 640 },

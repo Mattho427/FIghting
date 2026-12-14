@@ -463,8 +463,8 @@ export class FightScreen implements Screen {
         const cls = by.kind === 'strike' ? hitClass(by.move) : 'straight';
         const strength = e.strength ?? 2;
         const counter = e.type === 'counter';
-        const hx = def.x + def.facing * 14;
         const d = depthOf(def.z);
+        const hx = def.x + def.facing * 14 * d.s;
         const hy = FLOOR_Y + d.dy - impactY(cls) * d.s;
         this.fx.impact(hx, hy, strength, counter);
         if (this.records) this.recorder.impact(hx, hy, strength, counter);

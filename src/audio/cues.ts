@@ -1,7 +1,7 @@
 import type { MatchEvent, StrikeKind } from '../sim/types';
 
 /** Ein einzelnes Geräusch: Art, Stärke (0..1) und Stereo-Position (−1 links … 1 rechts). */
-export type CueKind = 'punch' | 'kick' | 'block' | 'whiff' | 'grab' | 'slam' | 'tap' | 'bell' | 'bellEnd' | 'cheer' | 'ooh' | 'ui' | 'uiOk' | 'uiBack' | 'step';
+export type CueKind = 'punch' | 'kick' | 'block' | 'whiff' | 'grab' | 'slam' | 'tap' | 'bell' | 'bellEnd' | 'cheer' | 'ooh' | 'ui' | 'uiOk' | 'uiBack' | 'step' | 'shuffle';
 
 export interface Cue {
   kind: CueKind;
@@ -43,6 +43,9 @@ export function cuesFor(events: MatchEvent[]): Cue[] {
         break;
       case 'whiff':
         add('whiff', 0.5, e.x);
+        break;
+      case 'sidestep':
+        add('shuffle', 0.6, e.x);
         break;
       case 'clinch':
       case 'sprawl':

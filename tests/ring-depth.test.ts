@@ -226,6 +226,18 @@ describe('raumtiefe: seitschritt', () => {
     expect(front.fighters[0].z).toBeCloseTo(-SIDESTEP);
   });
 
+  test('seitschritt meldet sich als ereignis (für den ton)', () => {
+    const m = standoff();
+    const k = new Keys();
+    stepDistance(m, [k.next('block'), NO_INTENT]);
+    m.events.length = 0;
+    stepDistance(m, [k.next('block', 'up'), NO_INTENT]);
+    const e = m.events.find((q) => q.type === 'sidestep');
+    expect(e).toBeDefined();
+    expect(e!.side).toBe(0);
+    expect(e!.x).toBe(m.fighters[0].x);
+  });
+
   test('w allein wechselt weiter die auslage, s allein duckt, leertaste allein blockt', () => {
     const a = standoff();
     stepDistance(a, [new Keys().next('up'), NO_INTENT]);

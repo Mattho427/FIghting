@@ -122,4 +122,16 @@ describe('raumtiefe: einblendungen', () => {
     expect(step!.y).toBeLessThan(FLOOR_Y - 230);
     expect(flank!.y).toBeLessThan(FLOOR_Y - 230);
   });
+
+  test('trefferfunke sitzt in der tiefe des verteidigers auch seitlich', () => {
+    const s = new FightScreen({ ...quickSetup('boxing', 'judo', 4), mode: 'quick' });
+    const def = s.match.fighters[1];
+    def.z = 40;
+    const at: number[] = [];
+    const fx = (s as unknown as { fx: { impact: (x: number) => void } }).fx;
+    fx.impact = (x: number) => at.push(x);
+    s.handleEvents([{ type: 'hit', side: 0, strength: 2 }]);
+    // hinten kleiner: der Abstand vom Fußpunkt schrumpft mit
+    expect(at[0]).toBeCloseTo(def.x + def.facing * 14 * depthOf(40).s);
+  });
 });

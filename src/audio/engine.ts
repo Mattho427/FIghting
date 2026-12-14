@@ -266,6 +266,11 @@ export class WebAudioSink implements SoundSink {
       case 'step':
         this.noiseBurst(ac, this.env(ac, out, t, 0.35 * v, 0.002, 0.035), t, 0.045, 'lowpass', 700);
         break;
+      case 'shuffle':
+        // Seitschritt: der Fuß schleift kurz über die Matte, dann setzt er auf
+        this.noiseBurst(ac, this.env(ac, out, t, 0.45 * v, 0.02, 0.09), t, 0.11, 'bandpass', 2400, 0.8, 1300);
+        this.noiseBurst(ac, this.env(ac, out, t + 0.1, 0.4 * v, 0.002, 0.04), t + 0.1, 0.05, 'lowpass', 650);
+        break;
       case 'uiBack':
         this.tone(ac, this.env(ac, this.sfx, t, 0.12, 0.003, 0.1), t, 'sine', 520, 380, 0.1, 0.11);
         break;
