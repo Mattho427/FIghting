@@ -250,6 +250,12 @@ export class WebAudioSink implements SoundSink {
       case 'cheer':
         this.cheer(ac, t, v);
         break;
+      case 'whistle':
+        this.whistle(ac, t, v);
+        break;
+      case 'roar':
+        this.roar(ac, t, v);
+        break;
       case 'ooh': {
         const g = this.env(ac, this.sfx, t, 0.9 * v * this.crowdScale(), 0.2, 1.1);
         this.noiseBurst(ac, g, t, 1.3, 'bandpass', 480, 3, 330);
@@ -297,6 +303,32 @@ export class WebAudioSink implements SoundSink {
     g.connect(this.sfx);
     this.noiseBurst(ac, g, t, 2.4, 'bandpass', 1100, 0.7);
     this.noiseBurst(ac, g, t, 2.4, 'bandpass', 2600, 1.2);
+  }
+
+  /** Pfiffe aus dem Publikum: ein paar Leute, leicht versetzt, Pfiff hoch und runter. */
+  private whistle(ac: Ctx, t: number, v: number): void {
+    const n = 1 + Math.round(2 * this.crowdScale());
+    for (let i = 0; i < n; i++) {
+      const s = t + i * 0.18;
+      const base = 1700 + i * 230;
+      this.tone(ac, this.env(ac, this.sfx, s, 0.08 * v, 0.03, 0.22), s, 'sine', base, base * 1.45, 0.14, 0.24);
+      this.tone(ac, this.env(ac, this.sfx, s + 0.3, 0.07 * v, 0.03, 0.4), s + 0.3, 'sine', base * 1.4, base * 0.85, 0.38, 0.42);
+    }
+    this.noiseBurst(ac, this.env(ac, this.sfx, t, 0.25 * v * this.crowdScale(), 0.15, 0.9), t, 1.1, 'bandpass', 380, 2.5, 260);
+  }
+
+  /** Die ganze Halle brüllt: lauter und länger als Jubel, mit tiefem Grollen. */
+  private roar(ac: Ctx, t: number, v: number): void {
+    const level = 0.75 * v * this.crowdScale();
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + 0.25);
+    g.gain.setValueAtTime(level, t + 1.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+    g.connect(this.sfx);
+    this.noiseBurst(ac, g, t, 3.2, 'bandpass', 420, 0.9);
+    this.noiseBurst(ac, g, t, 3.2, 'bandpass', 1200, 0.8);
+    this.noiseBurst(ac, g, t, 3.2, 'bandpass', 2700, 1.4);
   }
 
   // ---- Musik ----
