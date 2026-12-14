@@ -514,7 +514,30 @@ function drawBeltTails(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLoo
   ctx.fill();
 }
 
+/** Kopf, bei einem Kopftreffer entlang der Blickrichtung gestaucht und quer dazu gestreckt. */
 function drawHead(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
+  const sq = look.state?.squash ?? 0;
+  if (Math.abs(sq) < 0.01) {
+    drawHeadShape(ctx, j, look);
+    return;
+  }
+  const a = (j.headAngle * Math.PI) / 180;
+  const U = { x: Math.cos(a), y: Math.sin(a) };
+  const F = { x: -U.y, y: U.x };
+  const sf = 1 - 0.1 * sq;
+  const su = 1 + 0.05 * sq;
+  // M = sf·F·Fᵀ + su·U·Uᵀ, um den Kopfmittelpunkt
+  const A = sf * F.x * F.x + su * U.x * U.x;
+  const B = sf * F.x * F.y + su * U.x * U.y;
+  const D = sf * F.y * F.y + su * U.y * U.y;
+  const c = j.head;
+  ctx.save();
+  ctx.transform(A, B, B, D, c.x - (A * c.x + B * c.y), c.y - (B * c.x + D * c.y));
+  drawHeadShape(ctx, j, look);
+  ctx.restore();
+}
+
+function drawHeadShape(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
   const p = palette(look, false);
   const r = BONES.headR;
   const a = (j.headAngle * Math.PI) / 180;

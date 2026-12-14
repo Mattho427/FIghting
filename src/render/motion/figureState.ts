@@ -33,14 +33,27 @@ export interface FigureState {
   ko: boolean;
   /** Pendelwinkel (Bogenmaß, positiv = nach rechts im Bild) von Pferdeschwanz und Gürtelenden. */
   swing: { hair: number; belt: number };
+  /** Gesicht nach einem harten Kopftreffer: −1..1, gedämpfte Schwingung (positiv = gestaucht). */
+  squash: number;
 }
 
 export const NEUTRAL: FigureState = {
   effort: 0, pain: 0, daze: 0, tired: 0,
   tense: { armN: 0, armF: 0, legN: 0, legF: 0 },
   dent: 0, legDent: 0, legFlare: 0, faceFlare: 0, arms: 0,
-  sway: 0, kick: [0, 0], ko: false, swing: { hair: 0, belt: 0 },
+  sway: 0, kick: [0, 0], ko: false, swing: { hair: 0, belt: 0 }, squash: 0,
 };
+
+/** Nach so vielen Ticks ist das Gesicht wieder ruhig. */
+const SQUASH_TICKS = 40;
+/** Stärke, ab der ein Kopftreffer voll staucht. */
+const SQUASH_FULL = 8;
+
+/** Gedämpfte Schwingung des Gesichts `t` Ticks nach einem Kopftreffer mit Amplitude `amp`. */
+export function squashAt(amp: number, t: number): number {
+  if (t >= SQUASH_TICKS || amp === 0) return 0;
+  return amp * Math.exp(-t / 7) * Math.cos(0.9 * t);
+}
 
 type Limb = keyof FigureState['tense'];
 
@@ -96,6 +109,8 @@ export class FigureStates {
   /** Pendel je Kämpfer [Haar, Gürtel] und die letzten Aufhängepunkte (Kopf, Becken) samt Geschwindigkeit. */
   private dangles = [[new Dangle(), new Dangle()], [new Dangle(), new Dangle()]];
   private pivots: ({ p: Vec; v: Vec }[] | null)[] = [null, null];
+  /** Stauchung je Kämpfer: Amplitude und Ticks seit dem Kopftreffer. */
+  private squash = [{ amp: 0, t: SQUASH_TICKS }, { amp: 0, t: SQUASH_TICKS }];
 
   /**
    * `limbs`: welches Glied gerade schlägt (aus `strikeLimb`), sonst null.
@@ -107,6 +122,7 @@ export class FigureStates {
       this.prev = [null, null];
       this.dangles = [[new Dangle(), new Dangle()], [new Dangle(), new Dangle()]];
       this.pivots = [null, null];
+      this.squash = [{ amp: 0, t: SQUASH_TICKS }, { amp: 0, t: SQUASH_TICKS }];
       this.last = m;
       this.seenTick = -1;
     }
@@ -122,6 +138,7 @@ export class FigureStates {
       s.faceFlare = fall(s.faceFlare, FACE_FLARE_FALL);
       s.arms = fall(s.arms, ARMS_FALL);
     }
+    if (newTick) for (const q of this.squash) q.t = Math.min(SQUASH_TICKS, q.t + 1);
     const hits: [number, number] = [0, 0];
     for (const e of newTick ? m.events : []) {
       if (e.side === undefined) continue;
@@ -139,7 +156,10 @@ export class FigureStates {
       else if (zone === 'leg') {
         s.legDent = 1;
         s.legFlare = 1;
-      } else s.faceFlare = 1;
+      } else {
+        s.faceFlare = 1;
+        this.squash[def] = { amp: Math.min(1, (e.strength ?? 0) / SQUASH_FULL), t: 0 };
+      }
     }
     for (const side of [0, 1] as Side[]) {
       const f = m.fighters[side];
@@ -160,6 +180,7 @@ export class FigureStates {
       s.daze = downed ? 1 : s.daze + (f.daze / 100 - s.daze) * DAZE_FOLLOW;
       s.tired = f.winded > 0 ? 1 : Math.max(0, 1 - f.stamina / 50);
       s.ko = isKo;
+      s.squash = squashAt(this.squash[side].amp, this.squash[side].t);
       // Anspannung
       const goal = { armN: 0, armF: 0, legN: 0, legF: 0 };
       if (!isKo) {
