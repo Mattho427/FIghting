@@ -10,7 +10,8 @@ import { strikeLimb, strikePose } from './motion/strike';
 import { FigureStates, type FigureState } from './motion/figureState';
 import { Footwork, legIK } from './motion/feet';
 import { breathe, breathRate } from './motion/body';
-import { fallPose, hitClass, reactionImpulses, reactPose, type HitClass } from './motion/reaction';
+import { Ragdoll } from './motion/ragdoll';
+import { hitClass, reactionImpulses, reactPose, type HitClass } from './motion/reaction';
 
 export { strikePose };
 import { lerpAngle, lerpPose, solvePose, withAngles, type Pose, type SegmentId } from './skeleton';
@@ -44,6 +45,8 @@ interface Target {
   snapTurn?: boolean;
   /** Lage (Stand, Bodenposition, Submission): Wechsel lösen einen weichen Übergang aus. */
   key: string;
+  /** Die Haltung kommt fertig aus der Physik (Ragdoll): ohne Feder übernehmen. */
+  raw?: boolean;
 }
 
 interface Shown {
@@ -60,6 +63,9 @@ interface Shown {
   key: string;
   trans: Transition;
 }
+
+/** So viele Bilder darf der letzte Treffer zurückliegen, damit er den Sturz bestimmt. */
+const DOLL_HIT_WINDOW = 20;
 
 /** Höchste Gelenkgeschwindigkeit (Grad je Tick) aus Treffer-Stößen, damit Serien den Kopf nicht verdrehen. */
 const REACT_MAX_V = 18;
@@ -159,9 +165,13 @@ export class Animator {
   private lastSubKey = '';
   /** Atemphase je Kämpfer (versetzt, damit beide nicht im Gleichtakt atmen). */
   private breath = [0, 2.1];
-  /** Letzte Trefferart je Kämpfer (für die Taumel-Haltung) und Ticks im Niederschlag/KO. */
+  /** Letzte Trefferart je Kämpfer (für die Taumel-Haltung). */
   private react: HitClass[] = ['straight', 'straight'];
-  private fallT = [0, 0];
+  /** Gliederpuppe je Kämpfer während Sturz und K.o. (sonst null). */
+  private dolls: (Ragdoll | null)[] = [null, null];
+  /** Letzter Treffer je Kämpfer (Art, Wucht, Bild-Tick), damit der Sturz zum Schlag passt. */
+  private lastHit: ({ cls: HitClass; strength: number; at: number } | null)[] = [null, null];
+  private frame = 0;
   /** Gezeigte Tiefe je Kämpfer: gleitet höchstens 4 px je Schritt (kein Sprung beim Clinch). */
   private shownZ = [0, 0];
   private pending: [Partial<Record<SegmentId | 'x' | 'y', number>> | null, Partial<Record<SegmentId | 'x' | 'y', number>> | null] = [null, null];
@@ -171,6 +181,7 @@ export class Animator {
   hype = 0;
 
   update(m: Match): RenderFigure[] {
+    this.frame++;
     for (const e of m.events) {
       if ((e.type === 'hit' || e.type === 'counter' || e.type === 'groundHit') && e.side !== undefined) {
         const def = 1 - e.side;
@@ -180,6 +191,7 @@ export class Animator {
         if (e.type !== 'groundHit' && by?.kind === 'strike') {
           const cls = hitClass(by.move);
           this.react[def] = cls;
+          this.lastHit[def] = { cls, strength, at: this.frame };
           // Stöße sammeln; angewendet, bevor die Feder in diesem Tick zieht
           const imp = reactionImpulses(cls, strength);
           const acc = this.pending[def] ?? {};
@@ -232,7 +244,8 @@ export class Animator {
         }
         const goal = cur.trans.at(tg.pose);
         cur.trans.step();
-        cur.spring.step(goal ?? tg.pose, goal ? SPRINGS.guard : tg.spring);
+        if (tg.raw) cur.spring.snap(tg.pose);
+        else cur.spring.step(goal ?? tg.pose, goal ? SPRINGS.guard : tg.spring);
         // Der Anker ist die Position aus dem Spiel: nie verzögert (Treffer und Abstand stimmen so immer).
         cur.ax = tg.ax;
       }
@@ -425,6 +438,20 @@ export class Animator {
     return top === 0 ? [tops, bottoms] : [bottoms, tops];
   }
 
+  /** Die Gliederpuppe dieses Kämpfers: beim ersten Aufruf aus der gezeigten Haltung und dem letzten Treffer, dann je Bild ein Schritt. */
+  private doll(side: Side): Ragdoll {
+    let d = this.dolls[side];
+    if (!d) {
+      const h = this.lastHit[side];
+      // ohne frischen Treffer (z. B. Erschöpfung) sackt er nur weich zusammen
+      const hit = h && this.frame - h.at <= DOLL_HIT_WINDOW ? { cls: h.cls, strength: h.strength } : { cls: 'straight' as const, strength: 2 };
+      d = new Ragdoll(this.shown[side]?.spring.pose ?? POSES.down, hit);
+      this.dolls[side] = d;
+    }
+    d.step();
+    return d;
+  }
+
   private standing(m: Match, f: Fighter): Target {
     const stance = hunch(stanceFor(f), f.body);
     const mirror = f.facing;
@@ -441,10 +468,12 @@ export class Animator {
     const snapTurn = a.kind === 'strike' || a.kind === 'block' || a.kind === 'blockstun' || inClinch;
     const mk = (pose: Pose, spring: SpringParams = SPRINGS.guard): Target => ({ pose, ax: f.x, mirror, spring, ik, snapTurn, key: inClinch ? 'clinch' : 'stand' });
 
+    // Sturz (Niederschlag, K.o. im Stand): die Gliederpuppe übernimmt
+    const fall = (): Target => ({ ...mk(this.doll(f.side).pose(), SPRINGS.strike), raw: true });
     if (m.phase === 'over' && m.result) {
       const r = m.result;
       if (r.winner === f.side) return mk(POSES.victory, SPRINGS.idle);
-      if (r.winner !== null && (r.method === 'KO' || r.method === 'TKO')) return mk(fallPose(this.fallT[f.side]++, stance), SPRINGS.strike);
+      if (r.winner !== null && (r.method === 'KO' || r.method === 'TKO')) return fall();
       return mk(stance, SPRINGS.idle);
     }
     if (m.phase === 'knockdown' && m.knockdown) {
@@ -453,9 +482,10 @@ export class Animator {
         const left = KNOCKDOWN_TICKS - k.ticks;
         if (left < 30) return mk(lerpPose(POSES.sitUp, stance, ease(1 - left / 30)), SPRINGS.guard);
         if (left < 70) return mk(POSES.sitUp, SPRINGS.idle);
-        return mk(fallPose(k.ticks, stance), SPRINGS.strike);
+        return fall();
       }
     }
+    this.dolls[f.side] = null;
     switch (a.kind) {
       case 'strike':
         return mk(strikePose(base, a.move, a.frame, a.startup, a.total), SPRINGS.strike);
