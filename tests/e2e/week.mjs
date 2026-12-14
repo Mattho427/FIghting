@@ -1,6 +1,6 @@
 // Browser-Test Karrierewoche: node tests/e2e/week.mjs [url] [screenshot-ordner]
 // Titel → neuer Kämpfer → Morgenmeldung → Stadt → Underground → Angebot zusagen → fünfmal Zuhause schlafen
-// (Montag bis Samstag) → Underground → Plakat → Gegenüberstellung → Kampf (Gegner-Gesundheit auf 0) → Ergebnis
+// (Montag bis Samstag; montags auf knapp essen, freitags erst wiegen und wieder normal essen) → Underground → Plakat → Gegenüberstellung → Kampf (Gegner-Gesundheit auf 0) → Ergebnis
 // → Stadt; neu laden → Platz 1 zeigt dieselbe Woche, denselben Tag und die Bilanz 1–0; keine Konsolenfehler.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -90,9 +90,36 @@ await expectScreen('hub', 'zurück in der Stadt');
 for (let d = 0; d < 5; d++) {
   if (d === 0) await page.evaluate(() => window.__game.screen.placeAt('home')); // danach steht man nach dem Aufwachen schon vor der Haustür
   else if (!(await page.evaluate(() => window.__game.screen.near === 'home'))) await fail(`Tag ${d + 1}: nicht vor der Haustür aufgewacht`);
+  if (d === 4) {
+    // Freitagabend: Wiegen im Hinterzimmer, erst du, dann der Gegner
+    await page.evaluate(() => window.__game.screen.placeAt('underground'));
+    await page.waitForTimeout(150);
+    await press('Enter');
+    await expectScreen('ranking', 'Underground am Freitag');
+    await press('Enter');
+    await expectScreen('weighin', 'Wiegen');
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${out}/week-weighin.png` });
+    const verdict = await page.evaluate(() => window.__game.screen.result?.verdict);
+    if (verdict !== 'made') await fail(`Wiegen: ${verdict} statt made`);
+    await press('Enter', 700);
+    if ((await state()).phase !== 'opp') await fail('Gegner nicht auf der Waage');
+    await press('Enter');
+    await expectScreen('ranking', 'nach dem Wiegen');
+    await press('Escape');
+    await expectScreen('hub', 'nach dem Wiegen in der Stadt');
+    await page.evaluate(() => window.__game.screen.placeAt('home'));
+  }
   await page.waitForTimeout(150);
   await press('Enter');
   await expectScreen('home', `Zuhause ${d + 1}`);
+  if (d === 0 || d === 4) {
+    // Montag: knapp essen, um das Limit zu machen; Freitag nach dem Wiegen: wieder normal essen
+    await press('ArrowDown'); await press('ArrowDown'); await press('Enter');
+    const diet = await page.evaluate(() => window.__game.ctx.slots[window.__game.ctx.active].career.diet);
+    if (diet !== (d === 0)) await fail(`Essen am Tag ${d + 1}: knapp=${diet}`);
+    await press('ArrowUp'); await press('ArrowUp');
+  }
   if (d === 0) await page.screenshot({ path: `${out}/week-home.png` });
   await press('Enter'); // Schlafen
   await expectScreen('morning', `Morgen ${d + 2}`);
