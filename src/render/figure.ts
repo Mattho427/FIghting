@@ -241,8 +241,8 @@ function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: numbe
   }
   if (gore > 0.02) {
     // Blut des Gegners auf den Knöcheln
-    oval(ctx, add(c, d, r * 0.45), r * 0.5, r * 0.8, rot);
-    ctx.fillStyle = `${GORE}${(0.75 * gore).toFixed(3)})`;
+    oval(ctx, add(c, d, r * 0.7), r * 0.32, r * 0.55, rot);
+    ctx.fillStyle = `${GORE}${(0.65 * gore).toFixed(3)})`;
     ctx.fill();
   }
 }
@@ -327,7 +327,7 @@ function drawFoot(ctx: CanvasRenderingContext2D, foot: Vec, toe: Vec, w: number,
   limb(ctx, heel, add(toe, d, 2), { w0: w * 1.15, wm: w * 1.05, w1: w * 0.8, mid: 0.35 }, { fill: p.skin, line: p.skinLine });
   if (gore > 0.02) {
     // Blut auf dem Spann
-    oval(ctx, lerp(foot, toe, 0.45), w * 0.7, w * 0.35, Math.atan2(d.y, d.x));
+    oval(ctx, lerp(foot, toe, 0.45), w * 0.48, w * 0.26, Math.atan2(d.y, d.x));
     ctx.fillStyle = `${GORE}${(0.7 * gore).toFixed(3)})`;
     ctx.fill();
   }

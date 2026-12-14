@@ -76,3 +76,18 @@ test('blut: wird an faust und fuß gezeichnet', () => {
   expect(fills({ handN: 1, handF: 0, footN: 0, footF: 0 }).length).toBe(1);
   expect(fills({ handN: 1, handF: 1, footN: 1, footF: 1 }).length).toBe(4);
 });
+
+test('blut: kleiner fleck auf den knöcheln, keine kappe über der faust', () => {
+  const o = STYLES.muaythai.outfit;
+  const sizes: number[] = [];
+  let last: number[] = [];
+  let style = '';
+  const ctx = new Proxy({} as CanvasRenderingContext2D, {
+    get: (_t, k: string) => (k === 'createLinearGradient' ? () => ({ addColorStop: () => {} }) : k === 'ellipse' ? (_x: number, _y: number, rx: number, ry: number) => { last = [rx, ry]; } : k === 'fill' ? () => { if (style.startsWith(GORE)) sizes.push(...last); } : () => {}),
+    set: (_t, k: string, v) => { if (k === 'fillStyle') style = typeof v === 'string' ? v : ''; return true; },
+  });
+  const look: FigureLook = { outfit: o, colors: { topColor: o.topColor, bottomColor: o.bottomColor, accent: o.accent }, state: { ...NEUTRAL, gore: { handN: 1, handF: 1, footN: 1, footF: 1 } } };
+  drawFigure(ctx, solvePose(STANCES.muaythai, 400, 600, 1), look);
+  expect(sizes.length).toBe(8);
+  expect(Math.max(...sizes)).toBeLessThanOrEqual(4.5);
+});
