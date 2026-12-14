@@ -1,6 +1,6 @@
 import { random } from '../core/rng';
 import { shade } from './color';
-import { LAMPS } from './light';
+import { LAMPS, drawHaze } from './light';
 import { bricks, cachedLayer, concrete, haze, lightPool, matFloor, rng, vignette } from './texture';
 
 export const VIEW_W = 1280;
@@ -454,6 +454,8 @@ export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fi
   }
 
   drawCrowd(ctx, t, hype, fill, lampLight, opts.view, opts.cheer ?? 0);
+  // Dunst und Staub im Licht, vor dem Publikum
+  drawHaze(ctx, t);
   // Absperrung: Holzbohlen auf Böcken
   ctx.fillStyle = '#2e2116';
   ctx.fillRect(0, 548, VIEW_W, 14);

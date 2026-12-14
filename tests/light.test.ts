@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { FLOOR_Y, VIEW_H } from '../src/render/arena';
-import { LAMPS, drawLampShadows, lampShadowAlpha, shadowPoint } from '../src/render/light';
+import { LAMPS, drawHaze, drawLampShadows, inCone, lampShadowAlpha, motes, shadowPoint } from '../src/render/light';
 import { PAIRS, STANCES } from '../src/render/poses';
 import { solvePose, type Joints, type Vec } from '../src/render/skeleton';
 import { fakeCtx } from './fakecanvas';
@@ -48,5 +48,40 @@ describe('lampenschatten', () => {
     drawLampShadows(f.ctx, solvePose(STANCES.boxing, 640, FLOOR_Y, 1));
     expect(f.calls.stroke).toBe(2);
     expect(f.calls.fill ?? 0).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('dunst und staub', () => {
+  test('staub: gleiche zeit, gleiches bild', () => {
+    expect(motes(500)).toEqual(motes(500));
+  });
+
+  test('staub: körner bewegen sich', () => {
+    expect(motes(0)).not.toEqual(motes(60));
+  });
+
+  test('staub: nur im kegel sichtbar', () => {
+    for (const t of [0, 333, 4000]) {
+      const all = motes(t);
+      expect(all.length).toBe(44);
+      for (const m of all) if (m.a > 0) expect(Math.max(...LAMPS.map((lx) => inCone(m.x, m.y, lx)))).toBeGreaterThan(0);
+      expect(all.filter((m) => m.a > 0).length).toBeGreaterThan(20);
+    }
+  });
+
+  test('staub: zur mitte heller', () => {
+    for (const lx of LAMPS) {
+      expect(inCone(lx, 300, lx)).toBeCloseTo(1);
+      expect(inCone(lx + 150, 300, lx)).toBeLessThan(inCone(lx + 40, 300, lx));
+      expect(inCone(lx + 400, 300, lx)).toBe(0);
+      expect(inCone(lx, 20, lx)).toBe(0);
+    }
+  });
+
+  test('dunst: im kegel beschnitten, wenige aufrufe', () => {
+    const f = fakeCtx();
+    drawHaze(f.ctx, 1234);
+    expect(f.calls.clip).toBe(1);
+    expect(f.draws()).toBeLessThanOrEqual(12);
   });
 });
