@@ -4,7 +4,7 @@ import { loadVolume, nextVolume, saveVolume, volumeLabel, type KeyValue } from '
 import { setSound, sound } from './audio/sound';
 import { KeyboardInput, WASD, isNavKey } from './core/input';
 import { FixedLoop } from './core/loop';
-import { PadMapper, textKeys, type PadState } from './core/pad';
+import { PadMapper, readPad, textKeys } from './core/pad';
 import { VirtualKeys } from './core/virtualkeys';
 import { VIEW_H, VIEW_W } from './render/arena';
 import { runGallery } from './render/gallery';
@@ -157,13 +157,8 @@ function start(): void {
 
   const pads = new PadMapper();
   let hadPad = false;
-  const readPad = (): PadState | null => {
-    const list = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
-    for (const p of list) if (p && p.connected !== false) return { buttons: p.buttons.map((b) => b.pressed), axes: [...p.axes] };
-    return null;
-  };
   const pollPad = () => {
-    const pad = readPad();
+    const pad = readPad(typeof navigator.getGamepads === 'function' ? () => navigator.getGamepads() : undefined);
     if (pad && !hadPad) toast = { text: 'Controller verbunden', until: performance.now() + 2000 };
     if (!pad && hadPad) toast = { text: 'Controller getrennt', until: performance.now() + 2000 };
     hadPad = !!pad;

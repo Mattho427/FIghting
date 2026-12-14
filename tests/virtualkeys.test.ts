@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { KeyboardInput } from '../src/core/input';
-import { PadMapper, textKeys, type PadState } from '../src/core/pad';
+import { PadMapper, readPad, textKeys, type PadState } from '../src/core/pad';
 import { VirtualKeys } from '../src/core/virtualkeys';
 
 function rig() {
@@ -111,5 +111,21 @@ describe('bildschirmtastatur', () => {
   });
   test('nichts geändert', () => {
     expect(textKeys(' Ki', ' Ki')).toEqual([]);
+  });
+});
+
+describe('pad lesen', () => {
+  const gp = (pressed: number[], axes = [0, 0]) => ({
+    connected: true, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) })),
+  });
+  test('erstes verbundenes pad', () => {
+    expect(readPad(() => [null, gp([0], [0.7, 0])])).toEqual({ buttons: gp([0]).buttons.map((b) => b.pressed), axes: [0.7, 0] });
+  });
+  test('ohne pad oder ohne api: null', () => {
+    expect(readPad(() => [null, null])).toBeNull();
+    expect(readPad(undefined)).toBeNull();
+  });
+  test('verbotene gamepad-api (eingebettet) wirft nicht', () => {
+    expect(readPad(() => { throw new Error('SecurityError'); })).toBeNull();
   });
 });

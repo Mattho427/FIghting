@@ -44,3 +44,18 @@ export function textKeys(before: string, after: string): { code: string; key: st
   for (const ch of b.slice(same)) out.push({ code: 'Unidentified', key: ch });
   return out;
 }
+
+interface RawPad { connected?: boolean; axes: readonly number[]; buttons: readonly { pressed: boolean }[] }
+
+/** Erstes verbundenes Gamepad; null ohne Pad, ohne API oder wenn die Seite (eingebettet) es nicht darf. */
+export function readPad(getPads: (() => ArrayLike<RawPad | null>) | undefined): PadState | null {
+  if (typeof getPads !== 'function') return null;
+  let list: ArrayLike<RawPad | null>;
+  try {
+    list = getPads() ?? [];
+  } catch {
+    return null;
+  }
+  for (const p of Array.from(list)) if (p && p.connected !== false) return { buttons: p.buttons.map((b) => b.pressed), axes: [...p.axes] };
+  return null;
+}
