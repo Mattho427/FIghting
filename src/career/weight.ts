@@ -18,6 +18,8 @@ export const DIET_ENERGY = 85;
 /** Normal essen: so schnell geht es zurück zum natürlichen Gewicht. */
 const GAIN_PER_NIGHT = 0.3;
 const LOSS_PER_NIGHT = 0.15;
+/** Weiter als so viel unter das natürliche Gewicht kommt man mit knappem Essen nicht (kg). */
+const MAX_DIET = 8;
 /** Über Nacht kommt so viel vom ausgeschwitzten Wasser zurück. */
 const REFILL = 0.75;
 
@@ -49,7 +51,7 @@ export function sauna(p: FighterProfile): void {
 /** Eine Nacht: essen (knapp oder normal) und trinken. `drankAll`: nach dem Wiegen kommt alles Wasser zurück. */
 export function nightWeight(p: FighterProfile, drankAll = false): void {
   const c = p.career;
-  if (c.diet) c.weight = r2(c.weight - DIET_LOSS);
+  if (c.diet) c.weight = r2(Math.max(Math.min(c.weight, naturalWeight(p) - MAX_DIET), c.weight - DIET_LOSS));
   else {
     const d = naturalWeight(p) - c.weight;
     c.weight = r2(c.weight + Math.max(-LOSS_PER_NIGHT, Math.min(GAIN_PER_NIGHT, d)));

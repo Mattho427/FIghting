@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { ROSTER, opponentById } from '../src/career/roster';
 import { createCareer } from '../src/career/state';
 import { ENERGY_COST, acceptOffer, beginDay, sleep, train } from '../src/career/week';
-import { SAUNA_ENERGY, SAUNA_WATER, naturalWeight, offerLimit, sauna, scaleWeight, weighIn } from '../src/career/weight';
+import { SAUNA_ENERGY, SAUNA_WATER, naturalWeight, nightWeight, offerLimit, sauna, scaleWeight, weighIn } from '../src/career/weight';
 import { trainFitness } from '../src/fitness/train';
 import { createProfile, defaultAppearance } from '../src/progress/profile';
 import type { FighterProfile } from '../src/progress/types';
@@ -265,4 +265,11 @@ describe('wiegen', () => {
     acceptOffer(p, 0);
     expect(weighIn(p)).not.toBeNull();
   });
+});
+
+test('knapp essen hat einen boden: höchstens 8 kg unter dem natürlichen gewicht', () => {
+  const p = fresh();
+  p.career.diet = true;
+  for (let i = 0; i < 60; i++) nightWeight(p);
+  expect(p.career.weight).toBeCloseTo(naturalWeight(p) - 8, 2);
 });
