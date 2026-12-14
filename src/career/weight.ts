@@ -134,3 +134,15 @@ export function weighText(w: WeighIn, nickname: string): string {
   if (w.verdict === 'penalty') return `Du bringst ${kg(w.me)} kg auf die Waage, Limit ${kg(w.limit)}. „${nickname}“ verlangt einen Vorteil: Du gehst müde in den Ring.`;
   return `Du bringst ${kg(w.me)} kg auf die Waage, Limit ${kg(w.limit)}: gemacht.`;
 }
+
+/** Kilogramm mit einer Nachkommastelle und Komma: „73,5“. */
+export function kgText(v: number): string {
+  return v.toFixed(1).replace('.', ',');
+}
+
+/** „Limit 73,5 kg · du 75,0 (noch −1,5)“ für Angebote, Zuhause und Morgenmeldung. */
+export function limitText(p: FighterProfile, limit: number): string {
+  const me = scaleWeight(p.career);
+  const need = me - limit;
+  return `Limit ${kgText(limit)} kg · du ${kgText(me)}${need > 0.05 ? ` (noch −${kgText(need)})` : ' (drunter)'}`;
+}

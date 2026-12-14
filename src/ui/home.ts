@@ -1,5 +1,6 @@
 import type { KeyboardInput } from '../core/input';
 import { sleep } from '../career/week';
+import { DIET_ENERGY, kgText, limitText, scaleWeight } from '../career/weight';
 import { VIEW_W } from '../render/arena';
 import { HOME_FLOOR, drawHomeScene } from '../render/homeScene';
 import { text } from '../render/hud';
@@ -12,9 +13,9 @@ import { MorningScreen } from './morning';
 import type { Screen } from './screens';
 import { ACCENT, UI_FONT, playerLook, confirmBox, drawFighterIdle, footer, inRect, panel, wrap, type Rect } from './widgets';
 
-const ITEMS = ['Schlafen', 'Spind', 'Zurück in die Stadt'] as const;
+const ITEMS = ['Schlafen', 'Spind', 'Essen', 'Zurück in die Stadt'] as const;
 
-/** Die eigene Wohnung: Bett (Tag beenden), Spind, Kalender. */
+/** Die eigene Wohnung: Bett (Tag beenden), Spind, Essen (normal/knapp), Kalender. */
 export class HomeScreen implements Screen {
   readonly name = 'home';
   private index: number;
@@ -30,7 +31,7 @@ export class HomeScreen implements Screen {
   }
 
   private itemRect(i: number): Rect {
-    return { x: 60, y: 170 + i * 66, w: 400, h: 56 };
+    return { x: 60, y: 150 + i * 62, w: 400, h: 54 };
   }
 
   private doSleep(): Screen {
@@ -49,6 +50,12 @@ export class HomeScreen implements Screen {
       return this.doSleep();
     }
     if (i === 1) return new LockerScreen(this.ctx, () => new HomeScreen(this.ctx, this.back, 1));
+    if (i === 2) {
+      const c = activeProfile(this.ctx).career;
+      c.diet = !c.diet;
+      void this.ctx.save();
+      return null;
+    }
     return this.back();
   }
 
@@ -84,7 +91,19 @@ export class HomeScreen implements Screen {
     const c = activeProfile(this.ctx).career;
     if (i === 0) return `Tag beenden · morgen ${c.recovery[0] ?? 100} Energie`;
     if (i === 1) return 'Werte, Techniken, Aussehen';
+    if (i === 2) return c.diet ? `abnehmen · morgens höchstens ${DIET_ENERGY} Energie · Enter: wieder normal` : 'Gewicht halten · Enter: knapp essen zum Abnehmen';
     return 'Raus auf die Straße';
+  }
+
+  /** Gewicht, Wasser und (mit Kampf) das Limit. */
+  private drawWeight(ctx: CanvasRenderingContext2D, r: Rect): void {
+    const c = activeProfile(this.ctx).career;
+    panel(ctx, r, false, 0.94);
+    const water = c.water >= 0.05 ? ` · ${kgText(c.water)} kg ausgeschwitzt` : '';
+    text(ctx, `Gewicht ${kgText(scaleWeight(c))} kg${water}`, r.x + 16, r.y + 20, 14, '#e0e0e0', 'left', UI_FONT, false);
+    const b = c.booked;
+    const line = b ? `${limitText(activeProfile(this.ctx), b.limit)} · Wiegen Freitagabend` : 'Kein Kampf zugesagt – kein Limit.';
+    text(ctx, line, r.x + 16, r.y + 44, 13, b ? '#ffca28' : '#9e9e9e', 'left', UI_FONT, false);
   }
 
   /** Kleine Übersicht: was das Fitnessstudio aufbaut. */
@@ -121,12 +140,14 @@ export class HomeScreen implements Screen {
       const r = this.itemRect(i);
       const sel = i === this.index;
       panel(ctx, r, sel, 0.85);
-      text(ctx, ITEMS[i], r.x + 18, r.y + 22, 24, sel ? '#ffffff' : '#cfcfcf', 'left');
+      const label = i === 2 ? `Essen: ${c.diet ? 'knapp' : 'normal'}` : ITEMS[i];
+      text(ctx, label, r.x + 18, r.y + 22, 24, sel ? '#ffffff' : '#cfcfcf', 'left');
       text(ctx, this.hint(i), r.x + 18, r.y + 44, 13, '#bdbdbd', 'left', UI_FONT, false);
     }
-    this.drawFitness(ctx, { x: 60, y: 452, w: 400, h: 96 });
-    if (fightTonight(c) && c.booked?.started) text(ctx, 'Dein abgebrochener Kampf zählt als Aufgabe.', VIEW_W / 2, 400, 22, '#ffb74d');
-    else if (fightTonight(c)) text(ctx, 'Heute Abend ist dein Kampf – geh ins Underground!', VIEW_W / 2, 400, 22, '#ffca28');
+    this.drawFitness(ctx, { x: 60, y: 408, w: 400, h: 96 });
+    this.drawWeight(ctx, { x: 60, y: 512, w: 400, h: 64 });
+    if (fightTonight(c) && c.booked?.started) text(ctx, 'Dein abgebrochener Kampf zählt als Aufgabe.', VIEW_W / 2, 610, 22, '#ffb74d');
+    else if (fightTonight(c)) text(ctx, 'Heute Abend ist dein Kampf – geh ins Underground!', VIEW_W / 2, 610, 22, '#ffca28');
     footer(ctx, '↑/↓ wählen · Enter los · Esc zurück in die Stadt');
     if (this._confirming) confirmBox(ctx, 'Du verpasst deinen Kampf!', 'Trotzdem schlafen? Enter ja · Esc nein');
   }

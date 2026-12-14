@@ -6,6 +6,7 @@ import { VIEW_W } from '../render/arena';
 import { drawHomeScene } from '../render/homeScene';
 import { text } from '../render/hud';
 import { drawEnergy, offerText } from './careerWidgets';
+import { limitText } from '../career/weight';
 import { activeProfile, type GameContext } from './context';
 import type { Screen } from './screens';
 import { ACCENT, UI_FONT, footer, panel, wrapText } from './widgets';
@@ -63,12 +64,17 @@ export class MorningScreen implements Screen {
       y += 28;
       for (const o of c.offers) {
         text(ctx, offerText(p, o), r.x + 40, y, 16, '#ffffff', 'left', UI_FONT, false);
+        y += 20;
+        text(ctx, limitText(p, o.limit), r.x + 56, y, 14, '#ffca28', 'left', UI_FONT, false);
         y += 24;
       }
       text(ctx, 'Zusagen oder absagen im Underground – bis Freitag.', r.x + 40, y, 14, '#bdbdbd', 'left', UI_FONT, false);
     } else if (c.booked && weekdayOf(c) <= FIGHT_DAY) {
       const opp = opponentById(c.booked.opponent);
       text(ctx, `Samstag: dein Kampf gegen „${opp?.nickname ?? '?'}“.`, r.x + 40, y, 18, '#ffca28', 'left');
+      if (!c.booked.weighIn && weekdayOf(c) < FIGHT_DAY) {
+        text(ctx, `${limitText(p, c.booked.limit)} · Wiegen Freitagabend`, r.x + 40, y + 26, 15, '#ffffff', 'left', UI_FONT, false);
+      }
     }
     footer(ctx, 'Enter weiter');
   }

@@ -1,5 +1,6 @@
 import type { KeyboardInput } from '../core/input';
 import { energyFactor } from '../career/week';
+import { SAUNA_ENERGY, SAUNA_WATER, kgText, sauna, scaleWeight } from '../career/weight';
 import { BODO } from '../fitness/coach';
 import { FITNESS_INTRO, beatGap, createSession, type FitnessKind, type FitnessSession } from '../fitness/sessions';
 import { FITNESS_CAP, FITNESS_ENERGY, trainFitness, type FitnessGain } from '../fitness/train';
@@ -17,7 +18,7 @@ import { tiredLine } from './session';
 import { UI_FONT, footer, inRect, panel, pick, playerLook, speech, wrap, type Rect } from './widgets';
 
 export type FitnessMode = 'menu' | 'lift' | 'run' | 'result';
-const ITEMS = 3;
+const ITEMS = 4;
 const SIGN = FITNESS_SIGN;
 /** So viele Pixel pro Tick wandern die Takt-Marken auf die Trefferlinie zu. */
 const LANE_SPEED = 5;
@@ -68,11 +69,11 @@ export class FitnessScreen implements Screen {
   }
 
   private itemRect(i: number): Rect {
-    return { x: 60, y: 190 + i * 76, w: 420, h: 62 };
+    return { x: 60, y: 170 + i * 64, w: 420, h: 56 };
   }
 
   private label(i: number): string {
-    return ['Krafttraining', 'Kardio', 'Zurück'][i];
+    return ['Krafttraining', 'Kardio', 'Sauna', 'Zurück'][i];
   }
 
   private start(kind: FitnessKind): void {
@@ -87,7 +88,13 @@ export class FitnessScreen implements Screen {
   private choose(i: number): Screen | null {
     if (i === 0) this.start('lift');
     else if (i === 1) this.start('run');
-    else return this.back();
+    else if (i === 2) {
+      // Sauna: Wasser ausschwitzen fürs Wiegen, kein Training
+      const p = activeProfile(this.ctx);
+      sauna(p);
+      void this.ctx.save();
+      this.line = `Gut geschwitzt. Die Waage zeigt jetzt ${kgText(scaleWeight(p.career))} kg. Trink nicht zu viel.`;
+    } else return this.back();
     return null;
   }
 
@@ -357,8 +364,9 @@ export class FitnessScreen implements Screen {
       const sel = i === this.index;
       panel(ctx, r, sel, 0.82);
       text(ctx, this.label(i), r.x + 18, r.y + r.h / 2 + 1, 24, sel ? '#ffffff' : '#cfcfcf', 'left');
-      if (i < 2) text(ctx, i === 0 ? `${STAT_LABELS.power} + Muskeln · ${FITNESS_ENERGY} Energie` : `Kondition · ${FITNESS_ENERGY} Energie`,
-        r.x + r.w - 14, r.y + r.h / 2 + 1, 14, '#9e9e9e', 'right', UI_FONT, false);
+      const sub = [`${STAT_LABELS.power} + Muskeln · ${FITNESS_ENERGY} Energie`, `Kondition · ${FITNESS_ENERGY} Energie`,
+        `−${kgText(SAUNA_WATER)} kg Wasser · ${SAUNA_ENERGY} Energie`][i];
+      if (sub) text(ctx, sub, r.x + r.w - 14, r.y + r.h / 2 + 1, 14, '#9e9e9e', 'right', UI_FONT, false);
     }
     this.drawStats(ctx, { x: 60, y: 430, w: 420, h: 136 });
     const factor = energyFactor(p.career.energy);
