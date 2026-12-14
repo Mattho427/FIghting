@@ -74,6 +74,18 @@ describe('erster abend', () => {
     driveTo(l, 'clinch');
   });
 
+  test('sprawl: wer zurückweicht, bekommt trotzdem wieder einen schuss (kein hängenbleiben)', () => {
+    const l = make();
+    driveTo(l, 'sprawl');
+    hold(l, 240, intent({ left: true }));
+    let shots = 0;
+    for (let i = 0; i < 2000; i++) {
+      l.step(intent());
+      shots += l.match.events.filter((e: MatchEvent) => (e.type === 'takedown' || e.type === 'sprawl') && e.side !== undefined).length;
+    }
+    expect(shots).toBeGreaterThanOrEqual(2);
+  });
+
   test('clinch, lösen, eigener takedown, aufstehen', () => {
     const l = make();
     driveTo(l, 'breakClinch');

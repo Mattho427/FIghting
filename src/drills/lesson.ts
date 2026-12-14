@@ -171,12 +171,16 @@ export class Lesson extends DrillBase<'lesson'> {
       return this.partnerKeys.intent();
     }
     if (id === 'sprawl' && this.shootAt >= 0) {
+      // Erst ran, dann abtauchen: aus der Ferne schießt er nicht (sonst ginge der Schuss ins Leere).
+      if (this.dist > 124) {
+        this.shootAt = Math.max(this.shootAt, this.tick + SHOOT_TELL + 1);
+        return this.partnerKeys.intent({ [toward]: true });
+      }
       if (this.tick >= this.shootAt) {
         this.shootAt = -1;
         return this.partnerKeys.intent({ down: true }, ['grab']);
       }
       if (this.tick >= this.shootAt - SHOOT_TELL) return this.partnerKeys.intent({ down: true });
-      if (this.dist > 124) return this.partnerKeys.intent({ [toward]: true });
       return this.partnerKeys.intent();
     }
     // Bei den eigenen Schlägen kommt der Trainer nach, wenn du zu weit weg stehst.
@@ -224,6 +228,7 @@ export class Lesson extends DrillBase<'lesson'> {
         this.count();
         if (this.nextAt < 0) this.resetAt = this.tick + 45;
       }
+      if (id === 'sprawl' && e.type === 'whiff' && e.side === 1 && this.shootAt < 0) this.resetAt = this.tick + 40;
       if (id === 'sprawl' && e.type === 'takedown' && e.side === 1) {
         this.say(TOO_LATE, 150);
         this.resetAt = this.tick + RESET_TICKS;
