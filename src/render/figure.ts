@@ -30,10 +30,12 @@ export interface FigureLook {
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 /** Aussehen aus dem Kampfzustand: müde → verschwitzt, angeschlagen → gerötet. */
-export function fightLook(f: { stamina: number; health: number; swell?: number; cut?: number; leg?: number }): { sweat: number; bruise: number; cut: number; legRed: number } {
+export function fightLook(f: { stamina: number; health: number; swell?: number; cut?: number; leg?: number }, round = 1): { sweat: number; bruise: number; cut: number; legRed: number } {
   // Schwellung im Gesicht kommt vor allem aus Kopftreffern (swell), etwas auch aus dem Gesamtschaden
+  // Schweiß sammelt sich über die Runden: ab Runde 2 bleibt die Haut nass, auch wenn die Luft wieder da ist
+  const wet = Math.min(0.6, Math.max(0, round - 1) * 0.18);
   return {
-    sweat: clamp01(1 - f.stamina / 100),
+    sweat: clamp01(Math.max(wet, 1 - f.stamina / 100)),
     bruise: clamp01(Math.max((f.swell ?? 0) / 100, (100 - f.health) / 200)),
     cut: clamp01((f.cut ?? 0) / 100),
     legRed: clamp01((f.leg ?? 0) / 100),
@@ -45,6 +47,21 @@ export function tensed(s: LimbShape, t: number, dent = 0): LimbShape {
   if (t <= 0 && dent <= 0) return s;
   return { ...s, wm: s.wm * (1 + 0.08 * t) * (1 - 0.1 * dent), bulge: s.bulge === undefined ? undefined : s.bulge * (1 + 0.6 * t) };
 }
+
+/** Haut, die sich vor Anstrengung rötet (flush 0..1). */
+export function flushed(skin: string, flush: number): string {
+  return flush <= 0 ? skin : mix(skin, '#c4553f', 0.14 * Math.min(1, flush));
+}
+
+/** Wie deutlich sich Muskeln abzeichnen (0..1): mit dem Muskelwert, stärker angespannt. */
+export function definition(muscle: number, tense: number): number {
+  return clamp01((Math.max(0, muscle) / 100) * (0.6 + 0.4 * clamp01(tense)));
+}
+
+/** Darunter zeichnet sich nichts ab. */
+const DEFINITION_MIN = 0.15;
+/** Ab diesem Muskelwert tritt bei Anspannung eine Ader am Unterarm hervor. */
+const VEIN_MUSCLE = 40;
 
 /** Rötung auf der Haut (Treffer, Blocks). */
 /** Farbe der Bandagen an Handgelenk und Knöcheln. */
@@ -133,8 +150,11 @@ function palette(look: FigureLook, far: boolean): Palette {
   const o = look.outfit;
   const topColor = look.colors.topColor;
   const bottomColor = o.bottom === 'singlet' ? topColor : look.colors.bottomColor;
+  // im Kampf rötet sich die Haut mit Anstrengung und Erschöpfung
+  const st = look.state;
+  const skin = st ? flushed(o.skin, clamp01(0.5 * (look.sweat ?? 0) + 0.35 * st.effort)) : o.skin;
   return {
-    skin: tint(o.skin),
+    skin: tint(skin),
     skinLine: shade(o.skin, 0.45 * f),
     top: tint(topColor),
     topLine: shade(topColor, 0.4 * f),
@@ -240,6 +260,17 @@ function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
     const { n } = frame(j.shoulder, elbow);
     crease(ctx, lerp(j.shoulder, elbow, 0.3), add(lerp(j.shoulder, elbow, 0.5), n, front * W.uArm * 0.42), lerp(j.shoulder, elbow, 0.72), mix(p.skin, '#ffffff', 0.3), 1.3 * t);
   }
+  if (st && sf < 0.5) {
+    // Muskeltrennung am Unterarm, bei Anspannung eine Ader
+    const def = definition(look.outfit.muscle ?? 0, t);
+    const { n } = frame(elbow, hand);
+    if (def >= DEFINITION_MIN) {
+      crease(ctx, add(lerp(elbow, hand, 0.12), n, front * W.fArm * 0.2), add(lerp(elbow, hand, 0.35), n, front * W.fArm * 0.36), lerp(elbow, hand, 0.66), `rgba(60,30,20,${(0.32 * def).toFixed(3)})`, 1.1);
+    }
+    if ((look.outfit.muscle ?? 0) >= VEIN_MUSCLE && t > 0.5) {
+      crease(ctx, add(lerp(elbow, hand, 0.3), n, -front * W.fArm * 0.15), add(lerp(elbow, hand, 0.5), n, -front * W.fArm * 0.3), add(lerp(elbow, hand, 0.75), n, -front * W.fArm * 0.1), mix(p.skin, '#5a6c9a', 0.35), 1);
+    }
+  }
   if (st && st.arms > 0.02 && sf < 0.5) {
     // vom Blocken gerötete Unterarme
     oval(ctx, lerp(elbow, hand, 0.5), W.fArm * 0.75, W.fArm * 0.42, Math.atan2(hand.y - elbow.y, hand.x - elbow.x));
@@ -313,6 +344,21 @@ function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
     oval(ctx, lerp(j.pelvis, knee, (ct + 1) / 2), W.thigh * 0.6, W.thigh * 0.42, Math.atan2(knee.y - j.pelvis.y, knee.x - j.pelvis.x));
     ctx.fillStyle = red(0.45 * redness);
     ctx.fill();
+  }
+  if (st) {
+    // Muskeltrennung: Wade hinten, Oberschenkel über dem Knie (nur auf nackter Haut)
+    const def = definition(look.outfit.muscle ?? 0, t);
+    if (def >= DEFINITION_MIN) {
+      const line = `rgba(60,30,20,${(0.3 * def).toFixed(3)})`;
+      if (cs === 0) {
+        const { n } = frame(knee, foot);
+        crease(ctx, add(lerp(knee, foot, 0.12), n, BACK(j) * W.shin * 0.3), add(lerp(knee, foot, 0.3), n, BACK(j) * W.shin * 0.12), lerp(knee, foot, 0.55), line, 1.1);
+      }
+      if (ct < 0.85) {
+        const { n } = frame(j.pelvis, knee);
+        crease(ctx, add(lerp(j.pelvis, knee, 0.72), n, FRONT(j) * W.thigh * 0.1), add(lerp(j.pelvis, knee, 0.84), n, FRONT(j) * W.thigh * 0.38), add(lerp(j.pelvis, knee, 0.94), n, FRONT(j) * W.thigh * 0.2), line, 1.1);
+      }
+    }
   }
   // Kniescheibe
   oval(ctx, add(knee, frame(j.pelvis, knee).n, FRONT(j) * W.shin * 0.35), 3, 3.6, 0);

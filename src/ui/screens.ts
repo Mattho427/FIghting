@@ -491,7 +491,7 @@ export class FightScreen implements Screen {
   /** Aussehen eines Kämpfers ohne das, was sich je Bild ändert (Aufblitzen, Bild-Zustand). */
   private lookOf(side: Side): FigureLook {
     const fighter = this.match.fighters[side];
-    return { outfit: fighter.style.outfit, colors: fighter.colors, accessories: this.setup.accessories?.[side], ...fightLook(fighter), mouthguard: fighter.colors.accent };
+    return { outfit: fighter.style.outfit, colors: fighter.colors, accessories: this.setup.accessories?.[side], ...fightLook(fighter, this.match.round), mouthguard: fighter.colors.accent };
   }
 
   /** Animationsschritte bisher (die K.o.-Zeitlupe macht nur jeden dritten Tick einen). */
@@ -716,7 +716,7 @@ export class FightScreen implements Screen {
 
     this.hud.looks = [0, 1].map((i) => {
       const f = m.fighters[i];
-      return { outfit: f.style.outfit, colors: f.colors, ...fightLook(f) };
+      return { outfit: f.style.outfit, colors: f.colors, ...fightLook(f, m.round) };
     }) as [FigureLook, FigureLook];
     drawHud(ctx, m, this.hud, 0);
     for (const p of this.popups) {
