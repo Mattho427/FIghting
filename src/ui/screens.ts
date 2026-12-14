@@ -2,8 +2,8 @@ import { cuesFor } from '../audio/cues';
 import { sound } from '../audio/sound';
 import { AiController } from '../ai/ai';
 import type { Intent, KeyboardInput } from '../core/input';
-import { Animator, drawTurned } from '../render/animator';
-import { Camera, toScreen, visibleX } from '../render/camera';
+import { Animator, drawTurned, type RenderFigure } from '../render/animator';
+import { Camera, toScreen, visibleX, type View } from '../render/camera';
 import { Ropes } from '../render/ropes';
 import { Fx, bloodDrops, impactY } from '../render/fx';
 import { hitClass } from '../render/motion/reaction';
@@ -12,6 +12,7 @@ import { renderAlpha } from '../core/loop';
 import { FLOOR_Y, VIEW_H, VIEW_W, drawArena, drawShadow } from '../render/arena';
 import { Flashes, drawLampShadows } from '../render/light';
 import { Trails, drawTrails } from '../render/motion/trail';
+import { REPLAY_AFTER, REPLAY_BEFORE, REPLAY_TICKS, Recorder, replayView, type ReplayFrame } from './replay';
 import type { Accessory } from '../render/accessories';
 import { drawFigure, fightLook, type FigureLook } from '../render/figure';
 import { Referee } from '../render/referee';
@@ -238,6 +239,13 @@ export class FightScreen implements Screen {
   private stop = 0;
   /** In diesem Tick stand alles still (dann kein neuer Animationsschritt, kein Zwischenbild). */
   private frozen = false;
+  /** Aufzeichnung für die K.o.-Wiederholung (nur in der Arena, nicht im Sparring). */
+  private recorder = new Recorder();
+  /** Wer beim K.o. getroffen wurde (dorthin schaut die Wiederholung). */
+  private koLoser: Side = 1;
+  /** Die laufende Wiederholung; `done`, sobald sie gezeigt (oder übersprungen) wurde. */
+  private replay: { frames: ReplayFrame[]; t: number; shown: number; history: FigureHistory; trails: Trails; fx: Fx } | null = null;
+  private replayDone = false;
   /** K.o.-Zeitlupe: verbleibende Bildschirm-Ticks und Phase (0 = Animationsschritt). */
   private slowTicks = 0;
   /** 0..1: wie sehr die vordere Reihe gerade aufspringt (harter Treffer, Niederschlag). */
@@ -280,6 +288,15 @@ export class FightScreen implements Screen {
   tick(input: KeyboardInput): Screen | null {
     const keys = input.consumeKeys();
     const m = this.match;
+    if (this.replay) {
+      // Wiederholung: Enter, Leertaste oder Esc überspringen
+      input.sample();
+      if (keys.has('Enter') || keys.has('Space') || keys.has('Escape')) return this.leave();
+      this.replay.t++;
+      this.stepReplay();
+      if (this.replay.t >= REPLAY_TICKS) return this.leave();
+      return null;
+    }
     if (this.paused) {
       input.sample();
       if (keys.has('Escape')) this.paused = false;
@@ -339,8 +356,59 @@ export class FightScreen implements Screen {
     return null;
   }
 
-  private finish(): Screen {
+  /** Kampf vorbei: nach einem K.o. in der Arena zuerst die Wiederholung, dann das Ergebnis. */
+  private finish(): Screen | null {
+    if (this.records && this.recorder.marked && !this.replayDone) {
+      this.replayDone = true;
+      const frames = this.recorder.clip(REPLAY_BEFORE, REPLAY_AFTER);
+      if (frames.length > 0) {
+        this.replay = { frames, t: 0, shown: -1, history: new FigureHistory(), trails: new Trails(), fx: new Fx() };
+        this.stepReplay();
+        return null;
+      }
+    }
+    return this.leave();
+  }
+
+  private leave(): Screen {
+    this.replay = null;
     return this.mode === 'sparring' || this.mode === 'career' ? this.setup.onEnd(this.match) : new ResultScreen(this);
+  }
+
+  /** Nimmt auf? Nur in der Arena und nicht im Sparring. */
+  private get records(): boolean {
+    return !this.setup.scene && this.mode !== 'sparring';
+  }
+
+  /** Läuft gerade die K.o.-Wiederholung? */
+  get replaying(): boolean {
+    return this.replay !== null;
+  }
+
+  /** Halb so schnell: alle zwei Bildschirm-Ticks ein aufgezeichneter Schritt. */
+  private stepReplay(): void {
+    const r = this.replay;
+    if (!r) return;
+    const idx = Math.min(r.frames.length - 1, Math.floor(r.t / 2));
+    if (idx !== r.shown) {
+      r.shown = idx;
+      const fr = r.frames[idx];
+      r.history.push(fr.figs, idx);
+      const seen = new Set<number>();
+      for (const f of fr.figs) {
+        if (seen.has(f.side)) continue;
+        seen.add(f.side);
+        r.trails.push(f.side, solvePose(f.pose, f.ax, f.ay, f.mirror));
+      }
+      for (const i of fr.impacts) r.fx.impact(i.x, i.y, i.strength, i.counter);
+    }
+    r.fx.step(0.5);
+  }
+
+  /** Aussehen eines Kämpfers ohne das, was sich je Bild ändert (Aufblitzen, Bild-Zustand). */
+  private lookOf(side: Side): FigureLook {
+    const fighter = this.match.fighters[side];
+    return { outfit: fighter.style.outfit, colors: fighter.colors, accessories: this.setup.accessories?.[side], ...fightLook(fighter), mouthguard: fighter.colors.accent };
   }
 
   /** Animationsschritte bisher (die K.o.-Zeitlupe macht nur jeden dritten Tick einen). */
@@ -397,6 +465,7 @@ export class FightScreen implements Screen {
         const hx = def.x + def.facing * 14;
         const hy = FLOOR_Y - impactY(cls);
         this.fx.impact(hx, hy, strength, counter);
+        if (this.records) this.recorder.impact(hx, hy, strength, counter);
         if (strength >= 4 || counter) this.camera.kick(0.05);
         if (strength >= 4) this._cheer = 1;
         const head = cls === 'straight' || cls === 'hook';
@@ -416,6 +485,10 @@ export class FightScreen implements Screen {
         else if (e.text) this.popup(e.text, def.x, FLOOR_Y - 230, 26, '#ffeb3b', 50, true);
       }
       if (e.type === 'knockdown') this._cheer = 1;
+      if (e.type === 'ko' && this.records) {
+        this.recorder.mark();
+        this.koLoser = e.side === undefined ? 1 : ((1 - e.side) as Side);
+      }
       if (e.type === 'whiff' && e.text) this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y - 230, 22, '#90caf9', 40, true);
       if (e.type === 'doctor' && m.phase === 'roundBreak') this.doctorRound = m.round;
       // in der Pause sagt es das Pausenbild, keine zweite große Einblendung
@@ -444,47 +517,100 @@ export class FightScreen implements Screen {
     this._cheer *= Math.pow(0.9, dt);
   }
 
+  /**
+   * Die Welt: Halle (oder Szene), Schatten, Spuren, Kämpfer, Seile, Funken. Kampf und Wiederholung zeichnen damit;
+   * `live` fügt Ringrichter und Blitzlichter hinzu, `tilt` kippt das Bild (Grad).
+   */
+  private drawWorld(ctx: CanvasRenderingContext2D, w: { view: View; figs: RenderFigure[]; looks: [FigureLook, FigureLook]; trails: Trails; fx: Fx; live: boolean; tilt: number; lying: boolean }): void {
+    const m = this.match;
+    if (w.tilt !== 0) {
+      ctx.translate(VIEW_W / 2, VIEW_H / 2);
+      ctx.rotate((w.tilt * Math.PI) / 180);
+      ctx.translate(-VIEW_W / 2, -VIEW_H / 2);
+    }
+    this.camera.apply(ctx, w.view);
+    if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
+    else {
+      drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill, { view: visibleX(w.view), cheer: this._cheer });
+      if (w.live) this.flashes.draw(ctx);
+      this.ropes.drawBack(ctx);
+    }
+    w.fx.drawFloor(ctx);
+    // hinter den Kämpfern: zuerst zeichnen
+    if (w.live) this.referee?.draw(ctx);
+    const xs = new Set<number>();
+    for (const f of w.figs) {
+      if (xs.has(f.side)) continue;
+      xs.add(f.side);
+      drawShadow(ctx, f.ax + f.pose.x * f.mirror, w.lying ? 70 : 38);
+      // Schatten von den Lampen (nur in der Arena; Szenen haben eigenes Licht)
+      if (!this.setup.scene) drawLampShadows(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror));
+    }
+    const trailed = new Set<number>();
+    for (const f of w.figs) {
+      const look: FigureLook = { ...w.looks[f.side], flash: f.flash, state: f.state };
+      // Wischspur schneller Schläge hinter der Figur
+      if (!trailed.has(f.side)) {
+        trailed.add(f.side);
+        drawTrails(ctx, w.trails, f.side, look);
+      }
+      drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), look, f.part));
+    }
+    if (!this.setup.scene) this.ropes.drawFront(ctx);
+    w.fx.draw(ctx);
+    ctx.globalAlpha = 1;
+  }
+
+  /** K.o.-Wiederholung: tief, nah und gekippt, mit Balken, entsättigt. */
+  private drawReplay(ctx: CanvasRenderingContext2D): void {
+    const r = this.replay!;
+    const alpha = Math.min(1, ((r.t % 2) + renderAlpha()) / 2);
+    const figs = r.history.at(alpha);
+    // die Kamera hängt am Kopf des Getroffenen im Moment des K.o. und fährt langsam heran
+    const anchor = r.frames[Math.min(REPLAY_BEFORE, r.frames.length - 1)];
+    const v = replayView(anchor, r.t / REPLAY_TICKS, this.koLoser);
+    const hw = VIEW_W / 2 / v.zoom;
+    const hh = (VIEW_H / 2 - 70) / v.zoom;
+    const view: View = {
+      cx: Math.max(hw, Math.min(VIEW_W - hw, v.cx)),
+      cy: Math.max(hh, Math.min(VIEW_H - hh, v.cy)),
+      zoom: v.zoom,
+    };
+    const looks = r.frames[Math.min(r.shown, r.frames.length - 1)].looks;
+    ctx.save();
+    this.drawWorld(ctx, { view, figs, looks, trails: r.trails, fx: r.fx, live: false, tilt: v.tilt, lying: false });
+    ctx.restore();
+    ctx.fillStyle = 'rgba(30, 40, 55, 0.22)';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, VIEW_W, 70);
+    ctx.fillRect(0, VIEW_H - 70, VIEW_W, 70);
+    if (Math.floor(r.t / 20) % 2 === 0) {
+      ctx.fillStyle = '#e53935';
+      ctx.beginPath();
+      ctx.arc(48, 35, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    text(ctx, 'WIEDERHOLUNG', 68, 35, 30, '#ffffff', 'left');
+    text(ctx, 'ENTER überspringen', VIEW_W - 24, VIEW_H - 35, 20, '#bdbdbd', 'right', UI);
+  }
+
   draw(ctx: CanvasRenderingContext2D): void {
     const m = this.match;
+    if (this.replay) {
+      this.drawReplay(ctx);
+      return;
+    }
     ctx.save();
     if (this.anim.shake > 0.5) ctx.translate((Math.random() - 0.5) * this.anim.shake, (Math.random() - 0.5) * this.anim.shake);
     // in der K.o.-Zeitlupe läuft ein Zwischenbild über drei Bildschirm-Ticks
     // im Trefferstopp das aktuelle Bild ohne Zwischenbild
     const alpha = this.frozen ? 1 : (this.slowPhase + renderAlpha()) / (this.slowTicks > 0 || this.slowPhase > 0 ? 3 : 1);
     const view = this.camera.at(alpha);
-    this.camera.apply(ctx, view);
-    if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
-    else {
-      drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill, { view: visibleX(view), cheer: this._cheer });
-      this.flashes.draw(ctx);
-      this.ropes.drawBack(ctx);
-    }
-    this.fx.drawFloor(ctx);
-    // hinter den Kämpfern: zuerst zeichnen
-    this.referee?.draw(ctx);
-    const figs = this.history.at(alpha);
-    const xs = new Set<number>();
-    for (const f of figs) {
-      if (xs.has(f.side)) continue;
-      xs.add(f.side);
-      drawShadow(ctx, f.ax + f.pose.x * f.mirror, m.phase === 'ground' || m.phase === 'submission' ? 70 : 38);
-      // Schatten von den Lampen (nur in der Arena; Szenen haben eigenes Licht)
-      if (!this.setup.scene) drawLampShadows(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror));
-    }
-    const trailed = new Set<number>();
-    for (const f of figs) {
-      const fighter = m.fighters[f.side];
-      const look: FigureLook = { outfit: fighter.style.outfit, colors: fighter.colors, flash: f.flash, accessories: this.setup.accessories?.[f.side], ...fightLook(fighter), state: f.state, mouthguard: fighter.colors.accent };
-      // Wischspur schneller Schläge hinter der Figur
-      if (!trailed.has(f.side)) {
-        trailed.add(f.side);
-        drawTrails(ctx, this.trails, f.side, look);
-      }
-      drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), look, f.part));
-    }
-    if (!this.setup.scene) this.ropes.drawFront(ctx);
-    this.fx.draw(ctx);
-    ctx.globalAlpha = 1;
+    this.drawWorld(ctx, {
+      view, figs: this.history.at(alpha), looks: [this.lookOf(0), this.lookOf(1)], trails: this.trails, fx: this.fx,
+      live: true, tilt: 0, lying: m.phase === 'ground' || m.phase === 'submission',
+    });
     ctx.restore();
     this.flashes.drawGlow(ctx, VIEW_W, VIEW_H);
 
@@ -558,6 +684,7 @@ export class FightScreen implements Screen {
         seen.add(f.side);
         this.trails.push(f.side, solvePose(f.pose, f.ax, f.ay, f.mirror));
       }
+      if (this.records) this.recorder.record(figs, [this.lookOf(0), this.lookOf(1)]);
     }
     if (advanced) this.referee?.update(m);
     if (advanced) this.ropes.update([m.fighters[0].x, m.fighters[1].x], [0, 1].map((i) => m.knockdown?.downed === i));

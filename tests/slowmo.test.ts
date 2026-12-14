@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { endMatch } from '../src/sim/outcome';
 import { FightScreen, quickSetup, type Screen } from '../src/ui/screens';
 import { FakeKeys, step } from './uikeys';
+import { REPLAY_TICKS } from '../src/ui/replay';
 
 /** Kampfbildschirm nach dem Intro. */
 function started(): { s: FightScreen; k: FakeKeys } {
@@ -49,7 +50,7 @@ describe('k.o.-zeitlupe', () => {
       expect(n).toBe(151);
       expect(s.frames - f0).toBe(151);
     }
-    // auch nach einem K.o. kommt das Ergebnis nach 150 Bildschirm-Ticks
+    // nach einem K.o. kommt das Ergebnis nach 150 Bildschirm-Ticks und der Wiederholung
     const { s, k } = started();
     s.match.fighters[1].health = 0;
     let cur: Screen = s;
@@ -59,6 +60,6 @@ describe('k.o.-zeitlupe', () => {
       s.captureFigures();
       n++;
     }
-    expect(n).toBe(151);
+    expect(n).toBe(151 + REPLAY_TICKS);
   });
 });

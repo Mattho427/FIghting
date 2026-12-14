@@ -120,6 +120,11 @@ await expectScreen('fight', 'Kampf');
 await page.waitForTimeout(2500);
 await page.screenshot({ path: `${out}/week-fight.png` });
 await page.evaluate(() => { window.__game.screen.match.fighters[1].health = 0; });
+// nach dem K.o. kommt die Wiederholung; Enter überspringt sie
+await page.waitForFunction(() => window.__game.screen.replaying === true, null, { timeout: 6000 });
+await page.waitForTimeout(800);
+await page.screenshot({ path: `${out}/week-replay.png` });
+await press('Enter');
 await expectScreen('fightnight', 'Ergebnis');
 await page.waitForTimeout(900);
 const res = await state();

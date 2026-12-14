@@ -133,7 +133,7 @@ test('underground mit neuling-gegner nutzt 55 % der werte', () => {
   expect(store.saves).toHaveLength(1);
   const before = structuredClone(p);
   f.match.fighters[1].health = 0;
-  s = until(s, k, 'fight', 400);
+  s = until(s, k, 'fight', 600);
   expect(s.name).toBe('result');
   s = step(s, k, 40);
   s = key(s, k, 'Enter');
@@ -194,7 +194,7 @@ test('schnellkampf läuft wie bisher', () => {
   expect(f.match.config.rounds).toBe(3);
   expect(f.match.config.damageScale).toBe(1);
   f.match.fighters[1].health = 0;
-  s = until(s, k, 'fight', 400);
+  s = until(s, k, 'fight', 600);
   expect(s.name).toBe('result');
   s = step(s, k, 40);
   const fake = fakeCtx();
