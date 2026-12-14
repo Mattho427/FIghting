@@ -1,5 +1,6 @@
 import type { Match, Side } from '../sim/types';
 import { FLOOR_Y, VIEW_H, VIEW_W } from './arena';
+import { depthOf } from './depth';
 
 /** Weltpunkt in der Bildmitte und Zoom. Bildschirm = (Welt − c) · zoom + Bildmitte. */
 export interface View {
@@ -30,7 +31,7 @@ function fitZoom(d: number): number {
 }
 
 /** Mitte so, dass beide Kämpfer mit Rand sichtbar sind und der Ausschnitt in der Kulisse bleibt. */
-function place(m: Match, zoom: number, cx: number): View {
+function place(m: Match, zoom: number, cx: number, z = frontZ(m)): View {
   const [a, b] = m.fighters;
   const lo = Math.min(a.x, b.x);
   const hi = Math.max(a.x, b.x);
@@ -40,9 +41,19 @@ function place(m: Match, zoom: number, cx: number): View {
   let x = clamp(cx, hi + REACH - hw, lo - REACH + hw);
   // … und nie über den Rand der Kulisse
   x = clamp(x, hw, VIEW_W - hw);
-  const y = clamp(FLOOR_Y - (FLOOR_SCREEN - VIEW_H / 2) / zoom, hh, VIEW_H - hh);
+  // Raumtiefe: die Kamera folgt dem vorderen Kämpfer, damit seine Füße im Bild bleiben
+  const dy = depthOf(z).dy;
+  const y = clamp(FLOOR_Y + dy - (FLOOR_SCREEN - VIEW_H / 2) / zoom, hh, VIEW_H - hh);
   return { cx: x, cy: y, zoom };
 }
+
+/** Tiefe des vorderen Kämpfers (− = vorn). */
+function frontZ(m: Match): number {
+  return Math.min(m.fighters[0].z, m.fighters[1].z);
+}
+
+/** So weit gleitet die Kamera-Tiefe je Tick (Clinch gleicht die Tiefe sprunghaft an). */
+const MAX_DEPTH_STEP = 4;
 
 function distance(m: Match): number {
   return Math.abs(m.fighters[0].x - m.fighters[1].x);
@@ -82,6 +93,7 @@ export class Camera {
   private xs: [number, number] | null = null;
   private kickV = 0;
   private focusSide: Side | null = null;
+  private z: number | null = null;
 
   kick(amount: number): void {
     this.kickV = Math.max(this.kickV, amount);
@@ -99,18 +111,21 @@ export class Camera {
     const jumped = !this.xs || Math.abs(xs[0] - this.xs[0]) > JUMP || Math.abs(xs[1] - this.xs[1]) > JUMP;
     this.xs = xs;
     const t = cameraTarget(m, this.focusSide);
-    if (jumped || !this.base) this.base = t;
+    const fz = frontZ(m);
+    this.z = jumped || this.z === null ? fz : this.z + clamp(fz - this.z, -MAX_DEPTH_STEP, MAX_DEPTH_STEP);
+    const z = this.z;
+    if (jumped || !this.base) this.base = place(m, t.zoom, t.cx, z);
     else {
       const b = this.base;
       const zoom = b.zoom + clamp((t.zoom - b.zoom) * ZOOM_FOLLOW, -MAX_ZOOM_STEP, MAX_ZOOM_STEP);
       const cx = b.cx + clamp((t.cx - b.cx) * FOLLOW, -MAX_PAN_STEP, MAX_PAN_STEP);
-      this.base = place(m, clamp(zoom, 1, fitZoom(distance(m))), cx);
+      this.base = place(m, clamp(zoom, 1, fitZoom(distance(m))), cx, z);
     }
     const kicked = clamp(this.base.zoom + this.kickV, 1, fitZoom(distance(m)));
     this.kickV *= KICK_DECAY;
     if (this.kickV < 0.001) this.kickV = 0;
-    this.prev = jumped ? place(m, kicked, this.base.cx) : this.view;
-    this.view = place(m, kicked, this.base.cx);
+    this.prev = jumped ? place(m, kicked, this.base.cx, z) : this.view;
+    this.view = place(m, kicked, this.base.cx, z);
   }
 
   /** Mischung aus vorigem und aktuellem Tick (Zwischenbild). */

@@ -27,6 +27,8 @@ export interface RenderFigure {
   turn: number;
   /** Was man dem Kämpfer ansieht (Gesicht, Muskeln, Haut, Kleidung). */
   state?: FigureState;
+  /** Tiefe im Ring (+ hinten); fehlt sie, steht die Figur auf 0. */
+  z?: number;
 }
 
 interface Target {
@@ -159,6 +161,8 @@ export class Animator {
   /** Letzte Trefferart je Kämpfer (für die Taumel-Haltung) und Ticks im Niederschlag/KO. */
   private react: HitClass[] = ['straight', 'straight'];
   private fallT = [0, 0];
+  /** Gezeigte Tiefe je Kämpfer: gleitet höchstens 4 px je Schritt (kein Sprung beim Clinch). */
+  private shownZ = [0, 0];
   private pending: [Partial<Record<SegmentId | 'x' | 'y', number>> | null, Partial<Record<SegmentId | 'x' | 'y', number>> | null] = [null, null];
   /** Bildschirmwackeln in Pixeln, klingt ab. */
   shake = 0;
@@ -312,10 +316,14 @@ export class Animator {
     }) as [SegmentId | null, SegmentId | null];
     const states = this.states.update(m, ([0, 1] as Side[]).map((side) => ({ side, pose: shownPose[side], ax: this.shown[side]!.ax, mirror: mirror[side] })), limbs);
     // Zeichenreihenfolge
+    for (const side of [0, 1] as Side[]) {
+      const d = m.fighters[side].z - this.shownZ[side];
+      this.shownZ[side] += Math.max(-4, Math.min(4, d));
+    }
     const order = this.drawOrder(m);
     for (const { side, part } of order) {
       const s = this.shown[side]!;
-      out.push({ side, pose: shownPose[side], ax: s.ax, ay: FLOOR_Y, mirror: mirror[side], part, flash: this.flash[side], turn: turn[side], state: states[side] });
+      out.push({ side, pose: shownPose[side], ax: s.ax, ay: FLOOR_Y, mirror: mirror[side], part, flash: this.flash[side], turn: turn[side], state: states[side], z: this.shownZ[side] });
     }
     return out;
   }
@@ -490,6 +498,11 @@ export class Animator {
       }
       case 'pivot':
         return mk(base, SPRINGS.guard);
+      case 'sidestep': {
+        // Seitschritt: kurz in die Knie, Oberkörper bleibt beim Gegner
+        const k = Math.sin(Math.PI * Math.min(1, a.frame / a.total));
+        return mk({ ...base, y: base.y + 6 * k }, SPRINGS.guard);
+      }
       case 'down':
         return mk(POSES.down, SPRINGS.ground);
       default:

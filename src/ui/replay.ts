@@ -2,6 +2,7 @@ import type { RenderFigure } from '../render/animator';
 import type { View } from '../render/camera';
 import type { FigureLook } from '../render/figure';
 import { solvePose } from '../render/skeleton';
+import { atDepth } from '../render/depth';
 import type { Side } from '../sim/types';
 
 /** Animationsschritte vor und nach dem K.o., die die Wiederholung zeigt. */
@@ -71,6 +72,6 @@ export class Recorder {
 /** Kamera der Wiederholung: nah am Kopf des Getroffenen, tiefer, gekippt; fährt langsam heran (k 0..1). */
 export function replayView(frame: ReplayFrame, k: number, loser: Side): View & { tilt: number } {
   const f = frame.figs.find((q) => q.side === loser) ?? frame.figs[0];
-  const head = solvePose(f.pose, f.ax, f.ay, f.mirror).head;
+  const head = atDepth(f.ax, f.z ?? 0, solvePose(f.pose, f.ax, f.ay, f.mirror).head);
   return { cx: head.x, cy: head.y + 40, zoom: 1.7 + 0.25 * Math.max(0, Math.min(1, k)), tilt: 3 };
 }

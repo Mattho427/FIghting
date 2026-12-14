@@ -16,6 +16,7 @@ import { REPLAY_AFTER, REPLAY_BEFORE, REPLAY_TICKS, Recorder, replayView, type R
 import type { Accessory } from '../render/accessories';
 import { drawFigure, fightLook, type FigureLook } from '../render/figure';
 import { Referee } from '../render/referee';
+import { REFEREE_Z, byDepth, depthOf, withDepth } from '../render/depth';
 import { FONT, controlHints, drawControlHints, drawHud, newHudState, text, type HudState } from '../render/hud';
 import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
@@ -463,7 +464,8 @@ export class FightScreen implements Screen {
         const strength = e.strength ?? 2;
         const counter = e.type === 'counter';
         const hx = def.x + def.facing * 14;
-        const hy = FLOOR_Y - impactY(cls);
+        const d = depthOf(def.z);
+        const hy = FLOOR_Y + d.dy - impactY(cls) * d.s;
         this.fx.impact(hx, hy, strength, counter);
         if (this.records) this.recorder.impact(hx, hy, strength, counter);
         if (strength >= 4 || counter) this.camera.kick(0.05);
@@ -537,24 +539,31 @@ export class FightScreen implements Screen {
     }
     w.fx.drawFloor(ctx);
     // hinter den Kämpfern: zuerst zeichnen
-    if (w.live) this.referee?.draw(ctx);
+    const ref = this.referee;
+    if (w.live && ref) withDepth(ctx, ref.x, REFEREE_Z, () => ref.draw(ctx));
+    // Raumtiefe: hinten zuerst, jede Figur um ihren Fußpunkt versetzt und skaliert
+    const figs = byDepth(w.figs);
     const xs = new Set<number>();
-    for (const f of w.figs) {
+    for (const f of figs) {
       if (xs.has(f.side)) continue;
       xs.add(f.side);
-      drawShadow(ctx, f.ax + f.pose.x * f.mirror, w.lying ? 70 : 38);
-      // Schatten von den Lampen (nur in der Arena; Szenen haben eigenes Licht)
-      if (!this.setup.scene) drawLampShadows(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror));
+      withDepth(ctx, f.ax, f.z ?? 0, () => {
+        drawShadow(ctx, f.ax + f.pose.x * f.mirror, w.lying ? 70 : 38);
+        // Schatten von den Lampen (nur in der Arena; Szenen haben eigenes Licht)
+        if (!this.setup.scene) drawLampShadows(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror));
+      });
     }
     const trailed = new Set<number>();
-    for (const f of w.figs) {
+    for (const f of figs) {
       const look: FigureLook = { ...w.looks[f.side], flash: f.flash, state: f.state };
-      // Wischspur schneller Schläge hinter der Figur
-      if (!trailed.has(f.side)) {
-        trailed.add(f.side);
-        drawTrails(ctx, w.trails, f.side, look);
-      }
-      drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), look, f.part));
+      withDepth(ctx, f.ax, f.z ?? 0, () => {
+        // Wischspur schneller Schläge hinter der Figur
+        if (!trailed.has(f.side)) {
+          trailed.add(f.side);
+          drawTrails(ctx, w.trails, f.side, look);
+        }
+        drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), look, f.part));
+      });
     }
     if (!this.setup.scene) this.ropes.drawFront(ctx);
     w.fx.draw(ctx);
@@ -628,7 +637,8 @@ export class FightScreen implements Screen {
     ctx.globalAlpha = 1;
     const refLabel = this.referee?.label();
     if (refLabel && this.referee) {
-      const at = toScreen(view, this.referee.x, FLOOR_Y - 220);
+      const rd = depthOf(REFEREE_Z);
+      const at = toScreen(view, this.referee.x, FLOOR_Y + rd.dy - 220 * rd.s);
       text(ctx, refLabel, at.x, Math.max(130, at.y), refLabel === 'BOX!' ? 44 : 60, refLabel === 'BOX!' ? '#ffe082' : '#ffffff');
     }
     const hints = controlHints(m, 0);
