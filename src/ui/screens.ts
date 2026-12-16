@@ -89,8 +89,8 @@ export const VERSUS_KEYS: [string, string] = [
   'SPIELER 2:  Pfeile  ·  J K L (1 2 3)  ·  I (5) greifen  ·  ⇧ rechts (0) blocken',
 ];
 
-/** Ohne Revanche: dort würde R den Ablauf (Turnierbaum, Serie) umgehen. */
-const NO_REMATCH: FightMode[] = ['tournament', 'survival'];
+/** Ohne Revanche: dort würde R den Ablauf (Turnierbaum, Serie, Prüfung der Aufgabe) umgehen. */
+const NO_REMATCH: FightMode[] = ['tournament', 'survival', 'challenge'];
 
 /** So nass ist die Haut im Regen auf dem Dach. */
 const ROOF_WET = 0.7;

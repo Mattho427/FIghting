@@ -5,13 +5,14 @@ import { FIGHT_STYLES, STYLE_ORDER } from '../sim/styles';
 import type { Enter, GameContext } from './context';
 import { SelectScreen, type Screen } from './screens';
 import { LessonScreen } from './lesson';
+import { ModesScreen } from './modes';
 import { SlotScreen } from './slots';
 import { ACCENT, UI_FONT, backdrop, button, footer, inRect, wrap, type Rect } from './widgets';
 
-const OPTIONS = ['MEIN KÄMPFER', 'SCHNELLKAMPF', 'ERSTER ABEND'] as const;
+const OPTIONS = ['MEIN KÄMPFER', 'SCHNELLKAMPF', 'ERSTER ABEND', 'SPIELMODI'] as const;
 const SCENE_TICKS = 480;
 
-/** Titelbild: eigener Kämpfer (Karriere), Schnellkampf oder der erste Abend zum Lernen. */
+/** Titelbild: eigener Kämpfer (Karriere), Schnellkampf, der erste Abend zum Lernen oder die Spielmodi. */
 export class TitleScreen implements Screen {
   readonly name = 'title';
   private index = 0;
@@ -20,13 +21,14 @@ export class TitleScreen implements Screen {
   constructor(private ctx: GameContext, private enter: Enter) {}
 
   private rect(i: number): Rect {
-    return { x: VIEW_W / 2 - 220, y: 330 + i * 100, w: 440, h: 76 };
+    return { x: VIEW_W / 2 - 220, y: 318 + i * 86, w: 440, h: 70 };
   }
 
   private choose(i: number): Screen | null {
     if (i === 0 && this.ctx.loading) return null;
     if (i === 0) return new SlotScreen(this.ctx, this.enter, () => new TitleScreen(this.ctx, this.enter));
     if (i === 2) return LessonScreen.guest(() => new TitleScreen(this.ctx, this.enter));
+    if (i === 3) return new ModesScreen(this.ctx, () => new TitleScreen(this.ctx, this.enter));
     return new SelectScreen(FIGHT_STYLES, () => new TitleScreen(this.ctx, this.enter));
   }
 
