@@ -1,6 +1,8 @@
 import type { Intent } from '../core/input';
 import { armCost, armFrames, armHold, armPower, armRecover, armWhiff } from './fatigue';
 import { ARENA_LEFT, ARENA_RIGHT, MIN_SEPARATION } from './constants';
+import { ALARM_COOLDOWN, FENCE_GAP, ROLL_PERIOD, SHOVE_COOLDOWN, SHOVE_PX, arenaLeft, arenaRight, atEdge, venueOf } from './venue';
+import { random } from '../core/rng';
 import { applyHit } from './damage';
 import { countThrow } from './tally';
 import { frames, powerMult, regenStamina, setAction, spendStamina } from './fighter';
@@ -13,9 +15,16 @@ export function walkSpeed(f: Fighter): number {
   return (1.6 + (f.style.stats.footwork / 100) * 1.6) * (1 - (0.35 * f.leg) / 100);
 }
 
-/** Steht `f` mit dem Rücken nah an der Arenagrenze, der Gegner vor ihm? */
-export function atRopes(f: Fighter, opp: Fighter): boolean {
-  return (opp.x > f.x && f.x - ARENA_LEFT <= 14) || (opp.x < f.x && ARENA_RIGHT - f.x <= 14);
+/** Steht `f` mit dem Rücken nah an der Arenagrenze (des Schauplatzes), der Gegner vor ihm? */
+export function atRopes(f: Fighter, opp: Fighter, m?: Match): boolean {
+  const lo = m ? arenaLeft(m) : ARENA_LEFT;
+  const hi = m ? arenaRight(m) : ARENA_RIGHT;
+  return (opp.x > f.x && f.x - lo <= 14) || (opp.x < f.x && hi - f.x <= 14);
+}
+
+/** Abklingzeiten der Ortsregeln, beim ersten Gebrauch angelegt. */
+function venueClock(m: Match): { shove: [number, number]; alarm: number } {
+  return (m.venueClock ??= { shove: [-1e9, -1e9], alarm: -1e9 });
 }
 
 export function duckFrames(f: Fighter): number {
@@ -137,9 +146,9 @@ export function startFeint(f: Fighter): void {
   setAction(f, { kind: 'feint', frame: 0, total: frames(f, 10) });
 }
 
-/** W: in den Seilen herausdrehen, sonst die Auslage wechseln. */
-function startFootwork(f: Fighter, opp: Fighter): void {
-  if (atRopes(f, opp)) {
+/** W: in den Seilen herausdrehen, sonst die Auslage wechseln (im Käfig gibt es kein Herausdrehen). */
+function startFootwork(m: Match, f: Fighter, opp: Fighter): void {
+  if (venueOf(m).pivot && atRopes(f, opp, m)) {
     spendStamina(f, PIVOT_STAMINA);
     setAction(f, { kind: 'pivot', frame: 0, total: pivotFrames(f) });
   } else {
@@ -172,7 +181,7 @@ function tickFootwork(m: Match, f: Fighter, opp: Fighter): void {
   // auf die andere Seite des Gegners, mindestens 60 px von ihm weg
   const d = opp.x - f.x;
   const s = d === 0 ? f.facing : Math.sign(d);
-  f.x = Math.max(ARENA_LEFT, Math.min(ARENA_RIGHT, opp.x + s * Math.max(Math.abs(d), 60)));
+  f.x = Math.max(arenaLeft(m), Math.min(arenaRight(m), opp.x + s * Math.max(Math.abs(d), 60)));
   f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
   opp.facing = (f.x >= opp.x ? 1 : -1) as Dir;
   m.events.push({ type: 'pivot', side: f.side, x: f.x });
@@ -214,8 +223,10 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   const blocked = guarding && !flank;
   const before = m.events.length;
   const counter = !blocked && (open || isVulnerable(defender));
-  const stand = inClinch ? {} : { dist, ropes: atRopes(defender, attacker) };
-  applyHit(m, attacker.side, a.move, powerMult(attacker) * armPower(attacker, a.move) * extraMult * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
+  const stand = inClinch ? {} : { dist, ropes: atRopes(defender, attacker, m) };
+  // Käfig: ein Knie gegen jemanden am Gitter geht voll durch
+  const fence = a.move.kind === 'knee' && atEdge(m, defender, FENCE_GAP) ? venueOf(m).fenceKnee : 1;
+  applyHit(m, attacker.side, a.move, powerMult(attacker) * armPower(attacker, a.move) * extraMult * fence * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
   if (flank) {
     const hit = m.events.slice(before).find((e) => e.type === 'hit' || e.type === 'counter');
     if (hit) hit.text = 'FLANKE!';
@@ -228,7 +239,48 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
     setAction(defender, { kind: 'hitstun', frames: a.move.hitstun, heavy: a.move.daze >= 12 });
     if (!inClinch) defender.x += attacker.facing * (6 + (a.move.push ?? 0));
   }
+  if (!inClinch) carCheck(m, defender);
   return true;
+}
+
+/** Parkhaus: wer gegen ein Auto gedrückt wird, verliert Luft; die Alarmanlage heult höchstens alle 90 Ticks. */
+function carCheck(m: Match, f: Fighter): void {
+  const v = venueOf(m);
+  if (v.carStamina <= 0 || (f.x > v.left && f.x < v.right)) return;
+  f.stamina = Math.max(0, f.stamina - v.carStamina);
+  const clock = venueClock(m);
+  if (m.tick - clock.alarm < ALARM_COOLDOWN) return;
+  clock.alarm = m.tick;
+  m.events.push({ type: 'carAlarm', side: f.side, x: f.x, text: 'ALARMANLAGE!' });
+}
+
+/** Dach: ein Tritt rutscht auf dem nassen Boden weg (gute Beinarbeit hält besser). */
+function slips(m: Match, f: Fighter, move: MoveDef): boolean {
+  const v = venueOf(m);
+  if (v.slip <= 0 || move.kind !== 'kick') return false;
+  return random(m.rng) < v.slip * (1 - f.style.stats.footwork / 200);
+}
+
+/** Lagerhalle: am Rand schubst die Menge zurück in die Mitte. */
+function crowdShove(m: Match, f: Fighter): void {
+  const v = venueOf(m);
+  if (!v.shove || !atEdge(m, f, 10)) return;
+  const k = f.action.kind;
+  if (k === 'strike' || k === 'grapple') return;
+  const clock = venueClock(m);
+  if (m.tick - clock.shove[f.side] < SHOVE_COOLDOWN) return;
+  clock.shove[f.side] = m.tick;
+  f.x += f.x - v.left <= 10 ? SHOVE_PX : -SHOVE_PX;
+  setAction(f, { kind: 'stumble', frames: 12 });
+  m.events.push({ type: 'shove', side: f.side, x: f.x, text: 'ZURÜCK REIN!' });
+}
+
+/** Schiffsbauch: der Boden schwankt beide gleich weit. */
+function shipRoll(m: Match): void {
+  const roll = venueOf(m).roll;
+  if (roll <= 0) return;
+  const dx = roll * Math.sin((2 * Math.PI * m.tick) / ROLL_PERIOD);
+  for (const f of m.fighters) f.x += dx;
 }
 
 /** Hält Abstand und Arenagrenzen ein, ohne dass die Kämpfer die Seiten tauschen. */
@@ -241,12 +293,14 @@ export function separate(m: Match, minDist = MIN_SEPARATION): void {
     left.x = mid - minDist / 2;
     right.x = mid + minDist / 2;
   }
-  if (left.x < ARENA_LEFT) {
-    left.x = ARENA_LEFT;
+  const lo = arenaLeft(m);
+  const hi = arenaRight(m);
+  if (left.x < lo) {
+    left.x = lo;
     right.x = Math.max(right.x, left.x + minDist);
   }
-  if (right.x > ARENA_RIGHT) {
-    right.x = ARENA_RIGHT;
+  if (right.x > hi) {
+    right.x = hi;
     left.x = Math.min(left.x, right.x - minDist);
   }
 }
@@ -268,7 +322,7 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
         continue;
       }
       if (i.pressed.up) {
-        startFootwork(f, opp);
+        startFootwork(m, f, opp);
         continue;
       }
       if (i.pressed.light && i.held.down) {
@@ -277,7 +331,10 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
       }
       if (tryStartGrappleFromDistance(f, i)) continue;
       const move = chooseStrike(f, i);
-      if (move) {
+      if (move && slips(m, f, move)) {
+        setAction(f, { kind: 'stumble', frames: 30 });
+        m.events.push({ type: 'slip', side: f.side, x: f.x, text: 'AUSGERUTSCHT!' });
+      } else if (move) {
         f.facing = (opp.x >= f.x ? 1 : -1) as Dir;
         startStrike(f, move);
         countThrow(m, f.side);
@@ -301,13 +358,16 @@ export function stepDistance(m: Match, intents: [Intent, Intent]): void {
   for (const f of fs) {
     const k = f.action.kind;
     // in den Seilen erholt man sich nur halb so schnell
-    const ropes = atRopes(f, fs[1 - f.side]) ? 0.5 : 1;
+    const ropes = atRopes(f, fs[1 - f.side], m) ? 0.5 : 1;
     if (k === 'idle' || k === 'walk') regenStamina(f, ropes);
     else if (k === 'block' || k === 'duck' || k === 'blockstun') regenStamina(f, 0.4 * ropes);
     // Arme: Deckung oben halten kostet, Leerlauf erholt
     if (k === 'block' || k === 'blockstun') armHold(f);
     else if (k !== 'strike') armRecover(f);
   }
+  // Ortsregeln: Menge am Rand, schwankender Boden
+  for (const f of fs) crowdShove(m, f);
+  shipRoll(m);
   separate(m);
   // Tiefe: im Ring bleiben, auf den Gegner eindrehen
   for (const f of fs) f.z = clampZ(f.z);

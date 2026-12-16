@@ -2,8 +2,9 @@ import { countTakedown, countThrow } from './tally';
 import { alignDepth, planeDist } from './depth';
 import type { Intent } from '../core/input';
 import { random } from '../core/rng';
+import { FENCE_GAP, arenaLeft, arenaRight, atEdge, venueOf } from './venue';
 import {
-  ARENA_LEFT, ARENA_RIGHT, CLINCH_BREAK_HOLD, CLINCH_DISTANCE, CLINCH_IDLE_BREAK, GRAB_RANGE,
+  CLINCH_BREAK_HOLD, CLINCH_DISTANCE, CLINCH_IDLE_BREAK, GRAB_RANGE,
 } from './constants';
 import { frames, regenStamina, setAction, spendStamina, staminaFactor } from './fighter';
 import { armRecover } from './fatigue';
@@ -38,12 +39,19 @@ export function sprawlWindow(def: Fighter): number {
 }
 
 /** Erfolgschance eines Takedowns. */
-export function takedownChance(att: Fighter, def: Fighter, tdef: TakedownDef, defended: boolean, ctrl = 0): number {
+export function takedownChance(att: Fighter, def: Fighter, tdef: TakedownDef, defended: boolean, ctrl = 0, m?: Match): number {
   const skill = tdef.kind === 'throw' ? att.style.stats.throws : att.style.stats.takedown;
   const diff = skill - def.style.stats.tdDefense;
   const tired = staminaFactor(att) < 1 ? 0.15 : 0;
-  if (defended) return clamp(0.1 + diff / 200 - tired + 0.05 * ctrl, 0.03, 0.35);
-  return clamp(0.85 + diff / 250 - tired + 0.12 * ctrl, 0.45, 0.97);
+  // Käfig: wer mit dem Rücken am Gitter steht, kann nicht ausweichen
+  const fence = m && atEdge(m, def, FENCE_GAP) ? venueOf(m).fenceTakedown : 0;
+  if (defended) return Math.min(0.97, clamp(0.1 + diff / 200 - tired + 0.05 * ctrl, 0.03, 0.35) + fence);
+  return Math.min(0.97, clamp(0.85 + diff / 250 - tired + 0.12 * ctrl, 0.45, 0.97) + fence);
+}
+
+/** Schaden eines geglückten Takedowns oder Wurfs; auf Beton (Parkhaus) mehr. */
+export function takedownDamage(m: Match, td: TakedownDef): number {
+  return td.damage * venueOf(m).slam;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -74,7 +82,7 @@ export function startGrapple(f: Fighter, grapple: GrappleKind): void {
 /** Bringt beide in den Clinch; wer ihn eröffnet (`by`), beginnt mit etwas Kontrolle. */
 export function enterClinch(m: Match, by?: Side): void {
   const [a, b] = m.fighters;
-  const anchorX = clamp((a.x + b.x) / 2, ARENA_LEFT + CLINCH_DISTANCE, ARENA_RIGHT - CLINCH_DISTANCE);
+  const anchorX = clamp((a.x + b.x) / 2, arenaLeft(m) + CLINCH_DISTANCE, arenaRight(m) - CLINCH_DISTANCE);
   m.phase = 'clinch';
   const control = by === undefined ? 0 : by === 0 ? OPENER_CONTROL : -OPENER_CONTROL;
   m.clinch = { ticks: 0, idleTicks: 0, anchorX, control, pummelCd: [0, 0], pummelAt: [-1, -1], insideScored: [false, false] };
@@ -106,8 +114,10 @@ function exitToDistance(m: Match, spread: number): void {
   const right = left === a ? b : a;
   let lx = ax - spread / 2;
   let rx = ax + spread / 2;
-  if (lx < ARENA_LEFT) { rx += ARENA_LEFT - lx; lx = ARENA_LEFT; }
-  if (rx > ARENA_RIGHT) { lx -= rx - ARENA_RIGHT; rx = ARENA_RIGHT; }
+  const lo = arenaLeft(m);
+  const hi = arenaRight(m);
+  if (lx < lo) { rx += lo - lx; lx = lo; }
+  if (rx > hi) { lx -= rx - hi; rx = hi; }
   left.x = lx;
   right.x = rx;
   m.phase = 'distance';
@@ -161,14 +171,14 @@ export function tickGrappleDistance(m: Match, f: Fighter): void {
 
 function resolveTakedown(m: Match, att: Fighter, def: Fighter, td: TakedownDef): void {
   const defended = m.tick - def.blockPressedAt <= sprawlWindow(def);
-  const p = takedownChance(att, def, td, defended, controlOf(m, att.side));
+  const p = takedownChance(att, def, td, defended, controlOf(m, att.side), m);
   const ok = random(m.rng) < p;
   countTakedown(m, att.side, ok);
   if (ok) {
     const top: Side = td.result.attackerTop ? att.side : def.side;
     const topFighter = m.fighters[top];
     const dir: Dir = (m.fighters[1 - top].x >= topFighter.x ? 1 : -1) as Dir;
-    def.health = Math.max(0, def.health - td.damage);
+    def.health = Math.max(0, def.health - takedownDamage(m, td));
     addPoints(m, att.side, 4, 'grapple');
     enterGround(m, top, td.result.position, top === att.side ? att.facing : dir);
     m.events.push({ type: td.kind === 'throw' ? 'throw' : 'takedown', side: att.side, x: m.ground!.anchorX, text: td.name.toUpperCase() + '!' });
@@ -218,7 +228,7 @@ function driveToRopes(m: Match): void {
   if (Math.abs(c.control) < INSIDE) return;
   const controlled = m.fighters[c.control > 0 ? 1 : 0];
   const back = -controlled.facing;
-  c.anchorX = clamp(c.anchorX + back * DRIVE_SPEED, ARENA_LEFT + CLINCH_DISTANCE / 2, ARENA_RIGHT - CLINCH_DISTANCE / 2);
+  c.anchorX = clamp(c.anchorX + back * DRIVE_SPEED, arenaLeft(m) + CLINCH_DISTANCE / 2, arenaRight(m) - CLINCH_DISTANCE / 2);
 }
 
 function clinchMult(m: Match, f: Fighter): number {

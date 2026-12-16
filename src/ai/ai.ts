@@ -4,6 +4,7 @@ import { GRAB_RANGE } from '../sim/constants';
 import { POSITIONS, advantageOf, availableSub, defenseZoneStart } from '../sim/ground';
 import { INSIDE, controlOf } from '../sim/grapple';
 import { atRopes, duckFrames } from '../sim/standup';
+import { venueOf } from '../sim/venue';
 import { RING_DEPTH, lineFor, offLine, planeDist } from '../sim/depth';
 import type { Fighter, Match, MoveDef, Side } from '../sim/types';
 import { closeRange, zoneOf } from '../sim/zones';
@@ -264,8 +265,9 @@ export class AiController {
       }
     }
     // In den Seilen: herausdrehen, solange gerade kein Schlag kommt
-    const meRopes = atRopes(me, opp);
-    if (meRopes && oa.kind !== 'strike' && this.r() < 0.02 * (0.5 + st.footwork / 100)) {
+    const meRopes = atRopes(me, opp, m);
+    // im Käfig kann man nicht herausdrehen
+    if (meRopes && venueOf(m).pivot && oa.kind !== 'strike' && this.r() < 0.02 * (0.5 + st.footwork / 100)) {
       press.push('up');
       return;
     }
@@ -275,7 +277,7 @@ export class AiController {
       return;
     }
     // Angreifen; Gegner in den Seilen setzen Aggressive stärker unter Druck
-    const pressRopes = atRopes(opp, me) && p.aggression > 0.5;
+    const pressRopes = atRopes(opp, me, m) && p.aggression > 0.5;
     const moves = punish;
     // in der letzten Runde hinten auf den Zetteln: mehr Risiko
     const chasing = m.config.rounds > 1 && m.round === m.config.rounds && behindOnCards(m, me.side) ? 1.3 : 1;

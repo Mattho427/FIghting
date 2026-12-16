@@ -1,3 +1,4 @@
+import { arenaLeft, arenaRight } from './venue';
 import { alignDepth } from './depth';
 import type { Intent } from '../core/input';
 import { random } from '../core/rng';
@@ -87,8 +88,10 @@ const GROUND_HEAVY: MoveDef = {
   reach: 999, damage: 11, daze: 14, stamina: 5, hitstun: 0, blockstun: 0, lunge: 0, anim: 'gnpHeavy',
 };
 
-export function clampAnchor(x: number): number {
-  return Math.min(ARENA_RIGHT - GROUND_MARGIN, Math.max(ARENA_LEFT + GROUND_MARGIN, x));
+export function clampAnchor(x: number, m?: Match): number {
+  const lo = m ? arenaLeft(m) : ARENA_LEFT;
+  const hi = m ? arenaRight(m) : ARENA_RIGHT;
+  return Math.min(hi - GROUND_MARGIN, Math.max(lo + GROUND_MARGIN, x));
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -97,7 +100,7 @@ function clamp(v: number, lo: number, hi: number): number {
 
 /** Bringt den Kampf auf den Boden. `top` liegt oben und blickt in Richtung `dir`. */
 export function enterGround(m: Match, top: Side, position: GroundPosition, dir: Dir): void {
-  const anchorX = clampAnchor((m.fighters[0].x + m.fighters[1].x) / 2);
+  const anchorX = clampAnchor((m.fighters[0].x + m.fighters[1].x) / 2, m);
   m.phase = 'ground';
   m.clinch = null;
   m.knockdown = null;
@@ -128,7 +131,9 @@ export function standUp(m: Match): void {
   let bx = g.anchorX + g.dir * (STANDUP_SPREAD / 2);
   const lo = Math.min(tx, bx);
   const hi = Math.max(tx, bx);
-  const shift = lo < ARENA_LEFT ? ARENA_LEFT - lo : hi > ARENA_RIGHT ? ARENA_RIGHT - hi : 0;
+  const left = arenaLeft(m);
+  const right = arenaRight(m);
+  const shift = lo < left ? left - lo : hi > right ? right - hi : 0;
   tx += shift;
   bx += shift;
   top.x = tx;

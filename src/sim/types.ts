@@ -1,3 +1,4 @@
+import type { VenueId } from './venue';
 import type { Tally } from './tally';
 import type { Rng } from '../core/rng';
 
@@ -296,6 +297,7 @@ export type MatchEventType =
   | 'groundAction' | 'defended' | 'position' | 'sweep' | 'escape' | 'standup' | 'refStandup' | 'groundHit'
   | 'subStart' | 'tap' | 'subEscape'
   | 'legBuckle' | 'liverShot' | 'feinted' | 'pivot' | 'stanceSwitch' | 'sidestep' | 'cut' | 'doctor' | 'inside' | 'winded'
+  | 'slip' | 'shove' | 'carAlarm'
   | 'roundEnd' | 'roundStart' | 'ko' | 'tko' | 'decision';
 
 export interface MatchEvent {
@@ -316,6 +318,8 @@ export interface MatchConfig {
   breakTicks: number;
   /** Faktor auf jeden Gesundheitsschaden (Sparring: 0.5). */
   damageScale: number;
+  /** Schauplatz; ohne Angabe der Ring. */
+  venue?: VenueId;
 }
 
 export type PointKind = 'strike' | 'grapple' | 'knockdown';
@@ -352,4 +356,6 @@ export interface Match {
   events: MatchEvent[];
   rng: Rng;
   config: MatchConfig;
+  /** Abklingzeiten der Ortsregeln (Schubsen je Seite, Autoalarm), in Ticks des Kampfes. */
+  venueClock?: { shove: [number, number]; alarm: number };
 }
