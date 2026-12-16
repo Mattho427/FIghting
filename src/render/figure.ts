@@ -115,20 +115,51 @@ export interface BodyWidths {
   torso: number;
 }
 
-/** Gliederbreiten nach Muskeln (0–100): Oberarm, Oberschenkel und Schultern bis +35 %, Unterarm und Schienbein bis +20 %. */
-export function bodyWidths(muscle = 0): BodyWidths {
+/**
+ * Gliederbreiten nach Muskeln (0–100): Oberarm, Oberschenkel und Schultern bis +35 %, Unterarm und Schienbein bis +20 %.
+ * Körperbau (Gewichtsklasse, −1..1) macht alles schmaler oder breiter; eine Kämpferin hat schmalere Arme und Hals.
+ */
+export function bodyWidths(muscle = 0, build = 0, body?: 'f'): BodyWidths {
   const m = Math.max(0, Math.min(100, muscle)) / 100;
-  const big = 1 + 0.35 * m;
-  const mid = 1 + 0.2 * m;
+  const b = Math.max(-1, Math.min(1, build));
+  const big = (1 + 0.35 * m) * (1 + 0.1 * b);
+  const mid = (1 + 0.2 * m) * (1 + 0.07 * b);
+  const arm = body === 'f' ? 0.84 : 1;
   return {
     thigh: BASE_W.thigh * big,
     shin: BASE_W.shin * mid,
-    uArm: BASE_W.uArm * big,
-    fArm: BASE_W.fArm * mid,
-    neck: BASE_W.neck * mid,
+    uArm: BASE_W.uArm * big * arm,
+    fArm: BASE_W.fArm * mid * arm,
+    neck: BASE_W.neck * mid * (body === 'f' ? 0.86 : 1),
     foot: BASE_W.foot,
-    fist: BASE_W.fist,
-    torso: big,
+    fist: BASE_W.fist * (body === 'f' ? 0.92 : 1),
+    torso: (1 + 0.35 * m) * (1 + 0.06 * b),
+  };
+}
+
+const widthsOf = (o: Outfit): BodyWidths => bodyWidths(o.muscle, o.build, o.body);
+
+export interface TorsoShape {
+  /** Faktoren auf Schulter-, Taillen- und Hüftbreite. */
+  shoulder: number;
+  waist: number;
+  hip: number;
+  /** 0 = flach, 1 = angedeutete Brust. */
+  chest: number;
+  /** 0..1: Bauch der Schweren. */
+  belly: number;
+}
+
+/** Rumpfform aus Körperbau und Körper (ohne Angabe alles 1/0, also wie bisher). */
+export function torsoShape(o: { build?: number; body?: 'f' }): TorsoShape {
+  const b = Math.max(-1, Math.min(1, o.build ?? 0));
+  const f = o.body === 'f';
+  return {
+    shoulder: f ? 0.86 : 1,
+    waist: (1 + (b > 0 ? 0.12 * b : 0.06 * b)) * (f ? 0.86 : 1),
+    hip: (1 + 0.05 * b) * (f ? 1.14 : 1),
+    chest: f ? 1 : 0,
+    belly: Math.max(0, b),
   };
 }
 function lerp(a: Vec, b: Vec, t: number): Vec {
@@ -248,7 +279,7 @@ function drawFist(ctx: CanvasRenderingContext2D, elbow: Vec, hand: Vec, r: numbe
 }
 
 function drawArm(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: FigureLook): void {
-  const W = bodyWidths(look.outfit.muscle);
+  const W = widthsOf(look.outfit);
   const p = palette(look, !near);
   const elbow = near ? j.elbowN : j.elbowF;
   const hand = near ? j.handN : j.handF;
@@ -334,7 +365,7 @@ function drawFoot(ctx: CanvasRenderingContext2D, foot: Vec, toe: Vec, w: number,
 }
 
 function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: FigureLook): void {
-  const W = bodyWidths(look.outfit.muscle);
+  const W = widthsOf(look.outfit);
   const p = palette(look, !near);
   const knee = near ? j.kneeN : j.kneeF;
   const foot = near ? j.footN : j.footF;
@@ -405,15 +436,16 @@ function drawLeg(ctx: CanvasRenderingContext2D, j: Joints, near: boolean, look: 
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
-  const W = bodyWidths(look.outfit.muscle);
+  const W = widthsOf(look.outfit);
   const p = palette(look, false);
   const o = look.outfit;
   const m = (o.muscle ?? 0) / 100;
   const { d: u, n, len } = frame(j.pelvis, j.neck);
   const F = { x: n.x * j.mirror, y: n.y * j.mirror };
   const at = (t: number, k: number): Vec => ({ x: j.pelvis.x + u.x * len * t + F.x * k, y: j.pelvis.y + u.y * len * t + F.y * k });
-  const sh = 20 * W.torso;
-  const wa = 14.5 * (1 + (W.torso - 1) * 0.4);
+  const T = torsoShape(o);
+  const sh = 20 * W.torso * T.shoulder;
+  const wa = 14.5 * (1 + (W.torso - 1) * 0.4) * T.waist;
   // Hals mit Nackenmuskel
   limb(ctx, j.neck, lerp(j.neck, j.head, 0.62), { w0: W.neck * 1.3, wm: W.neck * 1.05, w1: W.neck, mid: 0.4 }, { fill: p.skin, line: p.skinLine });
   // weicher Schatten unter dem Kinn (das Licht kommt von oben); nur im Kampf, sonst bleibt die Figur wie bisher
@@ -423,7 +455,7 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
     ctx.fill();
   }
   // Becken (Hose)
-  oval(ctx, at(0.02, 0), 16, 15, Math.atan2(u.y, u.x));
+  oval(ctx, at(0.02, 0), 16, 15 * T.hip, Math.atan2(u.y, u.x));
   ctx.strokeStyle = p.bottomLine;
   ctx.lineWidth = LINE * 2;
   ctx.stroke();
@@ -438,9 +470,10 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
   ctx.moveTo(P0.x, P0.y);
   // ein Körpertreffer drückt den Bauch kurz ein
   const dent = look.state?.dent ?? 0;
-  const belly = at(0.3, wa + 2.5 - 6 * dent);
-  const chest = at(0.72, sh - 1 + 2 * m);
-  ctx.quadraticCurveTo(belly.x, belly.y, at(0.55, wa + 2 - 3 * dent).x, at(0.55, wa + 2 - 3 * dent).y);
+  const belly = at(0.3, wa + 2.5 + 6 * T.belly - 6 * dent);
+  const chest = at(0.72, sh - 1 + 2 * m + 3.5 * T.chest);
+  const mid = at(0.55, wa + 2 + 2.5 * T.belly - 3 * dent);
+  ctx.quadraticCurveTo(belly.x, belly.y, mid.x, mid.y);
   ctx.quadraticCurveTo(chest.x, chest.y, at(0.9, sh * 0.82).x, at(0.9, sh * 0.82).y);
   const shF = at(1.02, sh * 0.6);
   const shB = at(1.02, -sh * 0.62);
@@ -481,6 +514,8 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
     crease(ctx, at(0.2, -wa * 0.6), at(0.28, 0), at(0.18, wa * 0.7), fold, 1.4);
     crease(ctx, at(0.4, -sh * 0.5), at(0.5, -sh * 0.1), at(0.42, sh * 0.3), fold, 1.2);
   }
+  if (T.chest > 0) crease(ctx, at(0.6, sh * 0.25), at(0.56, sh * 0.7), at(0.64, sh + 1.5), shade(p.top, 0.7), 1.3);
+  if (T.belly > 0) crease(ctx, at(0.16, wa * 0.3), at(0.12, wa * 0.8), at(0.2, wa + 2 + 4 * T.belly), shade(p.top, 0.75), 1.2);
   const wet = look.sweat ?? 0;
   if (wet > 0.3) {
     // nasser Stoff: dunkle Flecken an Brust und Rücken
@@ -512,10 +547,10 @@ function drawTorso(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): 
 /** Gürtelknoten vorn am Bund; die Enden kommen nach dem vorderen Bein, damit sie davor hängen. */
 function drawBeltTails(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLook): void {
   if (!look.outfit.belt || !look.state) return;
-  const W = bodyWidths(look.outfit.muscle);
+  const W = widthsOf(look.outfit);
   const p = palette(look, false);
   const { d: u, n, len } = frame(j.pelvis, j.neck);
-  const wa = 14.5 * (1 + (W.torso - 1) * 0.4);
+  const wa = 14.5 * (1 + (W.torso - 1) * 0.4) * torsoShape(look.outfit).waist;
   const k = { x: j.pelvis.x + u.x * len * 0.07 + n.x * j.mirror * wa * 0.7, y: j.pelvis.y + u.y * len * 0.07 + n.y * j.mirror * wa * 0.7 };
   // hängen nach unten (auch liegend) und schwingen gegen die Bewegung
   const sway = look.state?.sway ?? 0;
@@ -562,6 +597,7 @@ function drawHeadShape(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLoo
   const Fv = { x: Math.cos(face), y: Math.sin(face) };
   const at = (f: number, u: number): Vec => ({ x: j.head.x + Fv.x * f + U.x * u, y: j.head.y + Fv.y * f + U.y * u });
   const rot = Math.atan2(U.y, U.x);
+  if (look.outfit.body === 'f' && !hasAccessory(look, 'bald')) drawPonytail(ctx, at(-r - 1, 3), Fv, look, p.hair);
   // Schädel und Kiefer als ein Umriss
   const shapes = (): void => {
     oval(ctx, at(-0.5, 1.5), r * 1.03, r * 0.98, rot);
@@ -700,6 +736,27 @@ function drawHeadShape(ctx: CanvasRenderingContext2D, j: Joints, look: FigureLoo
     ctx.stroke();
     crease(ctx, at(-6, r + 0.5), at(-1, r + 2.6), at(4, r + 1), mix(p.hair, '#ffffff', 0.3), 1.6);
   }
+}
+
+/** Pferdeschwanz: hängt vom Hinterkopf nach unten (auch liegend) und schwingt gegen die Bewegung. */
+function drawPonytail(ctx: CanvasRenderingContext2D, root: Vec, face: Vec, look: FigureLook, hair: string): void {
+  const sway = Math.max(-1, Math.min(1, look.state?.sway ?? 0));
+  const tip = { x: root.x - face.x * 7 - sway * 6, y: root.y + 21 };
+  const c = { x: root.x - face.x * 9 - sway * 2, y: root.y + 6 };
+  ctx.beginPath();
+  ctx.moveTo(root.x - 3.5, root.y);
+  ctx.quadraticCurveTo(c.x - 3, c.y, tip.x, tip.y);
+  ctx.quadraticCurveTo(c.x + 4, c.y + 2, root.x + 3.5, root.y);
+  ctx.closePath();
+  ctx.fillStyle = hair;
+  ctx.fill();
+  ctx.strokeStyle = shade(hair, 0.6);
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  // Haargummi
+  oval(ctx, { x: root.x - face.x * 1.5, y: root.y + 2 }, 2.6, 1.8, 0);
+  ctx.fillStyle = shade(hair, 0.45);
+  ctx.fill();
 }
 
 export type FigurePart = 'all' | 'back' | 'front';
