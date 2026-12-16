@@ -1,4 +1,5 @@
-import { ARENA_LEFT, ARENA_RIGHT, KNOCKDOWN_TICKS } from '../sim/constants';
+import { KNOCKDOWN_TICKS } from '../sim/constants';
+import { arenaLeft, arenaRight } from '../sim/venue';
 import { droop } from '../sim/fatigue';
 import { controlOf } from '../sim/grapple';
 import type { Fighter, Match, Side } from '../sim/types';
@@ -168,10 +169,10 @@ function limp(p: Pose, leg: number, tick: number): Pose {
 }
 
 /** Zielpunkt des Herausdrehens (wie in der Simulation): auf die andere Seite, mindestens 60 px weg. */
-function pivotGoal(f: Fighter, opp: Fighter): number {
+function pivotGoal(m: Match, f: Fighter, opp: Fighter): number {
   const d = opp.x - f.x;
   const s = d === 0 ? f.facing : Math.sign(d);
-  return Math.max(ARENA_LEFT, Math.min(ARENA_RIGHT, opp.x + s * Math.max(Math.abs(d), 60)));
+  return Math.max(arenaLeft(m), Math.min(arenaRight(m), opp.x + s * Math.max(Math.abs(d), 60)));
 }
 
 export class Animator {
@@ -307,7 +308,7 @@ export class Animator {
         // Herausdrehen: um den Gegner herum gleiten und dabei einmal ganz umdrehen
         const f = m.fighters[side];
         const k = ease(fa.frame / fa.total);
-        cur.ax = f.x + (pivotGoal(f, m.fighters[1 - side]) - f.x) * k;
+        cur.ax = f.x + (pivotGoal(m, f, m.fighters[1 - side]) - f.x) * k;
         tv = Math.cos(k * Math.PI);
         shownMirror = (tv < 0 ? -f.facing : f.facing) as 1 | -1;
         // danach blickt er andersherum: kein zweites Umdrehen, wenn die Simulation die Richtung wechselt

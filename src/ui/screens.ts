@@ -9,6 +9,7 @@ import type { Intent, KeyboardInput } from '../core/input';
 import { Animator, drawTurned, type RenderFigure } from '../render/animator';
 import { Camera, toScreen, visibleX, type View } from '../render/camera';
 import { Ropes } from '../render/ropes';
+import { drawVenueBack, drawVenueFront } from '../render/venues';
 import { Fx, bloodDrops, impactY } from '../render/fx';
 import { hitClass } from '../render/motion/reaction';
 import { FigureHistory } from '../render/motion/blend';
@@ -629,6 +630,7 @@ export class FightScreen implements Screen {
    */
   private drawWorld(ctx: CanvasRenderingContext2D, w: { view: View; figs: RenderFigure[]; looks: [FigureLook, FigureLook]; trails: Trails; fx: Fx; live: boolean; tilt: number; lying: boolean }): void {
     const m = this.match;
+    const venue = m.config.venue ?? 'ring';
     if (w.tilt !== 0) {
       ctx.translate(VIEW_W / 2, VIEW_H / 2);
       ctx.rotate((w.tilt * Math.PI) / 180);
@@ -637,9 +639,11 @@ export class FightScreen implements Screen {
     this.camera.apply(ctx, w.view);
     if (this.setup.scene) this.setup.scene(ctx, m.tick + this.intro);
     else {
-      drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill, { view: visibleX(w.view), cheer: this._cheer });
+      drawArena(ctx, m.tick + this.intro, this.anim.hype, this.crowdFill, { view: visibleX(w.view), cheer: this._cheer, venue });
       if (w.live) this.flashes.draw(ctx);
-      this.ropes.drawBack(ctx);
+      // Seile gibt es nur im Ring; sonst Gitter, Autos, Menge oder Bordwand
+      if (venue === 'ring') this.ropes.drawBack(ctx);
+      else drawVenueBack(ctx, venue, m.tick + this.intro, this.anim.hype);
     }
     w.fx.drawFloor(ctx);
     // hinter den Kämpfern: zuerst zeichnen
@@ -669,7 +673,10 @@ export class FightScreen implements Screen {
         drawTurned(ctx, f, () => drawFigure(ctx, solvePose(f.pose, f.ax, f.ay, f.mirror), look, f.part));
       });
     }
-    if (!this.setup.scene) this.ropes.drawFront(ctx);
+    if (!this.setup.scene) {
+      if (venue === 'ring') this.ropes.drawFront(ctx);
+      else drawVenueFront(ctx, venue, m.tick + this.intro);
+    }
     w.fx.draw(ctx);
     ctx.globalAlpha = 1;
   }

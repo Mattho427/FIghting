@@ -2,6 +2,8 @@ import { random } from '../core/rng';
 import { shade } from './color';
 import { LAMPS, drawHaze } from './light';
 import { bricks, cachedLayer, concrete, haze, lightPool, matFloor, rng, vignette } from './texture';
+import { drawBarrier, venueBackPainter, venueFloorPainter } from './venues';
+import type { VenueId } from '../sim/venue';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
@@ -428,11 +430,43 @@ function drawCrowd(ctx: CanvasRenderingContext2D, t: number, hype: number, fill:
 /**
  * Lagerhallen-Hintergrund mit Zuschauern, Lampen und Matte. `t` in Ticks, `hype` 0..1 bewegt die Menge,
  * `fill` 0..1 ist der Anteil der besetzten Plätze (Karriere: je bekannter, desto voller).
- * `opts.view` ist der sichtbare Welt-x-Bereich (Kamera), `opts.cheer` 0..1 lässt die vordere Reihe aufspringen.
+ * `opts.view` ist der sichtbare Welt-x-Bereich (Kamera), `opts.cheer` 0..1 lässt die vordere Reihe aufspringen,
+ * `opts.venue` wählt den Schauplatz (ohne Angabe der Ring).
  */
-export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fill = 1, opts: { view?: [number, number]; cheer?: number } = {}): void {
-  cachedLayer(ctx, 'arena-back', 0, 0, VIEW_W, 560, arenaBack);
-  // Lampen: Birne flackert; kurze Aussetzer dunkeln den Kegel ab
+export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fill = 1, opts: { view?: [number, number]; cheer?: number; venue?: VenueId } = {}): void {
+  const venue = opts.venue ?? 'ring';
+  const back = venueBackPainter(venue);
+  const floor = venueFloorPainter(venue);
+  let lampLight = 0.85;
+  if (back) cachedLayer(ctx, `venue-back-${venue}`, 0, 0, VIEW_W, 560, back);
+  else {
+    cachedLayer(ctx, 'arena-back', 0, 0, VIEW_W, 560, arenaBack);
+    lampLight = drawLamps(ctx, t);
+  }
+
+  drawCrowd(ctx, t, hype, fill, lampLight, opts.view, opts.cheer ?? 0);
+  // Dunst und Staub im Licht, vor dem Publikum (im Freien nicht)
+  if (venue !== 'roof') drawHaze(ctx, t);
+  if (venue === 'ring') {
+    // Absperrung: Holzbohlen auf Böcken
+    ctx.fillStyle = '#2e2116';
+    ctx.fillRect(0, 548, VIEW_W, 14);
+    ctx.fillStyle = 'rgba(255, 210, 150, 0.12)';
+    ctx.fillRect(0, 548, VIEW_W, 2);
+    ctx.fillStyle = '#20170f';
+    ctx.beginPath();
+    for (let x = 40; x < VIEW_W; x += 200) ctx.rect(x, 540, 10, 24);
+    ctx.fill();
+  } else drawBarrier(ctx, venue);
+
+  if (floor) cachedLayer(ctx, `venue-floor-${venue}`, 0, 560, VIEW_W, VIEW_H - 560, floor);
+  else cachedLayer(ctx, 'arena-floor', 0, 560, VIEW_W, VIEW_H - 560, arenaFront);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillRect(0, 560, VIEW_W, 3);
+}
+
+/** Hallenlampen: Birne flackert; kurze Aussetzer dunkeln den Kegel ab. Gibt die mittlere Helligkeit zurück. */
+function drawLamps(ctx: CanvasRenderingContext2D, t: number): number {
   let lampLight = 0;
   for (const lx of LAMPS) {
     const flicker = 0.9 + 0.1 * Math.sin(t * 0.21 + lx) * (Math.sin(t * 0.037 + lx) > 0.97 ? 1 : 0.1);
@@ -452,23 +486,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, t: number, hype = 0, fi
     ctx.ellipse(lx, 63, 14, 4, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  drawCrowd(ctx, t, hype, fill, lampLight, opts.view, opts.cheer ?? 0);
-  // Dunst und Staub im Licht, vor dem Publikum
-  drawHaze(ctx, t);
-  // Absperrung: Holzbohlen auf Böcken
-  ctx.fillStyle = '#2e2116';
-  ctx.fillRect(0, 548, VIEW_W, 14);
-  ctx.fillStyle = 'rgba(255, 210, 150, 0.12)';
-  ctx.fillRect(0, 548, VIEW_W, 2);
-  ctx.fillStyle = '#20170f';
-  ctx.beginPath();
-  for (let x = 40; x < VIEW_W; x += 200) ctx.rect(x, 540, 10, 24);
-  ctx.fill();
-
-  cachedLayer(ctx, 'arena-floor', 0, 560, VIEW_W, VIEW_H - 560, arenaFront);
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fillRect(0, 560, VIEW_W, 3);
+  return lampLight;
 }
 
 /** Schatten unter einem Kämpfer. */

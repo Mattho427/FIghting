@@ -1,4 +1,5 @@
 import { ARENA_LEFT, ARENA_RIGHT, KNOCKDOWN_TICKS } from '../sim/constants';
+import { arenaLeft, arenaRight } from '../sim/venue';
 import type { Match, Side } from '../sim/types';
 import { FLOOR_Y } from './arena';
 import { drawFigure, type FigureLook } from './figure';
@@ -31,7 +32,8 @@ const WAVE_OFF_TICKS = 90;
 const MAX_STEP = 3.5;
 const STOPPAGES = new Set(['KO', 'TKO', 'Submission']);
 
-const clampX = (x: number): number => Math.max(ARENA_LEFT + 30, Math.min(ARENA_RIGHT - 30, x));
+/** Hält ihn 30 px innerhalb der Grenzen des Schauplatzes. */
+const clampX = (m: Match, x: number): number => Math.max(arenaLeft(m) + 30, Math.min(arenaRight(m) - 30, x));
 const dirTo = (from: number, to: number): number => (to >= from ? 1 : -1);
 
 /** Wo der Ringrichter hin will und was er tut – nur aus dem Kampfzustand. */
@@ -47,14 +49,14 @@ export function refereeTarget(m: Match, since: RefSince): RefTarget {
     const w = m.fighters[r.winner];
     const l = m.fighters[1 - r.winner];
     // neben den Sieger, auf die Seite zum Verlierer hin
-    return { x: clampX(w.x + 46 * dirTo(w.x, l.x)), gesture: 'raise', count: 0, side: r.winner };
+    return { x: clampX(m, w.x + 46 * dirTo(w.x, l.x)), gesture: 'raise', count: 0, side: r.winner };
   }
-  if (m.phase === 'roundBreak') return { x: ARENA_LEFT + 60, gesture: 'idle', count: 0 };
+  if (m.phase === 'roundBreak') return { x: arenaLeft(m) + 60, gesture: 'idle', count: 0 };
   if (m.knockdown) {
     const d = m.fighters[m.knockdown.downed];
     const o = m.fighters[1 - m.knockdown.downed];
     const count = Math.min(8, 1 + Math.floor(m.knockdown.ticks / (KNOCKDOWN_TICKS / 8)));
-    return { x: clampX(d.x + 70 * dirTo(d.x, o.x)), gesture: 'count', count, side: m.knockdown.downed };
+    return { x: clampX(m, d.x + 70 * dirTo(d.x, o.x)), gesture: 'count', count, side: m.knockdown.downed };
   }
   if (m.tick - since.getUp < BOX_ON_TICKS) return { x: mid, gesture: 'boxOn', count: 0 };
   if (m.tick - since.lastBreak < SEPARATE_TICKS) return { x: mid, gesture: 'separate', count: 0 };
@@ -196,7 +198,7 @@ export class Referee {
     this.target = refereeTarget(m, this.since);
     const d = this.target.x - this.x;
     const step = Math.max(-MAX_STEP, Math.min(MAX_STEP, d));
-    this.x += step;
+    this.x = Math.max(arenaLeft(m), Math.min(arenaRight(m), this.x + step));
     this.walk += Math.abs(step) * 0.11;
     this.moving += ((Math.abs(step) > 0.3 ? 1 : 0) - this.moving) * 0.2;
     // Blick: zu dem, um den es geht, sonst zur Mitte zwischen den Kämpfern
