@@ -1,10 +1,10 @@
 import { TRAINER_LOOKS } from '../render/trainers';
 import { STYLE_ORDER } from '../sim/styles';
-import type { StyleId } from '../sim/types';
+import type { GymStyleId } from '../sim/types';
 import type { GymDef } from './types';
 
 /** Die sieben Gyms der Stadt. Alle Namen sind erfunden. */
-export const GYMS: Record<StyleId, GymDef> = {
+export const GYMS: Record<GymStyleId, GymDef> = {
   boxing: {
     id: 'boxing',
     name: 'Kalles Boxkeller',
@@ -133,4 +133,4 @@ export const GYMS: Record<StyleId, GymDef> = {
   },
 };
 
-export const GYM_ORDER: StyleId[] = [...STYLE_ORDER];
+export const GYM_ORDER: GymStyleId[] = [...STYLE_ORDER];

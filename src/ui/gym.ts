@@ -13,7 +13,7 @@ import { solvePose } from '../render/skeleton';
 import { drawFigure } from '../render/figure';
 import { TRAINER_LOOKS } from '../render/trainers';
 import { STYLES } from '../sim/styles';
-import type { StyleId } from '../sim/types';
+import type { GymStyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { DrillScreen } from './drill';
 import { tiredNote } from './session';
@@ -34,7 +34,7 @@ export class GymScreen implements Screen {
   private quick: TrainResult | null = null;
   private _mode: GymMode = 'menu';
 
-  constructor(private ctx: GameContext, readonly gym: StyleId, private back: () => Screen) {
+  constructor(private ctx: GameContext, readonly gym: GymStyleId, private back: () => Screen) {
     const p = activeProfile(ctx);
     const first = (p.ranks[gym]?.rank ?? 0) < 1;
     const learned = visitGym(p, gym);

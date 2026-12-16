@@ -5,7 +5,7 @@ import { AiController } from '../src/ai/ai';
 import { createMatch, stepMatch } from '../src/sim/match';
 import { enterGround, POSITIONS } from '../src/sim/ground';
 import { startSubmission, SUBMISSIONS } from '../src/sim/submission';
-import { STYLES, STYLE_ORDER } from '../src/sim/styles';
+import { FIGHT_STYLES, STYLES, STYLE_ORDER } from '../src/sim/styles';
 import type { GroundPosition, SubmissionId } from '../src/sim/types';
 import type { RenderFigure } from '../src/render/animator';
 
@@ -21,7 +21,7 @@ function sane(figs: RenderFigure[]) {
 
 describe('animator', () => {
   test('jede move.anim und takedown-anim aller stile hat eine pose', () => {
-    for (const id of STYLE_ORDER) {
+    for (const id of FIGHT_STYLES) {
       const s = STYLES[id]!;
       for (const mv of Object.values(s.moves)) if (mv) expect(STRIKES[mv.anim], `${id}:${mv.anim}`).toBeDefined();
       for (const td of [s.grappling.shoot, s.grappling.clinchTakedown]) expect(POSES[td.anim], `${id}:${td.anim}`).toBeDefined();

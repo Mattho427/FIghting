@@ -1,4 +1,4 @@
-import { STYLES, STYLE_ORDER, getStyle } from '../src/sim/styles';
+import { FIGHT_STYLES, STYLES, STYLE_ORDER, getStyle } from '../src/sim/styles';
 import { createFighter } from '../src/sim/fighter';
 import type { MoveDef } from '../src/sim/types';
 import { POSES, STANCES, STRIKES } from '../src/render/poses';
@@ -21,7 +21,7 @@ describe('stil-daten', () => {
   });
 
   test('jeder stil hat eine stance, die der renderer kennt, und move-animationen, die es gibt', () => {
-    for (const id of STYLE_ORDER) {
+    for (const id of FIGHT_STYLES) {
       const s = getStyle(id);
       expect(Object.keys(STANCES)).toContain(s.stance);
       for (const m of Object.values(s.moves)) if (m) expect(Object.keys(STRIKES)).toContain(m.anim);
@@ -45,7 +45,7 @@ describe('stil-daten', () => {
     }
   });
 
-  for (const id of STYLE_ORDER) {
+  for (const id of FIGHT_STYLES) {
     test(`${id}: stats in 0..100, pflicht-moves gültig, outfit vollständig`, () => {
       const s = getStyle(id);
       expect(s.id).toBe(id);

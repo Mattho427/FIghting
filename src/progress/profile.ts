@@ -1,6 +1,6 @@
 import { createCareer, hashSeed } from '../career/state';
 import { STYLES } from '../sim/styles';
-import type { MoveDef, MoveSet, StyleDef, StyleId, StyleStats, SubFamily } from '../sim/types';
+import type { GymStyleId, MoveDef, MoveSet, StyleDef, StyleId, StyleStats, SubFamily } from '../sim/types';
 import { MOVE_SLOTS, techniqueById, techniquesOf } from './techniques';
 import type { Appearance, FighterProfile, SlotId, TechniqueDef } from './types';
 
@@ -16,7 +16,7 @@ export function fillLoadout(p: FighterProfile, techs: TechniqueDef[]): void {
   }
 }
 
-export function createProfile(name: string, baseStyle: StyleId, appearance: Appearance, id: string): FighterProfile {
+export function createProfile(name: string, baseStyle: GymStyleId, appearance: Appearance, id: string): FighterProfile {
   const base = STYLES[baseStyle].stats;
   const stats = { ...base };
   for (const k of Object.keys(stats) as (keyof StyleStats)[]) stats[k] = Math.max(START_MIN, Math.round(base[k] * START_FACTOR));

@@ -5,7 +5,10 @@ import type { Rng } from '../core/rng';
 export type Side = 0 | 1;
 export type Dir = 1 | -1;
 
-export type StyleId = 'boxing' | 'kickboxing' | 'muaythai' | 'wrestling' | 'judo' | 'bjj' | 'karate';
+/** Stile mit Gym in der Stadt. */
+export type GymStyleId = 'boxing' | 'kickboxing' | 'muaythai' | 'wrestling' | 'judo' | 'bjj' | 'karate';
+/** Alle Kampfstile (die vier letzten nur im Schnellkampf und Underground). */
+export type StyleId = GymStyleId | 'capoeira' | 'taekwondo' | 'sambo' | 'kungfu';
 
 export interface StyleStats {
   power: number;
@@ -47,6 +50,8 @@ export interface MoveDef {
   anim: string;
   /** Bogenschlag (Haken, Roundhouse …): trifft auch neben der Blicklinie. */
   arc?: boolean;
+  /** Drehtritt: beim Ausholen dreht man dem Gegner den Rücken zu (Treffer dann härter). */
+  spin?: boolean;
 }
 
 export type GroundPosition = 'closedGuard' | 'halfGuard' | 'sideControl' | 'mount' | 'backControl';

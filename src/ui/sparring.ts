@@ -7,7 +7,7 @@ import { VIEW_H, VIEW_W } from '../render/arena';
 import { drawGymScene } from '../render/gyms';
 import { scaleStyle } from '../sim/scale';
 import { STYLES } from '../sim/styles';
-import type { Match, StyleId } from '../sim/types';
+import type { GymStyleId, Match } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { STOPPAGE_TEXT, type FightSetup, type Screen } from './screens';
 import { drawRankUp, drawSessionResult, type ResultSummary } from './session';
@@ -31,7 +31,7 @@ export function sparringQuality(m: Match): number {
 }
 
 /** Eine Runde gegen einen Partner aus dem Gym: halber Schaden, Kulisse des Gyms, danach EP. */
-export function sparringSetup(ctx: GameContext, gym: StyleId, back: () => Screen, seed = (Date.now() & 0xffff) + 1): FightSetup {
+export function sparringSetup(ctx: GameContext, gym: GymStyleId, back: () => Screen, seed = (Date.now() & 0xffff) + 1): FightSetup {
   const p = activeProfile(ctx);
   const rank = Math.max(1, p.ranks[gym]?.rank ?? 1);
   return {
@@ -63,7 +63,7 @@ export class SparringResultScreen implements Screen {
   private t = 0;
   private line: string;
 
-  constructor(private ctx: GameContext, readonly gym: StyleId, readonly match: Match, private back: () => Screen) {
+  constructor(private ctx: GameContext, readonly gym: GymStyleId, readonly match: Match, private back: () => Screen) {
     this.quality = sparringQuality(match);
     this.session = train(activeProfile(ctx), gym, 'sparring', this.quality);
     void ctx.save();

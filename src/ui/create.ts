@@ -5,7 +5,7 @@ import type { Appearance, FighterProfile } from '../progress/types';
 import { glow } from '../render/gyms/common';
 import { text } from '../render/hud';
 import { STYLES, STYLE_ORDER } from '../sim/styles';
-import type { BottomGarment, StyleId, TopGarment } from '../sim/types';
+import type { BottomGarment, GymStyleId, TopGarment } from '../sim/types';
 import type { Enter, GameContext } from './context';
 import type { Screen } from './screens';
 import {
@@ -29,7 +29,7 @@ const COLORS = ['#b71c1c', '#e53935', '#ef6c00', '#fbc02d', '#2e7d32', '#00897b'
 
 export interface Draft {
   name: string;
-  style: StyleId;
+  style: GymStyleId;
   appearance: Appearance;
 }
 

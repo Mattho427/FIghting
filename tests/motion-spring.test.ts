@@ -4,7 +4,7 @@ import { PoseSpring, SPRINGS } from '../src/render/motion/spring';
 import { POSES, STANCES, STRIKES } from '../src/render/poses';
 import { SEGMENTS, withAngles, type Pose, type SegmentId } from '../src/render/skeleton';
 import { createMatch } from '../src/sim/match';
-import { STYLES, STYLE_ORDER } from '../src/sim/styles';
+import { FIGHT_STYLES, STYLES } from '../src/sim/styles';
 import type { Match, MoveDef } from '../src/sim/types';
 
 const LIMBS: SegmentId[] = ['uArmN', 'fArmN', 'uArmF', 'fArmF', 'thighN', 'shinN', 'thighF', 'shinF'];
@@ -56,7 +56,7 @@ describe('federn', () => {
   });
 
   test('animator: aktive schlagbilder ≤ 6° an der trefferhaltung', () => {
-    for (const id of STYLE_ORDER) {
+    for (const id of FIGHT_STYLES) {
       const style = STYLES[id]!;
       for (const mv of Object.values(style.moves) as MoveDef[]) {
         if (!mv) continue;

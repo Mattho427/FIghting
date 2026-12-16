@@ -121,6 +121,15 @@ export function isVulnerable(f: Fighter): boolean {
   return a.kind === 'grapple' || a.kind === 'stumble' || a.kind === 'pivot' || a.kind === 'sidestep';
 }
 
+/** Treffer in die Drehung eines Drehtritts wiegen schwerer. */
+export const SPIN_HIT = 1.2;
+
+/** Steckt der Kämpfer noch im Eindrehen eines Drehtritts? */
+export function spinning(f: Fighter): boolean {
+  const a = f.action;
+  return a.kind === 'strike' && !!a.move.spin && a.frame < a.startup;
+}
+
 /** Dauer des Herausdrehens: gute Beinarbeit dreht schneller. */
 export function pivotFrames(f: Fighter): number {
   return Math.round(22 - (f.style.stats.footwork / 100) * 8);
@@ -226,7 +235,9 @@ export function resolveStrike(m: Match, attacker: Fighter, defender: Fighter, ex
   const stand = inClinch ? {} : { dist, ropes: atRopes(defender, attacker, m) };
   // Käfig: ein Knie gegen jemanden am Gitter geht voll durch
   const fence = a.move.kind === 'knee' && atEdge(m, defender, FENCE_GAP) ? venueOf(m).fenceKnee : 1;
-  applyHit(m, attacker.side, a.move, powerMult(attacker) * armPower(attacker, a.move) * extraMult * fence * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
+  // Drehtritt: wer beim Eindrehen getroffen wird, zeigt kurz den Rücken
+  const spin = !inClinch && spinning(defender) ? SPIN_HIT : 1;
+  applyHit(m, attacker.side, a.move, powerMult(attacker) * armPower(attacker, a.move) * extraMult * fence * spin * stanceMult(attacker, defender, a.move), { blocked, counter, ducking, ...stand });
   if (flank) {
     const hit = m.events.slice(before).find((e) => e.type === 'hit' || e.type === 'counter');
     if (hit) hit.text = 'FLANKE!';

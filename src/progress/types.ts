@@ -1,5 +1,5 @@
 import type { CareerState } from '../career/state';
-import type { BottomGarment, MoveDef, StyleId, StyleStats, SubFamily, TakedownDef, TopGarment } from '../sim/types';
+import type { BottomGarment, GymStyleId, MoveDef, StyleId, StyleStats, SubFamily, TakedownDef, TopGarment } from '../sim/types';
 
 /** Tasten-Platz einer Technik (wie im Kampf). */
 export type SlotId = 'j' | 'k' | 'l' | 'downK' | 'downL' | 'clinchJ' | 'clinchK' | 'clinchL' | 'shoot' | 'clinchTakedown' | 'pullGuard';
@@ -37,7 +37,7 @@ export interface FighterProfile {
   version: 2;
   id: string;
   name: string;
-  baseStyle: StyleId;
+  baseStyle: GymStyleId;
   appearance: Appearance;
   stats: StyleStats;
   ranks: Partial<Record<StyleId, GymProgress>>;

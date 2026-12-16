@@ -8,7 +8,7 @@ import { POSES } from '../render/poses';
 import { solvePose, withAngles } from '../render/skeleton';
 import { TRAINER_LOOKS } from '../render/trainers';
 import { STYLES } from '../sim/styles';
-import type { StyleId } from '../sim/types';
+import type { GymStyleId, StyleId } from '../sim/types';
 import { ACCENT, UI_FONT, footer, panel, speech, wrapText } from './widgets';
 
 /** Gürtelfarben je Rang (BJJ, Judo, Karate). */
@@ -38,7 +38,7 @@ export function tiredLine(factor: number | undefined): string | null {
   return factor >= 0.5 ? 'Müde trainiert: nur halber Ertrag' : 'Völlig erschöpft: nur ein Viertel des Ertrags';
 }
 
-export function drawSessionResult(ctx: CanvasRenderingContext2D, gym: StyleId, s: SessionResult, sum: ResultSummary,
+export function drawSessionResult(ctx: CanvasRenderingContext2D, gym: GymStyleId, s: SessionResult, sum: ResultSummary,
   phaseT: number, line: string): void {
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -80,7 +80,7 @@ export function drawSessionResult(ctx: CanvasRenderingContext2D, gym: StyleId, s
 }
 
 /** Rangaufstieg: Titel, Kämpfer und Trainer, bei Gürtel-Stilen wandert der Gürtel, bei Judo und Karate Verbeugung. */
-export function drawRankUp(ctx: CanvasRenderingContext2D, gym: StyleId, rank: number, look: FigureLook, stance: string,
+export function drawRankUp(ctx: CanvasRenderingContext2D, gym: GymStyleId, rank: number, look: FigureLook, stance: string,
   phaseT: number, line: string): void {
   const g = GYMS[gym];
   ctx.fillStyle = 'rgba(0,0,0,0.62)';

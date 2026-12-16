@@ -5,7 +5,7 @@ import { drawGymScene } from '../render/gyms';
 import { text } from '../render/hud';
 import { STANCES } from '../render/poses';
 import { solvePose, withAngles } from '../render/skeleton';
-import type { StyleId } from '../sim/types';
+import type { GymStyleId } from '../sim/types';
 
 export const UI_FONT = '"Helvetica Neue", Arial, sans-serif';
 export const ACCENT = '#e53935';
@@ -27,7 +27,7 @@ export function wrap(i: number, d: number, n: number): number {
 }
 
 /** Abgedunkelte Gym-Kulisse als Hintergrund für Menüs. */
-export function backdrop(ctx: CanvasRenderingContext2D, gym: StyleId, t: number, dim = 0.62): void {
+export function backdrop(ctx: CanvasRenderingContext2D, gym: GymStyleId, t: number, dim = 0.62): void {
   drawGymScene(ctx, gym, t);
   ctx.fillStyle = `rgba(8,6,10,${dim})`;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);

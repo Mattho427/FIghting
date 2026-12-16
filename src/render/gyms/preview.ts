@@ -1,5 +1,5 @@
 import { STYLES } from '../../sim/styles';
-import type { StyleId } from '../../sim/types';
+import type { GymStyleId } from '../../sim/types';
 import { drawArena } from '../arena';
 import { drawFigure } from '../figure';
 import { drawFitnessHall } from '../fitnessScene';
@@ -14,7 +14,7 @@ import { drawGymScene } from './index';
  * Entwicklungsansicht einer Kulisse (?gym=<id>, optional &t=<tick> zum Anhalten):
  * Kulisse, davor Spieler und Trainer in voller Größe, damit man die Lesbarkeit prüfen kann.
  */
-export function runGymPreview(canvas: HTMLCanvasElement, gym: StyleId, freeze: number | null): void {
+export function runGymPreview(canvas: HTMLCanvasElement, gym: GymStyleId, freeze: number | null): void {
   canvas.width = VIEW_W;
   canvas.height = VIEW_H;
   canvas.style.width = `${VIEW_W}px`;

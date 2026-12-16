@@ -1,6 +1,6 @@
 import type { Appearance, SlotId } from '../progress/types';
 import type { Accessory } from '../render/accessories';
-import type { AiProfile, StyleId, StyleStats, SubFamily } from '../sim/types';
+import type { AiProfile, GymStyleId, StyleStats, SubFamily } from '../sim/types';
 
 /** Anlass eines Spruchs: vor dem Kampf, nach seinem Sieg/seiner Niederlage, Revanche, Respekt, Geringschätzung, unterwegs in der Stadt. */
 export type LineKind = 'pre' | 'win' | 'loss' | 'rematch' | 'respect' | 'dismiss' | 'street';
@@ -10,7 +10,7 @@ export interface OpponentDef {
   name: string;
   nickname: string;
   origin: string;
-  baseStyle: StyleId;
+  baseStyle: GymStyleId;
   /** Natürliches Gewicht (kg). */
   weight: number;
   /** Platz in der Rangliste am Anfang jeder Karriere (1 = Champion). */

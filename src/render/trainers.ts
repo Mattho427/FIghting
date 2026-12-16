@@ -1,4 +1,4 @@
-import type { Outfit, StyleId } from '../sim/types';
+import type { GymStyleId, Outfit } from '../sim/types';
 import type { FigureLook } from './figure';
 
 function look(outfit: Outfit, accessories: FigureLook['accessories']): FigureLook {
@@ -6,7 +6,7 @@ function look(outfit: Outfit, accessories: FigureLook['accessories']): FigureLoo
 }
 
 /** Aussehen der sieben Trainer (Namen und Sätze stehen bei den Gyms). Nur Trainer halten Pratzen. */
-export const TRAINER_LOOKS: Record<StyleId, FigureLook> = {
+export const TRAINER_LOOKS: Record<GymStyleId, FigureLook> = {
   // Onkel Kalle: alter Boxer, Schiebermütze, Handtuch über der Schulter
   boxing: look(
     { top: 'tee', topColor: '#6e6e6e', accent: '#b71c1c', bottom: 'longPants', bottomColor: '#2f2f36', skin: '#e8b894', hair: '#5a4632' },

@@ -4,7 +4,7 @@ import { createProfile, defaultAppearance, fillLoadout } from '../progress/profi
 import { techniqueById, techniquesOf } from '../progress/techniques';
 import type { Appearance, FighterProfile, SlotId } from '../progress/types';
 import { STYLE_ORDER } from '../sim/styles';
-import type { StyleId, StyleStats, SubFamily } from '../sim/types';
+import type { GymStyleId, StyleStats, SubFamily } from '../sim/types';
 import type { ClaudeApi, DbNamespace, UserNamespace } from './claude';
 
 export type SlotIndex = 0 | 1 | 2;
@@ -19,7 +19,7 @@ export interface SaveStore {
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isStyle = (v: unknown): v is StyleId => typeof v === 'string' && (STYLE_ORDER as string[]).includes(v);
+const isStyle = (v: unknown): v is GymStyleId => typeof v === 'string' && (STYLE_ORDER as string[]).includes(v);
 const SLOTS: SlotId[] = ['j', 'k', 'l', 'downK', 'downL', 'clinchJ', 'clinchK', 'clinchL', 'shoot', 'clinchTakedown', 'pullGuard'];
 const SUBS: SubFamily[] = ['armbar', 'triangle', 'kimura', 'rnc'];
 
@@ -28,7 +28,7 @@ export function repairProfile(raw: unknown): FighterProfile | null {
   if (!isObj(raw)) return null;
   const hasName = typeof raw.name === 'string' && raw.name.trim().length > 0;
   if (!hasName && !isStyle(raw.baseStyle)) return null;
-  const base: StyleId = isStyle(raw.baseStyle) ? raw.baseStyle : 'boxing';
+  const base: GymStyleId = isStyle(raw.baseStyle) ? raw.baseStyle : 'boxing';
   const name = hasName ? String(raw.name).slice(0, 16) : 'Kämpfer';
   const id = typeof raw.id === 'string' ? raw.id : `p${name}`;
   const appearance: Appearance = { ...defaultAppearance(base) };
@@ -54,7 +54,7 @@ export function repairProfile(raw: unknown): FighterProfile | null {
   }
   const known = new Set(p.known);
   if (Array.isArray(raw.known)) for (const t of raw.known) if (typeof t === 'string' && techniqueById(t)) known.add(t);
-  for (const [k, v] of Object.entries(p.ranks)) if (v && v.rank > 0) techniquesOf(k as StyleId, v.rank).forEach((t) => known.add(t.id));
+  for (const [k, v] of Object.entries(p.ranks)) if (v && v.rank > 0) techniquesOf(k as GymStyleId, v.rank).forEach((t) => known.add(t.id));
   p.known = [...known];
   if (isObj(raw.loadout)) {
     for (const s of SLOTS) {

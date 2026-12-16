@@ -1,5 +1,5 @@
 import { STYLES, STYLE_ORDER } from '../sim/styles';
-import type { MoveSet, StyleId, SubFamily } from '../sim/types';
+import type { GymStyleId, MoveSet, StyleId, SubFamily } from '../sim/types';
 import type { SlotId, TechniqueDef } from './types';
 
 export const MOVE_SLOTS = ['j', 'k', 'l', 'downK', 'downL', 'clinchJ', 'clinchK', 'clinchL'] as const;
@@ -13,7 +13,7 @@ export const SUB_NAMES: Record<SubFamily, string> = {
 type RankTable = Partial<Record<SlotId, number>> & { subs?: Partial<Record<SubFamily, number>> };
 
 /** Ab welchem Rang ein Gym eine Technik lehrt (Pflichtplätze immer Rang 1). */
-const RANKS: Record<StyleId, RankTable> = {
+const RANKS: Record<GymStyleId, RankTable> = {
   boxing: { l: 2, downK: 2, downL: 3 },
   kickboxing: { downL: 1, l: 2, downK: 3 },
   muaythai: { l: 1, downK: 2, downL: 2 },

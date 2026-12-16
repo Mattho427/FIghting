@@ -2,14 +2,14 @@ import { describe, expect, test } from 'vitest';
 import { drivePx, strikeLimb, strikePose } from '../src/render/motion/strike';
 import { STANCES, STRIKES } from '../src/render/poses';
 import { SEGMENTS, type Pose } from '../src/render/skeleton';
-import { STYLES, STYLE_ORDER } from '../src/sim/styles';
+import { FIGHT_STYLES, STYLES } from '../src/sim/styles';
 import type { MoveDef } from '../src/sim/types';
 
 const signed = (a: number, b: number) => (((b - a) % 360) + 540) % 360 - 180;
 const diff = (a: number, b: number) => Math.abs(signed(a, b));
 
 function all(fn: (base: Pose, hit: Pose, mv: MoveDef, name: string) => void) {
-  for (const id of STYLE_ORDER) {
+  for (const id of FIGHT_STYLES) {
     const s = STYLES[id]!;
     const base = STANCES[s.stance];
     for (const mv of Object.values(s.moves) as MoveDef[]) {

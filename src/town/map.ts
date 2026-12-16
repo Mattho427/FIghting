@@ -1,9 +1,9 @@
 import { GYMS } from '../gyms/data';
 import { STYLE_ORDER } from '../sim/styles';
-import type { StyleId } from '../sim/types';
+import type { GymStyleId } from '../sim/types';
 
 /** Ein Ort in der Stadt, vor dem man stehen und den man betreten kann. */
-export type HubEntry = StyleId | 'underground' | 'home' | 'fitness';
+export type HubEntry = GymStyleId | 'underground' | 'home' | 'fitness';
 export const HUB_ENTRIES: HubEntry[] = [...STYLE_ORDER, 'underground', 'home', 'fitness'];
 
 /** Weltfläche in Pixeln (drei Bildschirme breit, drei hoch inkl. Straßen). */

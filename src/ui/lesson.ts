@@ -14,7 +14,7 @@ import { FigureHistory } from '../render/motion/blend';
 import { solvePose } from '../render/skeleton';
 import { TRAINER_LOOKS } from '../render/trainers';
 import { STYLES } from '../sim/styles';
-import type { StyleId } from '../sim/types';
+import type { GymStyleId } from '../sim/types';
 import type { Screen } from './screens';
 import { ACCENT, UI_FONT, footer, panel, playerLook, speech } from './widgets';
 
@@ -33,7 +33,7 @@ export class LessonScreen implements Screen {
   private lastIndex = 0;
   private readonly partnerLook: FigureLook;
 
-  constructor(readonly gym: StyleId, private readonly look: FigureLook, player: FighterProfile, private next: () => Screen,
+  constructor(readonly gym: GymStyleId, private readonly look: FigureLook, player: FighterProfile, private next: () => Screen,
     seed = (Date.now() & 0xffff) + 1) {
     this.lesson = new Lesson(buildStyle(player), STYLES[gym], seed, GYMS[gym].trainer.lines);
     this.partnerLook = TRAINER_LOOKS[gym];

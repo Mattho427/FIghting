@@ -17,7 +17,18 @@ const wrestling = G(P(6, -70, -42, -18, 35, 5, 45, 15, 35, 115, 140, 80));
 const judo = G(P(2, -96, -82, -78, 25, -10, 40, -5, 75, 95, 112, 96));
 const bjj = G(P(4, -90, -72, -62, 40, -35, 55, -45, 64, 102, 124, 95));
 
-export const STANCES: Record<string, Pose> = { boxing, kickboxing, muaythai, karate, wrestling, judo, bjj };
+// Ginga: tief, breit, ein Arm schützt das Gesicht, der andere schwingt hinten
+const capoeira = G(P(0, -84, -72, -64, 22, -62, 145, 115, 56, 108, 134, 96));
+// aufrecht, seitlich, Hände tief: alles für die Beine
+const taekwondo = G(P(2, -100, -88, -82, 56, -58, 80, -84, 74, 92, 116, 98));
+// leicht gebeugt, Hände suchen Griff an der Jacke
+const sambo = G(P(4, -86, -66, -50, 30, -15, 42, 0, 60, 108, 128, 90));
+// aufrecht, beide Hände vorn auf der Mittellinie
+const kungfu = G(P(2, -94, -90, -84, 20, -15, 30, -25, 72, 96, 112, 98));
+
+export const STANCES: Record<string, Pose> = {
+  boxing, kickboxing, muaythai, karate, wrestling, judo, bjj, capoeira, taekwondo, sambo, kungfu,
+};
 
 // ---------- Schlagposen (abgeleitet von einer Stance) ----------
 export type StrikeShape = { chamber?: (s: Pose) => Pose; hit: (s: Pose) => Pose };
@@ -57,6 +68,16 @@ export const STRIKES: Record<string, StrikeShape> = {
   clinchUppercut: { hit: (s) => withAngles(s, { uArmF: 60, fArmF: -80, torso: s.a.torso + 5 }, 0, 3) },
   lungePunch: { hit: (s) => withAngles(s, { uArmN: -4, fArmN: -3, torso: -84, thighN: 48, shinN: 98, thighF: 140, shinF: 100 }, 14, 6) },
   gyakuZuki: { hit: (s) => withAngles(s, { uArmF: -5, fArmF: -4, uArmN: 100, fArmN: -20, torso: -80, thighF: 135 }, 8, 2) },
+  // Drehtritt: eingedreht ausholen, dann das hintere Bein waagrecht durch
+  spinKick: {
+    chamber: (s) => withAngles(s, { thighF: 10, shinF: 125, torso: s.a.torso - 20, head: s.a.head - 10, uArmF: 110, fArmF: 80 }),
+    hit: (s) => withAngles(s, { thighF: -14, shinF: -16, torso: -135, head: -112, uArmF: 130, fArmF: 100, thighN: 88, shinN: 92 }, 2, -4),
+  },
+  // Axt-Tritt: Bein gestreckt hoch, Ferse fällt von oben
+  axeKick: {
+    chamber: (s) => withAngles(s, { thighF: -75, shinF: -70, torso: -100, head: -90 }),
+    hit: (s) => withAngles(s, { thighF: -28, shinF: 20, torso: -104, head: -88, thighN: 88, shinN: 92 }, 2, -2),
+  },
   footSweep: {
     chamber: (s) => withAngles(s, { thighN: 60, shinN: 110 }),
     hit: (s) => withAngles(s, { thighN: 50, shinN: 70, torso: -95 }),

@@ -3,11 +3,11 @@ import type { Intent } from '../src/core/input';
 import { Lesson, type LessonStepId } from '../src/drills/lesson';
 import { GYMS } from '../src/gyms/data';
 import { STYLES, STYLE_ORDER } from '../src/sim/styles';
-import type { MatchEvent, StyleId } from '../src/sim/types';
+import type { GymStyleId, MatchEvent, StyleId } from '../src/sim/types';
 import { intent } from './helpers';
 import { bot } from './lessonbot';
 
-const make = (style: StyleId = 'kickboxing', gym: StyleId = style) => new Lesson(STYLES[style], STYLES[gym], 7, GYMS[gym].trainer.lines);
+const make = (style: StyleId = 'kickboxing', gym: GymStyleId = 'kickboxing') => new Lesson(STYLES[style], STYLES[gym], 7, GYMS[gym].trainer.lines);
 
 function driveTo(l: Lesson, id: LessonStepId, limit = 6000): void {
   for (let i = 0; i < limit && l.current !== id && !l.done; i++) l.step(bot(l));

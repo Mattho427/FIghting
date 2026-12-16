@@ -19,7 +19,7 @@ import { POSES } from '../render/poses';
 import { solvePose, type Pose } from '../render/skeleton';
 import { TRAINER_LOOKS } from '../render/trainers';
 import { STYLES } from '../sim/styles';
-import type { StyleId } from '../sim/types';
+import type { GymStyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import type { Screen } from './screens';
 import { drawRankUp, drawSessionResult } from './session';
@@ -50,7 +50,7 @@ export class DrillScreen implements Screen {
   private readonly partnerLook: FigureLook;
   private readonly pads: boolean;
 
-  constructor(private ctx: GameContext, readonly gym: StyleId, id: DrillId, private back: () => Screen,
+  constructor(private ctx: GameContext, readonly gym: GymStyleId, id: DrillId, private back: () => Screen,
     seed = (Date.now() & 0xffff) + 1) {
     const p = activeProfile(ctx);
     this.drill = createDrill(id, buildStyle(p), STYLES[gym], seed, GYMS[gym].trainer.lines);
