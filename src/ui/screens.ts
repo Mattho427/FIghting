@@ -5,7 +5,7 @@ import { fightTally } from '../sim/tally';
 import { cuesFor } from '../audio/cues';
 import { sound } from '../audio/sound';
 import { AiController } from '../ai/ai';
-import type { Intent, KeyboardInput } from '../core/input';
+import type { KeyboardInput } from '../core/input';
 import { Animator, drawTurned, type RenderFigure } from '../render/animator';
 import { Camera, toScreen, visibleX, type View } from '../render/camera';
 import { Ropes } from '../render/ropes';
@@ -46,7 +46,7 @@ export interface Screen {
   readonly controls?: ControlMode;
 }
 
-export type FightMode = 'quick' | 'underground' | 'sparring' | 'career';
+export type FightMode = 'quick' | 'underground' | 'sparring' | 'career' | 'tournament' | 'survival' | 'challenge' | 'versus';
 
 /** Alles, was ein Kampf braucht: fertige Stildaten, Namen, Regeln, Kulisse und wohin es danach geht. */
 export interface FightSetup {
@@ -75,7 +75,22 @@ export interface FightSetup {
   accessories?: [Accessory[], Accessory[]];
   /** Nächster Bildschirm nach dem Kampf; m.result ist null, wenn in der Pause abgebrochen wurde. */
   onEnd: (m: Match) => Screen;
+  /** Zwei Spieler an einer Tastatur: Seite 1 ohne KI. */
+  versus?: boolean;
+  /** Leben, mit dem du (Seite 0) startest (Überleben, Herausforderung). */
+  p1Health?: number;
+  /** Sieht den Kampf nach jedem Simulations-Tick (Herausforderungen). */
+  observe?: (m: Match) => void;
 }
+
+/** Tastenbelegung zweier Spieler an einer Tastatur (unten im Kampf). */
+export const VERSUS_KEYS: [string, string] = [
+  'SPIELER 1:  W A S D  ·  F leicht  G schwer  H Kick  ·  E greifen  ·  LEER blocken',
+  'SPIELER 2:  Pfeile  ·  J K L (1 2 3)  ·  I (5) greifen  ·  ⇧ rechts (0) blocken',
+];
+
+/** Ohne Revanche: dort würde R den Ablauf (Turnierbaum, Serie) umgehen. */
+const NO_REMATCH: FightMode[] = ['tournament', 'survival'];
 
 /** So nass ist die Haut im Regen auf dem Dach. */
 const ROOF_WET = 0.7;
@@ -152,6 +167,14 @@ export function statLines(s: StyleDef): [string, number][] {
 }
 
 // ---------------------------------------------------------------- Auswahl
+/** Auswahl für andere Modi: eine Stufe (nur dein Stil), eigene Überschriften, eigener Start. */
+export interface SelectOptions {
+  single?: boolean;
+  titles?: [string, string];
+  /** Statt des Schnellkampfs: p2 ist null bei einer Stufe. */
+  start?: (p1: StyleId, p2: StyleId | null, venue: VenueId) => Screen;
+}
+
 /** So viele Stilkarten passen in der Auswahl nebeneinander. */
 export const SELECT_CARDS = 7;
 
@@ -165,7 +188,7 @@ export class SelectScreen implements Screen {
   private first = 0;
 
   /** back: wohin Esc in der ersten Stufe führt (Titelbild); venue: der zuletzt gewählte Ort. */
-  constructor(private styles: StyleId[] = FIGHT_STYLES, readonly back?: () => Screen, private venue: VenueId = 'ring') {}
+  constructor(private styles: StyleId[] = FIGHT_STYLES, readonly back?: () => Screen, private venue: VenueId = 'ring', private opts: SelectOptions = {}) {}
 
   private cardRect(slot: number): { x: number; y: number; w: number; h: number } {
     const n = Math.min(SELECT_CARDS, this.styles.length);
@@ -189,6 +212,8 @@ export class SelectScreen implements Screen {
 
   private confirm(): Screen | null {
     const id = this.styles[this.index];
+    if (this.stage === 'player' && this.opts.single) return this.opts.start?.(id, null, this.venue) ?? null;
+    if (this.stage === 'opponent' && this.opts.start) return this.opts.start(this.player!, id, this.venue);
     if (this.stage === 'player') {
       this.player = id;
       this.stage = 'opponent';
@@ -236,7 +261,8 @@ export class SelectScreen implements Screen {
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     text(ctx, 'UNDERGROUND FIGHT', VIEW_W / 2, 54, 58, '#e53935');
-    text(ctx, this.stage === 'player' ? 'WÄHLE DEINEN STIL' : 'WÄHLE DEINEN GEGNER', VIEW_W / 2, 108, 28, '#ffffff');
+    const titles = this.opts.titles ?? ['WÄHLE DEINEN STIL', 'WÄHLE DEINEN GEGNER'];
+    text(ctx, this.stage === 'player' ? titles[0] : titles[1], VIEW_W / 2, 108, 28, '#ffffff');
     const shown = this.cards();
     if (this.first > 0) text(ctx, '◀', shown[0].rect.x - 22, 316, 30, '#e53935');
     if (this.first + shown.length < this.styles.length) text(ctx, '▶', shown[shown.length - 1].rect.x + shown[0].rect.w + 22, 316, 30, '#e53935');
@@ -248,7 +274,7 @@ export class SelectScreen implements Screen {
       ctx.strokeStyle = sel ? '#e53935' : 'rgba(255,255,255,0.15)';
       ctx.lineWidth = sel ? 3 : 1;
       ctx.strokeRect(r.x, r.y, r.w, r.h);
-      if (this.player === id && this.stage === 'opponent') text(ctx, 'DU', r.x + 18, r.y + 18, 16, '#66bb6a');
+      if (this.player === id && this.stage === 'opponent') text(ctx, this.opts.titles ? 'SP 1' : 'DU', r.x + 22, r.y + 18, 16, '#66bb6a');
       const alt = this.stage === 'opponent' && this.player === id;
       const bounce = sel ? Math.sin(this.t * 0.15) * 2 : 0;
       ctx.save();
@@ -373,6 +399,7 @@ export class FightScreen implements Screen {
     this.ai = new AiController(setup.seed * 31 + 7, setup.aiReaction ?? 14);
     if (setup.p1Stamina !== undefined) this.match.fighters[0].stamina = Math.max(0, Math.min(100, setup.p1Stamina));
     if (setup.p2Stamina !== undefined) this.match.fighters[1].stamina = Math.max(0, Math.min(100, setup.p2Stamina));
+    if (setup.p1Health !== undefined) this.match.fighters[0].health = Math.max(1, Math.min(100, setup.p1Health));
     if (setup.p1Wear) {
       const f = this.match.fighters[0];
       const w = (v: number) => Math.max(0, Math.min(100, v));
@@ -397,12 +424,18 @@ export class FightScreen implements Screen {
     return new FightScreen({ ...this.setup, seed: (Date.now() & 0xffff) + 3 });
   }
 
+  /** Eingaben verwerfen (Pause, Wiederholung), bei zwei Spielern für beide. */
+  private drain(input: KeyboardInput): void {
+    if (this.setup.versus) input.sampleVersus();
+    else input.sample();
+  }
+
   tick(input: KeyboardInput): Screen | null {
     const keys = input.consumeKeys();
     const m = this.match;
     if (this.replay) {
       // Wiederholung: Enter, Leertaste oder Esc überspringen
-      input.sample();
+      this.drain(input);
       if (keys.has('Enter') || keys.has('Space') || keys.has('Escape')) return this.leave();
       this.replay.t++;
       this.stepReplay();
@@ -410,7 +443,7 @@ export class FightScreen implements Screen {
       return null;
     }
     if (this.paused) {
-      input.sample();
+      this.drain(input);
       if (keys.has('Escape')) this.paused = false;
       if (keys.has('KeyQ') || keys.has('Enter')) return this.setup.onEnd(m);
       return null;
@@ -428,7 +461,7 @@ export class FightScreen implements Screen {
       this.flashes.step(1, 1);
       return null;
     }
-    const player: Intent = input.sample();
+    const [player, second] = this.setup.versus ? input.sampleVersus() : [input.sample(), null];
     if (this.intro > 0) {
       // den Promoter kann man überspringen
       if (this.intro > INTRO_TICKS && (keys.has('Enter') || keys.has('Space'))) this.intro = INTRO_TICKS + 1;
@@ -454,7 +487,8 @@ export class FightScreen implements Screen {
       if (this.overTicks > 150) return this.finish();
       return null;
     }
-    stepMatch(m, [player, this.ai.decide(m, 1)]);
+    stepMatch(m, [player, second ?? this.ai.decide(m, 1)]);
+    this.setup.observe?.(m);
     if (this.mode === 'sparring') {
       for (const e of m.events) if (e.type === 'ko' || e.type === 'tko') e.text = STOPPAGE_TEXT;
     }
@@ -805,7 +839,13 @@ export class FightScreen implements Screen {
       const at = toScreen(view, this.referee.x, FLOOR_Y + rd.dy - 220 * rd.s);
       text(ctx, refLabel, at.x, Math.max(130, at.y), refLabel === 'BOX!' ? 44 : 60, refLabel === 'BOX!' ? '#ffe082' : '#ffffff');
     }
-    const hints = controlHints(m, 0);
+    const hints = this.setup.versus ? [] : controlHints(m, 0);
+    if (this.setup.versus) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, VIEW_H - 34, VIEW_W, 34);
+      text(ctx, VERSUS_KEYS[0], 20, VIEW_H - 12, 15, '#90caf9', 'left', UI, false);
+      text(ctx, VERSUS_KEYS[1], VIEW_W - 20, VIEW_H - 12, 15, '#ef9a9a', 'right', UI, false);
+    }
     if (hints.length > 0) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.fillRect(0, VIEW_H - 34, VIEW_W, 34);
@@ -910,7 +950,7 @@ export class ResultScreen implements Screen {
     input.sample();
     this.fight.captureFigures();
     if (this.t > 30 && (keys.has('Enter') || keys.has('Space'))) return this.fight.setup.onEnd(this.fight.match);
-    if (this.t > 30 && keys.has('KeyR')) return this.fight.rematch();
+    if (this.t > 30 && keys.has('KeyR') && !NO_REMATCH.includes(this.fight.mode)) return this.fight.rematch();
     return null;
   }
 
@@ -921,8 +961,9 @@ export class ResultScreen implements Screen {
     ctx.fillStyle = `rgba(0,0,0,${0.65 * a})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.globalAlpha = a;
-    const title = r.winner === null ? 'UNENTSCHIEDEN' : r.winner === 0 ? 'SIEG!' : 'NIEDERLAGE';
-    const color = r.winner === null ? '#ffffff' : r.winner === 0 ? '#66bb6a' : '#e53935';
+    const vs = !!this.fight.setup.versus;
+    const title = r.winner === null ? 'UNENTSCHIEDEN' : vs ? `SPIELER ${r.winner + 1} GEWINNT` : r.winner === 0 ? 'SIEG!' : 'NIEDERLAGE';
+    const color = r.winner === null ? '#ffffff' : vs ? (r.winner === 0 ? '#90caf9' : '#ef9a9a') : r.winner === 0 ? '#66bb6a' : '#e53935';
     text(ctx, title, VIEW_W / 2, 220, 100, color);
     const lines = resultLines(r);
     text(ctx, lines[0], VIEW_W / 2, 310, 34, '#ffffff');
@@ -935,8 +976,9 @@ export class ResultScreen implements Screen {
     const you = fightTally(m, 0);
     const opp = fightTally(m, 1);
     drawTallySheet(ctx, 975, 170, 'Gesamt', you, opp, tallyNote(you, opp));
-    const next = this.fight.mode === 'underground' ? 'ENTER zurück in die Stadt' : 'ENTER neue Auswahl';
-    text(ctx, `${next}   ·   R Revanche`, VIEW_W / 2, 560, 26, '#ffffff', 'center', FONT);
+    const mode = this.fight.mode;
+    const next = mode === 'underground' ? 'ENTER zurück in die Stadt' : NO_REMATCH.includes(mode) || mode === 'challenge' ? 'ENTER weiter' : 'ENTER neue Auswahl';
+    text(ctx, NO_REMATCH.includes(mode) ? next : `${next}   ·   R Revanche`, VIEW_W / 2, 560, 26, '#ffffff', 'center', FONT);
     ctx.globalAlpha = 1;
   }
 }
