@@ -261,6 +261,13 @@ export class SelectScreen implements Screen {
   }
 
   click(x: number, y: number): Screen | null {
+    // Klassenzeile (für Touch ohne Q/E/F): links die Klasse weiterschalten, rechts Kämpfer/Kämpferin
+    if (y >= 118 && y <= 148 && Math.abs(x - VIEW_W / 2) <= 220) {
+      const b = this.bodies[this.side];
+      if (x < VIEW_W / 2 + 40) b.cls = WEIGHT_CLASS_ORDER[(WEIGHT_CLASS_ORDER.indexOf(b.cls) + 1) % WEIGHT_CLASS_ORDER.length];
+      else b.female = !b.female;
+      return null;
+    }
     for (const { index, rect: r } of this.cards()) {
       if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
         if (this.index === index) return this.confirm();

@@ -51,6 +51,16 @@ describe('auswahl', () => {
     expect(texts(back)).toContain('KÄMPFERIN');
   });
 
+  test('ohne tastatur: klasse und körper per antippen der klassenzeile', () => {
+    const s = new SelectScreen(undefined, () => new Marker('title'));
+    s.click(560, 134);
+    expect(texts(s)).toContain('SCHWER');
+    s.click(720, 134);
+    expect(texts(s)).toContain('KÄMPFERIN');
+    s.click(720, 134);
+    expect(texts(s)).not.toContain('KÄMPFERIN');
+  });
+
   test('zwei spieler: jede seite wählt ihre klasse', () => {
     const k = new FakeKeys();
     let s: Screen = versusSelect(() => new Marker('modes'), 'ring');
