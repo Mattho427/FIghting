@@ -656,14 +656,21 @@ function shipHull(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-/** Was hinter den Kämpfern am Rand steht (Gitter, Autos, Menge, Bordwand). */
-export function drawVenueBack(ctx: CanvasRenderingContext2D, id: VenueId, t: number, hype = 0): void {
+/** Blinker beider Autos, wenn die Alarmanlage heult (`alarm` 1 → 0 über die Dauer des Alarms). */
+function alarmLights(ctx: CanvasRenderingContext2D, alarm: number): void {
+  if (alarm <= 0 || Math.floor(alarm * 12) % 2 !== 0) return;
+  for (const [x, y] of [[138, 626], [6, 624], [1142, 626], [1274, 624]]) lightPool(ctx, x, y, 34, 20, '255, 160, 40', 0.75);
+}
+
+/** Was hinter den Kämpfern am Rand steht (Gitter, Autos, Menge, Bordwand); `alarm` 0..1 lässt die Autos blinken. */
+export function drawVenueBack(ctx: CanvasRenderingContext2D, id: VenueId, t: number, hype = 0, alarm = 0): void {
   switch (id) {
     case 'cage':
       cachedLayer(ctx, 'venue-cage-back', 0, 380, W, H - 380, cageBack);
       return;
     case 'garage':
       cachedLayer(ctx, 'venue-garage-cars', 0, 540, W, H - 540, garageCars);
+      alarmLights(ctx, alarm);
       return;
     case 'roof':
       for (const x of [140, 1140]) post(ctx, x, BACK_Y, 70, 6, '#3a3d42');

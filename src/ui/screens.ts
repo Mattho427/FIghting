@@ -10,6 +10,7 @@ import { Animator, drawTurned, type RenderFigure } from '../render/animator';
 import { Camera, toScreen, visibleX, type View } from '../render/camera';
 import { Ropes } from '../render/ropes';
 import { drawVenueBack, drawVenueFront } from '../render/venues';
+import { VENUES, VENUE_ORDER, type VenueId } from '../sim/venue';
 import { Fx, bloodDrops, impactY } from '../render/fx';
 import { hitClass } from '../render/motion/reaction';
 import { FigureHistory } from '../render/motion/blend';
@@ -76,6 +77,11 @@ export interface FightSetup {
   onEnd: (m: Match) => Screen;
 }
 
+/** So nass ist die Haut im Regen auf dem Dach. */
+const ROOF_WET = 0.7;
+/** So lange blinken die Autos nach einem Alarm (Animationsschritte). */
+const ALARM_FRAMES = 90;
+
 /** So lange ruft der Promoter vor Karriere- und Underground-Kämpfen (3 s). */
 export const PROMOTER_TICKS = 180;
 /** Intro ohne Promoter: „RUNDE 1“, dann „KÄMPFT!“. */
@@ -116,10 +122,11 @@ function drawShouts(ctx: CanvasRenderingContext2D, shouts: readonly Shout[]): vo
 }
 
 /** Schnellkampf: zwei Standard-Stile wie in Etappe 1, danach wieder die Auswahl. */
-export function quickSetup(p1: StyleId, p2: StyleId, seed: number, back?: () => Screen): FightSetup {
+export function quickSetup(p1: StyleId, p2: StyleId, seed: number, back?: () => Screen, venue: VenueId = 'ring'): FightSetup {
   return {
     p1: STYLES[p1], p2: STYLES[p2], seed, names: ['DU', 'GEGNER'], mode: 'quick',
-    onEnd: () => new SelectScreen(STYLE_ORDER, back),
+    ...(venue === 'ring' ? {} : { config: { venue } }),
+    onEnd: () => new SelectScreen(STYLE_ORDER, back, venue),
   };
 }
 
@@ -152,8 +159,8 @@ export class SelectScreen implements Screen {
   private player: StyleId | null = null;
   private t = 0;
 
-  /** back: wohin Esc in der ersten Stufe führt (Titelbild). */
-  constructor(private styles: StyleId[] = STYLE_ORDER, readonly back?: () => Screen) {}
+  /** back: wohin Esc in der ersten Stufe führt (Titelbild); venue: der zuletzt gewählte Ort. */
+  constructor(private styles: StyleId[] = STYLE_ORDER, readonly back?: () => Screen, private venue: VenueId = 'ring') {}
 
   private cardRect(i: number): { x: number; y: number; w: number; h: number } {
     const n = this.styles.length;
@@ -169,7 +176,7 @@ export class SelectScreen implements Screen {
       this.stage = 'opponent';
       return null;
     }
-    return new FightScreen(quickSetup(this.player!, id, (Date.now() & 0xffff) + 1, this.back));
+    return new FightScreen(quickSetup(this.player!, id, (Date.now() & 0xffff) + 1, this.back, this.venue));
   }
 
   tick(input: KeyboardInput): Screen | null {
@@ -179,6 +186,10 @@ export class SelectScreen implements Screen {
     const n = this.styles.length;
     if (keys.has('ArrowLeft')) this.index = (this.index + n - 1) % n;
     if (keys.has('ArrowRight')) this.index = (this.index + 1) % n;
+    // ↑/↓ (W/S): den Ort wechseln
+    const v = VENUE_ORDER.indexOf(this.venue);
+    if (keys.has('ArrowUp') || keys.has('KeyW')) this.venue = VENUE_ORDER[(v + VENUE_ORDER.length - 1) % VENUE_ORDER.length];
+    if (keys.has('ArrowDown') || keys.has('KeyS')) this.venue = VENUE_ORDER[(v + 1) % VENUE_ORDER.length];
     if (keys.has('Escape') && this.stage === 'player' && this.back) return this.back();
     if (keys.has('Escape') && this.stage === 'opponent') this.stage = 'player';
     if (keys.has('Enter') || keys.has('Space') || keys.has('KeyJ')) return this.confirm();
@@ -198,7 +209,7 @@ export class SelectScreen implements Screen {
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
-    drawArena(ctx, this.t, 0.2);
+    drawArena(ctx, this.t, 0.2, 1, { venue: this.venue });
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     text(ctx, 'UNDERGROUND FIGHT', VIEW_W / 2, 54, 58, '#e53935');
@@ -234,8 +245,11 @@ export class SelectScreen implements Screen {
       });
     });
     const cur = STYLES[this.styles[this.index]]!;
-    text(ctx, cur.description, VIEW_W / 2, 512, 20, '#e0e0e0', 'center', UI);
-    text(ctx, '← → wählen   ·   ENTER bestätigen' + (this.stage === 'opponent' ? '   ·   ESC zurück' : ''), VIEW_W / 2, 548, 18, '#bdbdbd', 'center', UI, false);
+    text(ctx, cur.description, VIEW_W / 2, 500, 20, '#e0e0e0', 'center', UI);
+    const place = VENUES[this.venue];
+    text(ctx, `ORT: ${place.name.toUpperCase()}`, VIEW_W / 2 - 10, 530, 18, '#ffd54f', 'right', UI);
+    text(ctx, place.line, VIEW_W / 2 + 10, 530, 15, '#cfcfcf', 'left', UI, false);
+    text(ctx, '← → wählen   ·   ↑ ↓ Ort   ·   ENTER bestätigen' + (this.stage === 'opponent' ? '   ·   ESC zurück' : ''), VIEW_W / 2, 554, 16, '#bdbdbd', 'center', UI, false);
     // Steuerung
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(140, 566, VIEW_W - 280, 146);
@@ -282,6 +296,7 @@ export class FightScreen implements Screen {
   private anim = new Animator();
   private hud: HudState;
   private popups: Popup[] = [];
+  private alarmLeft = 0;
   /** Treffer-Blitze, Funken, Tropfen und Flecken auf der Matte. */
   private fx = new Fx();
   /** Kamerablitze im Publikum (nur in der Arena, nicht im Sparring). */
@@ -492,10 +507,12 @@ export class FightScreen implements Screen {
     r.fx.step(0.5);
   }
 
-  /** Aussehen eines Kämpfers ohne das, was sich je Bild ändert (Aufblitzen, Bild-Zustand). */
-  private lookOf(side: Side): FigureLook {
+  /** Aussehen eines Kämpfers ohne das, was sich je Bild ändert (Aufblitzen, Bild-Zustand); auf dem Dach nass vom Regen. */
+  lookOf(side: Side): FigureLook {
     const fighter = this.match.fighters[side];
-    return { outfit: fighter.style.outfit, colors: fighter.colors, accessories: this.setup.accessories?.[side], ...fightLook(fighter, this.match.round), mouthguard: fighter.colors.accent };
+    const look = fightLook(fighter, this.match.round);
+    if (this.match.config.venue === 'roof') look.sweat = Math.max(look.sweat, ROOF_WET);
+    return { outfit: fighter.style.outfit, colors: fighter.colors, accessories: this.setup.accessories?.[side], ...look, mouthguard: fighter.colors.accent };
   }
 
   /** Animationsschritte bisher (die K.o.-Zeitlupe macht nur jeden dritten Tick einen). */
@@ -521,6 +538,11 @@ export class FightScreen implements Screen {
   /** Wie viele Kamerablitze es in diesem Kampf schon gab. */
   get flashCount(): number {
     return this.flashes.spawned;
+  }
+
+  /** Autoalarm im Parkhaus: 1 beim Auslösen, fällt auf 0 (Blinker). */
+  get alarm(): number {
+    return this.alarmLeft / ALARM_FRAMES;
   }
 
   /** Wie viele Schweißtropfen gerade fliegen. */
@@ -597,6 +619,12 @@ export class FightScreen implements Screen {
         const d = depthOf(e.side === undefined ? 0 : this.match.fighters[1 - e.side].z);
         this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y + d.dy - 265 * d.s, 22, '#ffb74d', 50, true);
       }
+      if ((e.type === 'slip' || e.type === 'shove' || e.type === 'carAlarm') && e.text) {
+        // Ortsregeln: klein über dem Betroffenen
+        const d = depthOf(e.side === undefined ? 0 : this.match.fighters[e.side].z);
+        this.popup(e.text, e.x ?? VIEW_W / 2, FLOOR_Y + d.dy - 250 * d.s, 22, e.type === 'slip' ? '#80deea' : '#ffb74d', 50, true);
+        if (e.type === 'carAlarm') this.alarmLeft = ALARM_FRAMES;
+      }
       if (e.type === 'doctor' && m.phase === 'roundBreak') this.doctorRound = m.round;
       // in der Pause sagt es das Pausenbild, keine zweite große Einblendung
       if (BIG_EVENTS.has(e.type) && e.text && !(e.type === 'doctor' && m.phase === 'roundBreak')) {
@@ -643,7 +671,7 @@ export class FightScreen implements Screen {
       if (w.live) this.flashes.draw(ctx);
       // Seile gibt es nur im Ring; sonst Gitter, Autos, Menge oder Bordwand
       if (venue === 'ring') this.ropes.drawBack(ctx);
-      else drawVenueBack(ctx, venue, m.tick + this.intro, this.anim.hype);
+      else drawVenueBack(ctx, venue, m.tick + this.intro, this.anim.hype, this.alarm);
     }
     w.fx.drawFloor(ctx);
     // hinter den Kämpfern: zuerst zeichnen
@@ -825,6 +853,7 @@ export class FightScreen implements Screen {
       if (this.records) this.recorder.record(figs, [this.lookOf(0), this.lookOf(1)]);
     }
     if (advanced) this.referee?.update(m);
+    if (advanced && this.alarmLeft > 0) this.alarmLeft--;
     if (advanced) this.ropes.update([m.fighters[0].x, m.fighters[1].x], [0, 1].map((i) => m.knockdown?.downed === i));
     this.camera.update(m, this.frame);
   }

@@ -4,6 +4,8 @@ import { ABANDONED, applyFight, settleAbandoned, boutText, fightSetupData, night
 import { INJURY_SHORT, residual } from '../career/injury';
 import { opponentById } from '../career/roster';
 import { PLAYER, hashSeed, placeOf, weekOf, type Offer } from '../career/state';
+import { careerVenue } from '../career/venue';
+import { VENUES } from '../sim/venue';
 import { buildStyle } from '../progress/profile';
 import { VIEW_H, VIEW_W, drawArena } from '../render/arena';
 import { text } from '../render/hud';
@@ -69,6 +71,7 @@ export class FightNightScreen implements Screen {
       aiReaction: d.reaction,
       crowd: d.crowd,
       accessories: [[], d.accessories],
+      config: { venue: careerVenue(p.career, offer) },
       onEnd: (m) => this.finish(m),
     });
   }
@@ -136,6 +139,7 @@ export class FightNightScreen implements Screen {
     ctx.strokeRect(r.x + 8, r.y + 8, r.w - 16, r.h - 16);
     text(ctx, 'KAMPFABEND', VIEW_W / 2, r.y + 64, 62, ACCENT);
     text(ctx, `UNDERGROUND · WOCHE ${weekOf(c) + 1} · SAMSTAG`, VIEW_W / 2, r.y + 112, 18, '#ffffff', 'center', UI_FONT);
+    if (this.offer) text(ctx, `ORT: ${VENUES[careerVenue(c, this.offer)].name.toUpperCase()}`, VIEW_W / 2, r.y + 138, 16, '#ffd54f', 'center', UI_FONT);
     const ordered = [this.card.main, ...this.card.bouts.filter((b) => b !== this.card.main)];
     ordered.forEach((b, i) => {
       const main = i === 0;
@@ -217,7 +221,7 @@ export class FightNightScreen implements Screen {
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
-    drawArena(ctx, this.t, this._phase === 'card' ? 0.2 : 0.6, this.crowdFill);
+    drawArena(ctx, this.t, this._phase === 'card' ? 0.2 : 0.6, this.crowdFill, { venue: this.offer ? careerVenue(activeProfile(this.ctx).career, this.offer) : 'ring' });
     if (!this.offer) return;
     if (this._phase === 'card') this.drawCard(ctx);
     else if (this._phase === 'faceoff') this.drawFaceoff(ctx);

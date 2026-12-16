@@ -280,6 +280,13 @@ export class WebAudioSink implements SoundSink {
       case 'uiBack':
         this.tone(ac, this.env(ac, this.sfx, t, 0.12, 0.003, 0.1), t, 'sine', 520, 380, 0.1, 0.11);
         break;
+      case 'alarm':
+        // Autoalarm: zwei Töne im Wechsel, gut eine Sekunde
+        for (let i = 0; i < 6; i++) {
+          const f = i % 2 ? 620 : 880;
+          this.tone(ac, this.env(ac, out, t + i * 0.2, 0.12 * v, 0.01, 0.18), t + i * 0.2, 'square', f, f, 0, 0.19);
+        }
+        break;
     }
   }
 
