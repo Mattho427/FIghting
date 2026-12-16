@@ -45,3 +45,15 @@ export function classEdge(a: StyleDef, b: StyleDef): number | null {
   if (a.weightKg === undefined || b.weightKg === undefined) return null;
   return Math.max(-CLASS_EDGE_MAX, Math.min(CLASS_EDGE_MAX, (a.weightKg - b.weightKg) * CLASS_EDGE_PER_KG));
 }
+
+/** Wahl auf dem Auswahlbildschirm: Klasse und Kämpfer/Kämpferin. */
+export interface BodyChoice {
+  cls: WeightClassId;
+  female: boolean;
+}
+
+export const DEFAULT_BODY: BodyChoice = { cls: 'middle', female: false };
+
+export function withBody(style: StyleDef, b: BodyChoice = DEFAULT_BODY): StyleDef {
+  return classed(style, b.cls, b.female);
+}

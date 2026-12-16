@@ -4,10 +4,13 @@ import { createMatchFromDefs, stepMatch } from '../sim/match';
 import { scaleStyle } from '../sim/scale';
 import { FIGHT_STYLES, STYLES } from '../sim/styles';
 import type { Side, StyleDef, StyleId } from '../sim/types';
+import { DEFAULT_BODY, withBody, type BodyChoice, type WeightClassId } from '../sim/weightclass';
 
 export interface Entrant {
   name: string;
   style: StyleId;
+  /** Kämpferin (sonst Kämpfer). */
+  female?: boolean;
 }
 
 /** Acht Kämpfer im Baum; du bist Platz 0. stages[0] = alle acht, stages[1] die vier Sieger, … stages[3] der Champion. */
@@ -19,6 +22,8 @@ export interface Tournament {
   /** Du bist ausgeschieden. */
   out: boolean;
   seed: number;
+  /** Alle kämpfen in deiner Gewichtsklasse. */
+  cls?: WeightClassId;
 }
 
 export const ROUND_NAMES = ['VIERTELFINALE', 'HALBFINALE', 'FINALE'];
@@ -31,15 +36,24 @@ const NAMES = ['Kobra', 'Der Bulle', 'Nadel', 'Eisenfaust', 'Schatten', 'Der Dok
 /** Höchstens so viele Ticks rechnet ein KI-Kampf (3 Runden plus Pausen und Reserve). */
 const MAX_TICKS = 3 * 7200 + 3 * 180 + 2000;
 
-export function createTournament(player: StyleId, seed: number): Tournament {
+export function createTournament(player: StyleId, seed: number, body: BodyChoice = DEFAULT_BODY): Tournament {
   const rng: Rng = { seed: seed * 977 + 13 };
+  // eigener Zufall für Kämpferinnen, damit Namen und Stile wie bisher bleiben
+  const women: Rng = { seed: seed * 389 + 7 };
   const pool = [...NAMES];
-  const entrants: Entrant[] = [{ name: 'DU', style: player }];
+  const entrants: Entrant[] = [{ name: 'DU', style: player, female: body.female }];
   for (let i = 1; i < 8; i++) {
     const name = pool.splice(Math.floor(random(rng) * pool.length), 1)[0];
-    entrants.push({ name, style: FIGHT_STYLES[Math.floor(random(rng) * FIGHT_STYLES.length)] });
+    entrants.push({ name, style: FIGHT_STYLES[Math.floor(random(rng) * FIGHT_STYLES.length)], female: random(women) < 0.5 });
   }
-  return { entrants, round: 0, stages: [[0, 1, 2, 3, 4, 5, 6, 7]], out: false, seed };
+  return { entrants, round: 0, stages: [[0, 1, 2, 3, 4, 5, 6, 7]], out: false, seed, cls: body.cls };
+}
+
+const bodyOf = (t: Tournament, i: number): BodyChoice => ({ cls: t.cls ?? 'middle', female: !!t.entrants[i].female });
+
+/** Dein Stil im Turnier (deine Klasse, dein Körper). */
+export function playerStyle(t: Tournament): StyleDef {
+  return withBody(STYLES[t.entrants[0].style]!, bodyOf(t, 0));
 }
 
 /** Dein Gegner in der laufenden Runde. */
@@ -55,7 +69,7 @@ export function champion(t: Tournament): number | null {
 
 /** Stil eines Teilnehmers in Runde `round` (Gegner werden stärker). */
 export function entrantStyle(t: Tournament, i: number, round: number): StyleDef {
-  return scaleStyle(STYLES[t.entrants[i].style]!, ROUND_STRENGTH[Math.min(round, 2)]);
+  return withBody(scaleStyle(STYLES[t.entrants[i].style]!, ROUND_STRENGTH[Math.min(round, 2)]), bodyOf(t, i));
 }
 
 /** KI gegen KI mit der echten Simulation; bei Unentschieden nochmal, zuletzt entscheidet das Leben. */

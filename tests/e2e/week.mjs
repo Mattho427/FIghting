@@ -67,7 +67,7 @@ await press('Enter');
 const typed = await page.evaluate(() => [window.__game.audio.volumeLevel, window.__game.screen.name]);
 if (typed[0] !== 'laut') await fail(`M im Namen hat den Ton umgeschaltet: ${typed[0]}`);
 await press('Enter'); // Boxen
-for (let i = 0; i < 5; i++) await press('Enter');
+for (let i = 0; i < 6; i++) await press('Enter'); // Körper, Haut, Haare, Oberteil, Unterteil, Farben
 await expectScreen('lesson', 'Erster Abend');
 await press('Escape');
 await expectScreen('morning', 'Erster Morgen');

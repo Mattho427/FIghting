@@ -64,7 +64,7 @@ await page.keyboard.type('Test', { delay: 40 });
 await press('Enter');
 if ((await state()).step !== 'style') await fail('Name nicht angenommen');
 await press('Enter'); // Boxen
-for (let i = 0; i < 5; i++) await press('Enter'); // Haut, Haare, Oberteil, Unterteil, Farben
+for (let i = 0; i < 6; i++) await press('Enter'); // Körper, Haut, Haare, Oberteil, Unterteil, Farben
 await expectScreen('lesson', 'Fertig: erster Abend');
 await page.screenshot({ path: `${out}/career-lesson.png` });
 await press('Escape'); // überspringen

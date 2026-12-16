@@ -63,7 +63,10 @@ export function button(ctx: CanvasRenderingContext2D, label: string, r: Rect, se
 
 export function appearanceLook(a: Appearance, muscle = 0): FigureLook {
   return {
-    outfit: { top: a.top, topColor: a.topColor, accent: a.accent, bottom: a.bottom, bottomColor: a.bottomColor, belt: a.belt, armbands: a.armbands, skin: a.skin, hair: a.hair, muscle },
+    outfit: {
+      top: a.top, topColor: a.topColor, accent: a.accent, bottom: a.bottom, bottomColor: a.bottomColor, belt: a.belt, armbands: a.armbands, skin: a.skin, hair: a.hair, muscle,
+      ...(a.body === 'f' ? { body: 'f' as const } : {}),
+    },
     colors: { topColor: a.topColor, bottomColor: a.bottomColor, accent: a.accent },
   };
 }

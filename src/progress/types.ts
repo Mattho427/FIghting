@@ -26,6 +26,8 @@ export interface Appearance {
   accent: string;
   belt?: boolean;
   armbands?: boolean;
+  /** Kämpfer ('m') oder Kämpferin ('f'); alte Stände ohne Angabe sind Kämpfer. */
+  body?: 'm' | 'f';
 }
 
 export interface GymProgress {

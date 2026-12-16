@@ -1,13 +1,14 @@
 import type { KeyboardInput } from '../core/input';
 import { CHALLENGES, ChallengeWatch, judgeChallenge, markDone, readDone } from '../modes/challenges';
 import { carryHealth, readBest, survivalFoe, writeBest } from '../modes/survival';
-import { champion, createTournament, entrantStyle, playerOpponent, recordPlayer, ROUND_NAMES, ROUND_REACTION, type Tournament } from '../modes/tournament';
+import { champion, createTournament, entrantStyle, playerOpponent, playerStyle, recordPlayer, ROUND_NAMES, ROUND_REACTION, type Tournament } from '../modes/tournament';
 import { VIEW_H, VIEW_W, drawArena } from '../render/arena';
 import { text } from '../render/hud';
 import { scaleStyle } from '../sim/scale';
 import { FIGHT_STYLES, STYLES } from '../sim/styles';
 import type { Match, StyleId } from '../sim/types';
 import { VENUES, type VenueId } from '../sim/venue';
+import { DEFAULT_BODY, withBody, type BodyChoice } from '../sim/weightclass';
 import type { GameContext } from './context';
 import { FightScreen, SelectScreen, quickSetup, type Screen } from './screens';
 import { ACCENT, UI_FONT, button, footer, heading, inRect, panel, wrap, type Rect } from './widgets';
@@ -47,14 +48,14 @@ export class ModesScreen implements Screen {
       return new SelectScreen(FIGHT_STYLES, this.here, 'ring', {
         single: true,
         titles: ['TURNIER: WÄHLE DEINEN STIL', ''],
-        start: (p1, _p2, venue) => new TournamentScreen(createTournament(p1, newSeed()), venue, this.here),
+        start: (p1, _p2, venue, bodies) => new TournamentScreen(createTournament(p1, newSeed(), bodies[0]), venue, this.here),
       });
     }
     if (i === 1) {
       return new SelectScreen(FIGHT_STYLES, this.here, 'ring', {
         single: true,
         titles: ['ÜBERLEBEN: WÄHLE DEINEN STIL', ''],
-        start: (p1, _p2, venue) => new SurvivalScreen(this.ctx, p1, venue, newSeed(), this.here),
+        start: (p1, _p2, venue, bodies) => new SurvivalScreen(this.ctx, p1, venue, newSeed(), this.here, bodies[0]),
       });
     }
     if (i === 2) return new ChallengesScreen(this.ctx, this.here);
@@ -94,16 +95,17 @@ export class ModesScreen implements Screen {
 }
 
 /** Zwei Spieler wählen nacheinander, dann der Kampf; danach wieder die Auswahl. */
-export function versusSelect(back: () => Screen, venue: VenueId): SelectScreen {
+export function versusSelect(back: () => Screen, venue: VenueId, bodies?: [BodyChoice, BodyChoice]): SelectScreen {
   return new SelectScreen(FIGHT_STYLES, back, venue, {
     titles: ['SPIELER 1: WÄHLE DEINEN STIL', 'SPIELER 2: WÄHLE DEINEN STIL'],
-    start: (p1, p2, v) =>
+    bodies,
+    start: (p1, p2, v, b) =>
       new FightScreen({
-        ...quickSetup(p1, p2!, newSeed(), back, v),
+        ...quickSetup(p1, p2!, newSeed(), back, v, b),
         mode: 'versus',
         versus: true,
         names: ['SPIELER 1', 'SPIELER 2'],
-        onEnd: () => versusSelect(back, v),
+        onEnd: () => versusSelect(back, v, b),
       }),
   });
 }
@@ -125,10 +127,9 @@ export class TournamentScreen implements Screen {
   private fight(): Screen {
     const tr = this.tournament;
     const opp = playerOpponent(tr);
-    const me = tr.entrants[0];
     const foe = tr.entrants[opp];
     return new FightScreen({
-      p1: STYLES[me.style]!,
+      p1: playerStyle(tr),
       p2: entrantStyle(tr, opp, tr.round),
       seed: newSeed(),
       names: ['DU', foe.name.toUpperCase()],
@@ -217,13 +218,14 @@ export class SurvivalScreen implements Screen {
   private ended = false;
   private t = 0;
 
-  constructor(private ctx: GameContext, private style: StyleId, private venue: VenueId, private seed: number, private back: () => Screen) {}
+  constructor(private ctx: GameContext, private style: StyleId, private venue: VenueId, private seed: number, private back: () => Screen,
+    private body: BodyChoice = DEFAULT_BODY) {}
 
   private fight(): Screen {
     const foe = survivalFoe(this.wins, this.seed);
     return new FightScreen({
-      p1: STYLES[this.style]!,
-      p2: scaleStyle(STYLES[foe.style]!, foe.strength),
+      p1: withBody(STYLES[this.style]!, this.body),
+      p2: withBody(scaleStyle(STYLES[foe.style]!, foe.strength), { cls: this.body.cls, female: foe.female }),
       seed: this.seed + this.wins * 17,
       names: ['DU', `GEGNER ${this.wins + 1}`],
       config: { venue: this.venue, rounds: 1 },

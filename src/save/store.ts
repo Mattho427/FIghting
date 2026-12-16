@@ -37,6 +37,7 @@ export function repairProfile(raw: unknown): FighterProfile | null {
       if (k in appearance || k === 'belt' || k === 'armbands') (appearance as unknown as Record<string, unknown>)[k] = v;
     }
   }
+  if (appearance.body !== 'f') appearance.body = 'm';
   const p = createProfile(name, base, appearance, id);
   if (isObj(raw.stats)) {
     for (const k of Object.keys(p.stats) as (keyof StyleStats)[]) {

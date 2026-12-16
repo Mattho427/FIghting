@@ -53,7 +53,7 @@ export const ROSTER: OpponentDef[] = [
   {
     id: 'moraes', weight: 66, name: 'Isabela Moraes', nickname: 'A Sombra', startPlace: 2, baseStyle: 'bjj',
     origin: 'Aus Rio, Schwarzgurt mit 22. Ihre Gegner merken die Submission erst, wenn sie abklopfen.',
-    appearance: look('#b07a4f', '#2b1d12', 'rashguard', '#311b92', 'spats', '#212121', '#ffd600'),
+    appearance: look('#b07a4f', '#2b1d12', 'rashguard', '#311b92', 'spats', '#212121', '#ffd600', { body: 'f' }),
     accessories: ['ponytail', 'tattooArm'],
     loadout: { l: 'karate.l', downL: 'karate.downL', pullGuard: 'bjj.pullGuard' },
     subs: ['armbar', 'triangle', 'kimura', 'rnc'],
@@ -129,7 +129,7 @@ export const ROSTER: OpponentDef[] = [
   {
     id: 'demir', weight: 70, name: 'Leyla Demir', nickname: 'Die Wand', startPlace: 6, baseStyle: 'wrestling',
     origin: 'Ringerin aus Bursa, dreimalige Landesmeisterin. Sie will dich am Boden – egal, was es kostet.',
-    appearance: look('#d9a07a', '#2b1d12', 'singlet', '#b71c1c', 'singlet', '#b71c1c', '#ffffff'),
+    appearance: look('#d9a07a', '#2b1d12', 'singlet', '#b71c1c', 'singlet', '#b71c1c', '#ffffff', { body: 'f' }),
     accessories: ['ponytail'],
     loadout: {},
     subs: ['kimura'],
@@ -167,7 +167,7 @@ export const ROSTER: OpponentDef[] = [
   {
     id: 'okafor', weight: 69, name: 'Amara Okafor', nickname: 'Klapperschlange', startPlace: 8, baseStyle: 'judo',
     origin: 'Judoka aus Lagos, Olympia-Kader. Wirft dich und hängt schon am Arm, bevor du liegst.',
-    appearance: look('#6a4026', '#111111', 'compression', '#004d40', 'spats', '#004d40', '#ff6f00'),
+    appearance: look('#6a4026', '#111111', 'compression', '#004d40', 'spats', '#004d40', '#ff6f00', { body: 'f' }),
     accessories: ['headband', 'tattooArm'],
     loadout: {},
     subs: ['armbar', 'kimura'],
@@ -205,7 +205,7 @@ export const ROSTER: OpponentDef[] = [
   {
     id: 'kapanadze', weight: 80, name: 'Nino Kapanadze', nickname: 'Bär', startPlace: 10, baseStyle: 'judo',
     origin: 'Aus Tiflis, schwere Würfe und harte Knie im Clinch. Wer unten liegt, bleibt unten.',
-    appearance: look('#e2b28c', '#4a2f18', 'singlet', '#3e2723', 'longPants', '#3e2723', '#ffb300'),
+    appearance: look('#e2b28c', '#4a2f18', 'singlet', '#3e2723', 'longPants', '#3e2723', '#ffb300', { body: 'f' }),
     accessories: ['bald', 'beard'],
     loadout: { clinchK: 'muaythai.clinchK', clinchL: 'muaythai.clinchL' },
     subs: ['kimura'],

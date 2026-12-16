@@ -12,10 +12,10 @@ import {
   ACCENT, UI_FONT, appearanceLook, backdrop, button, drawFighterIdle, footer, heading, inRect, panel, wrap, type Rect,
 } from './widgets';
 
-export type CreateStep = 'name' | 'style' | 'skin' | 'hair' | 'top' | 'bottom' | 'colors';
-const STEPS: CreateStep[] = ['name', 'style', 'skin', 'hair', 'top', 'bottom', 'colors'];
+export type CreateStep = 'name' | 'style' | 'body' | 'skin' | 'hair' | 'top' | 'bottom' | 'colors';
+const STEPS: CreateStep[] = ['name', 'style', 'body', 'skin', 'hair', 'top', 'bottom', 'colors'];
 const STEP_LABEL: Record<CreateStep, string> = {
-  name: 'Name', style: 'Grundstil', skin: 'Hautton', hair: 'Haare', top: 'Oberteil', bottom: 'Unterteil', colors: 'Farben',
+  name: 'Name', style: 'Grundstil', body: 'Körper', skin: 'Hautton', hair: 'Haare', top: 'Oberteil', bottom: 'Unterteil', colors: 'Farben',
 };
 
 export const NAME_MAX = 14;
@@ -71,7 +71,11 @@ export class CreateScreen implements Screen {
     switch (this.step) {
       case 'style':
         this.draft.style = cycle(STYLE_ORDER, this.draft.style, d);
-        this.draft.appearance = defaultAppearance(this.draft.style);
+        // neues Aussehen zum Stil, der Körper bleibt
+        this.draft.appearance = { ...defaultAppearance(this.draft.style), body: a.body };
+        break;
+      case 'body':
+        a.body = a.body === 'f' ? 'm' : 'f';
         break;
       case 'skin':
         a.skin = cycle(SKINS, a.skin, d);
@@ -194,6 +198,7 @@ export class CreateScreen implements Screen {
     switch (step) {
       case 'name': return this.draft.name || '–';
       case 'style': return STYLES[this.draft.style].name;
+      case 'body': return a.body === 'f' ? 'Kämpferin' : 'Kämpfer';
       case 'skin': return `Ton ${Math.max(1, SKINS.indexOf(a.skin) + 1)}`;
       case 'hair': return `Farbe ${Math.max(1, HAIRS.indexOf(a.hair) + 1)}`;
       case 'top': return TOPS.find((x) => x[0] === a.top)?.[1] ?? a.top;
@@ -254,6 +259,7 @@ export class CreateScreen implements Screen {
         text(ctx, STYLES[this.draft.style].description, 650, 410, 17, '#e0e0e0', 'center', UI_FONT, false);
         text(ctx, 'Bestimmt Grundhaltung, Startwerte und erste Techniken.', 650, 440, 17, '#9e9e9e', 'center', UI_FONT, false);
       }
+      if (this.step === 'body') text(ctx, 'Nur das Aussehen, die Werte bleiben gleich.', 650, 410, 17, '#9e9e9e', 'center', UI_FONT, false);
     }
     const [back, fwd] = this.nav();
     button(ctx, this.stepIndex === 0 ? 'ABBRECHEN' : 'ZURÜCK', back, false, 24);

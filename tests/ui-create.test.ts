@@ -24,7 +24,7 @@ test('anlegen: name tippen, stil wählen, bestätigen → profil im platz und ge
   s = key(s, k, 'Enter');
   expect((s as CreateScreen).step).toBe('style');
   s = key(s, k, 'ArrowRight');
-  for (let i = 0; i < 6 && s.name === 'create'; i++) s = key(s, k, 'Enter');
+  for (let i = 0; i < 7 && s.name === 'create'; i++) s = key(s, k, 'Enter');
   expect(s.name).toBe('lesson');
   s = key(s, k, 'Escape');
   expect(s.name).toBe('hub');

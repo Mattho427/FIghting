@@ -1,3 +1,4 @@
+import { DEFAULT_BODY, WEIGHT_CLASS_ORDER, weightClass, withBody, type BodyChoice } from '../sim/weightclass';
 import type { ControlMode } from '../core/pad';
 import { Hall, type Shout } from './hall';
 import { drawTallySheet, tallyNote } from '../render/tallysheet';
@@ -137,11 +138,12 @@ function drawShouts(ctx: CanvasRenderingContext2D, shouts: readonly Shout[]): vo
 }
 
 /** Schnellkampf: zwei Standard-Stile wie in Etappe 1, danach wieder die Auswahl. */
-export function quickSetup(p1: StyleId, p2: StyleId, seed: number, back?: () => Screen, venue: VenueId = 'ring'): FightSetup {
+export function quickSetup(p1: StyleId, p2: StyleId, seed: number, back?: () => Screen, venue: VenueId = 'ring',
+  bodies: [BodyChoice, BodyChoice] = [DEFAULT_BODY, DEFAULT_BODY]): FightSetup {
   return {
-    p1: STYLES[p1], p2: STYLES[p2], seed, names: ['DU', 'GEGNER'], mode: 'quick',
+    p1: withBody(STYLES[p1], bodies[0]), p2: withBody(STYLES[p2], bodies[1]), seed, names: ['DU', 'GEGNER'], mode: 'quick',
     ...(venue === 'ring' ? {} : { config: { venue } }),
-    onEnd: () => new SelectScreen(FIGHT_STYLES, back, venue),
+    onEnd: () => new SelectScreen(FIGHT_STYLES, back, venue, { bodies }),
   };
 }
 
@@ -171,8 +173,10 @@ export function statLines(s: StyleDef): [string, number][] {
 export interface SelectOptions {
   single?: boolean;
   titles?: [string, string];
-  /** Statt des Schnellkampfs: p2 ist null bei einer Stufe. */
-  start?: (p1: StyleId, p2: StyleId | null, venue: VenueId) => Screen;
+  /** Statt des Schnellkampfs: p2 ist null bei einer Stufe; bodies = Klasse und Körper beider Seiten. */
+  start?: (p1: StyleId, p2: StyleId | null, venue: VenueId, bodies: [BodyChoice, BodyChoice]) => Screen;
+  /** Klasse und Körper vom letzten Mal. */
+  bodies?: [BodyChoice, BodyChoice];
 }
 
 /** So viele Stilkarten passen in der Auswahl nebeneinander. */
@@ -186,9 +190,18 @@ export class SelectScreen implements Screen {
   private t = 0;
   /** erste sichtbare Karte: es passen höchstens SELECT_CARDS nebeneinander */
   private first = 0;
+  /** Klasse und Körper je Seite (Q/E, F). */
+  private bodies: [BodyChoice, BodyChoice];
 
   /** back: wohin Esc in der ersten Stufe führt (Titelbild); venue: der zuletzt gewählte Ort. */
-  constructor(private styles: StyleId[] = FIGHT_STYLES, readonly back?: () => Screen, private venue: VenueId = 'ring', private opts: SelectOptions = {}) {}
+  constructor(private styles: StyleId[] = FIGHT_STYLES, readonly back?: () => Screen, private venue: VenueId = 'ring', private opts: SelectOptions = {}) {
+    const b = opts.bodies ?? [DEFAULT_BODY, DEFAULT_BODY];
+    this.bodies = [{ ...b[0] }, { ...b[1] }];
+  }
+
+  private get side(): 0 | 1 {
+    return this.stage === 'player' ? 0 : 1;
+  }
 
   private cardRect(slot: number): { x: number; y: number; w: number; h: number } {
     const n = Math.min(SELECT_CARDS, this.styles.length);
@@ -212,14 +225,15 @@ export class SelectScreen implements Screen {
 
   private confirm(): Screen | null {
     const id = this.styles[this.index];
-    if (this.stage === 'player' && this.opts.single) return this.opts.start?.(id, null, this.venue) ?? null;
-    if (this.stage === 'opponent' && this.opts.start) return this.opts.start(this.player!, id, this.venue);
+    const bodies: [BodyChoice, BodyChoice] = [{ ...this.bodies[0] }, { ...this.bodies[1] }];
+    if (this.stage === 'player' && this.opts.single) return this.opts.start?.(id, null, this.venue, bodies) ?? null;
+    if (this.stage === 'opponent' && this.opts.start) return this.opts.start(this.player!, id, this.venue, bodies);
     if (this.stage === 'player') {
       this.player = id;
       this.stage = 'opponent';
       return null;
     }
-    return new FightScreen(quickSetup(this.player!, id, (Date.now() & 0xffff) + 1, this.back, this.venue));
+    return new FightScreen(quickSetup(this.player!, id, (Date.now() & 0xffff) + 1, this.back, this.venue, bodies));
   }
 
   tick(input: KeyboardInput): Screen | null {
@@ -234,6 +248,12 @@ export class SelectScreen implements Screen {
     const v = VENUE_ORDER.indexOf(this.venue);
     if (keys.has('ArrowUp') || keys.has('KeyW')) this.venue = VENUE_ORDER[(v + VENUE_ORDER.length - 1) % VENUE_ORDER.length];
     if (keys.has('ArrowDown') || keys.has('KeyS')) this.venue = VENUE_ORDER[(v + 1) % VENUE_ORDER.length];
+    // Q/E: Gewichtsklasse, F: Kämpfer oder Kämpferin (für die Seite, die gerade wählt)
+    const b = this.bodies[this.side];
+    const c = WEIGHT_CLASS_ORDER.indexOf(b.cls);
+    if (keys.has('KeyQ')) b.cls = WEIGHT_CLASS_ORDER[(c + WEIGHT_CLASS_ORDER.length - 1) % WEIGHT_CLASS_ORDER.length];
+    if (keys.has('KeyE')) b.cls = WEIGHT_CLASS_ORDER[(c + 1) % WEIGHT_CLASS_ORDER.length];
+    if (keys.has('KeyF')) b.female = !b.female;
     if (keys.has('Escape') && this.stage === 'player' && this.back) return this.back();
     if (keys.has('Escape') && this.stage === 'opponent') this.stage = 'player';
     if (keys.has('Enter') || keys.has('Space') || keys.has('KeyJ')) return this.confirm();
@@ -262,7 +282,10 @@ export class SelectScreen implements Screen {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     text(ctx, 'UNDERGROUND FIGHT', VIEW_W / 2, 54, 58, '#e53935');
     const titles = this.opts.titles ?? ['WÄHLE DEINEN STIL', 'WÄHLE DEINEN GEGNER'];
-    text(ctx, this.stage === 'player' ? titles[0] : titles[1], VIEW_W / 2, 108, 28, '#ffffff');
+    text(ctx, this.stage === 'player' ? titles[0] : titles[1], VIEW_W / 2, 104, 28, '#ffffff');
+    const body = this.bodies[this.side];
+    const wc = weightClass(body.cls);
+    text(ctx, `KLASSE: ${wc.name} (${wc.kg} kg) · ${body.female ? 'KÄMPFERIN' : 'KÄMPFER'}`, VIEW_W / 2, 134, 17, '#ffd54f', 'center', UI, false);
     const shown = this.cards();
     if (this.first > 0) text(ctx, '◀', shown[0].rect.x - 22, 316, 30, '#e53935');
     if (this.first + shown.length < this.styles.length) text(ctx, '▶', shown[shown.length - 1].rect.x + shown[0].rect.w + 22, 316, 30, '#e53935');
@@ -280,7 +303,7 @@ export class SelectScreen implements Screen {
       ctx.save();
       ctx.translate(r.x + r.w / 2, r.y + 222 + bounce);
       ctx.scale(0.95, 0.95);
-      drawFigure(ctx, solvePose(STANCES[s.stance], 0, 0, 1), styleLook(s, alt));
+      drawFigure(ctx, solvePose(STANCES[s.stance], 0, 0, 1), styleLook(withBody(s, body), alt));
       ctx.restore();
       text(ctx, s.name.toUpperCase(), r.x + r.w / 2, r.y + 246, 22, sel ? '#ffffff' : '#cfcfcf');
       statLines(s).forEach(([label, v], k) => {
@@ -300,7 +323,7 @@ export class SelectScreen implements Screen {
     const place = VENUES[this.venue];
     text(ctx, `ORT: ${place.name.toUpperCase()}`, VIEW_W / 2 - 10, 530, 18, '#ffd54f', 'right', UI);
     text(ctx, place.line, VIEW_W / 2 + 10, 530, 15, '#cfcfcf', 'left', UI, false);
-    text(ctx, '← → wählen   ·   ↑ ↓ Ort   ·   ENTER bestätigen' + (this.stage === 'opponent' ? '   ·   ESC zurück' : ''), VIEW_W / 2, 554, 16, '#bdbdbd', 'center', UI, false);
+    text(ctx, '← → wählen   ·   ↑ ↓ Ort   ·   Q E Klasse   ·   F Kämpfer/in   ·   ENTER bestätigen' + (this.stage === 'opponent' ? '   ·   ESC zurück' : ''), VIEW_W / 2, 554, 16, '#bdbdbd', 'center', UI, false);
     // Steuerung
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(140, 566, VIEW_W - 280, 146);

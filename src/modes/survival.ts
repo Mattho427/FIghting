@@ -8,10 +8,11 @@ export const SURVIVAL_BEST = 'underground-fight.survival-best';
 export const SURVIVAL_HEAL = 25;
 
 /** Der nächste Gegner nach `wins` Siegen: jeder Sieg macht ihn stärker und schneller. */
-export function survivalFoe(wins: number, seed: number): { style: StyleId; strength: number; reaction: number } {
+export function survivalFoe(wins: number, seed: number): { style: StyleId; strength: number; reaction: number; female: boolean } {
   const rng = { seed: seed * 613 + wins * 37 + 1 };
   return {
     style: FIGHT_STYLES[Math.floor(random(rng) * FIGHT_STYLES.length)],
+    female: random({ seed: seed * 271 + wins * 53 + 9 }) < 0.5,
     strength: Math.min(1.15, 0.75 + 0.05 * wins),
     reaction: Math.max(8, 16 - wins),
   };

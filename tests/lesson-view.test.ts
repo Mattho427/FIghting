@@ -84,7 +84,7 @@ describe('erster abend: einbau', () => {
     s = step(s, k);
     s = key(s, k, 'Enter');
     s = key(s, k, 'ArrowRight');
-    for (let i = 0; i < 6 && s.name === 'create'; i++) s = key(s, k, 'Enter');
+    for (let i = 0; i < 7 && s.name === 'create'; i++) s = key(s, k, 'Enter');
     expect(s.name).toBe('lesson');
     expect((s as LessonScreen).gym).toBe('kickboxing');
     expect(key(s, k, 'Escape').name).toBe('morning');

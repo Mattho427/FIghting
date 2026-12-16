@@ -69,6 +69,7 @@ export function buildStyle(p: FighterProfile): StyleDef {
     outfit: {
       top: a.top, topColor: a.topColor, accent: a.accent, bottom: a.bottom, bottomColor: a.bottomColor,
       skin: a.skin, hair: a.hair, belt: a.belt, armbands: a.armbands, muscle: p.fitness.muscle,
+      ...(a.body === 'f' ? { body: 'f' as const } : {}),
     },
   };
 }
@@ -78,6 +79,6 @@ export function defaultAppearance(style: StyleId): Appearance {
   const o = STYLES[style].outfit;
   return {
     skin: o.skin, hair: o.hair, top: o.top, bottom: o.bottom, topColor: o.topColor, bottomColor: o.bottomColor,
-    accent: o.accent, belt: o.belt, armbands: o.armbands,
+    accent: o.accent, belt: o.belt, armbands: o.armbands, body: 'm',
   };
 }
