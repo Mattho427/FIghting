@@ -176,3 +176,16 @@ describe('zwei spieler', () => {
     expect(texts(s)).toContain('SPIELER 1: WÄHLE DEINEN STIL');
   });
 });
+
+test('zurück aus einem modus: derselbe eintrag ist wieder gewählt', () => {
+  const { ctx, k } = setup();
+  let s: Screen = new ModesScreen(ctx, () => new Marker('title'));
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  expect(s.name).toBe('challenges');
+  s = key(s, k, 'Escape');
+  s = key(s, k, 'ArrowDown');
+  s = key(s, k, 'Enter');
+  expect(texts(s)).toContain('SPIELER 1: WÄHLE DEINEN STIL');
+});

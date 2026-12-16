@@ -31,16 +31,16 @@ const MODES = [
 /** Auswahl der Spielmodi. */
 export class ModesScreen implements Screen {
   readonly name = 'modes';
-  private index = 0;
   private t = 0;
 
-  constructor(private ctx: GameContext, private back: () => Screen) {}
+  /** index: der zuletzt gewählte Modus (nach dem Zurückkommen wieder ausgewählt). */
+  constructor(private ctx: GameContext, private back: () => Screen, private index = 0) {}
 
   private rect(i: number): Rect {
     return { x: VIEW_W / 2 - 260, y: 190 + i * 112, w: 520, h: 70 };
   }
 
-  private here = (): Screen => new ModesScreen(this.ctx, this.back);
+  private here = (): Screen => new ModesScreen(this.ctx, this.back, this.index);
 
   private choose(i: number): Screen {
     if (i === 0) {
@@ -201,9 +201,9 @@ export class TournamentScreen implements Screen {
         text(ctx, STYLES[e.style]!.name, x, y + 16, 13, '#bdbdbd', 'center', UI_FONT, false);
       });
     });
-    if (champ !== null) text(ctx, 'CHAMPION', colX[3], 290, 22, ACCENT);
+    if (champ !== null) text(ctx, 'CHAMPION', colX[3], ys(1, 0) - 36, 22, ACCENT);
     const next = this.over ? 'Enter zurück zu den Spielmodi' : `Enter: ${ROUND_NAMES[tr.round]} gegen ${tr.entrants[playerOpponent(tr)].name}`;
-    footer(ctx, `${next} · Esc aufgeben`);
+    footer(ctx, this.over ? next : `${next} · Esc aufgeben`);
   }
 }
 
