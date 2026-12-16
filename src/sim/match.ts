@@ -1,3 +1,4 @@
+import { classEdge } from './weightclass';
 import { emptyTally } from './tally';
 import type { Intent } from '../core/input';
 import { BREAK_TICKS, DAZE_DECAY, ROUNDS, ROUND_TICKS, START_X } from './constants';
@@ -18,6 +19,12 @@ export function createMatch(p1: StyleId, p2: StyleId, seed: number, config: Part
 /** Kampf mit fertigen Stildaten (z. B. eigener Kämpfer oder skalierter Gegner). */
 export function createMatchFromDefs(a: StyleDef, b: StyleDef, seed: number, config: Partial<MatchConfig> = {}): Match {
   const cfg: MatchConfig = { rounds: ROUNDS, roundTicks: ROUND_TICKS, breakTicks: BREAK_TICKS, damageScale: 1, ...config };
+  // Gewichtsklassen: der Schwerere schlägt härter (die Karriere setzt ihren Vorteil selbst)
+  const edge = classEdge(a, b);
+  if (edge !== null) {
+    a = { ...a, weightEdge: edge };
+    b = { ...b, weightEdge: -edge };
+  }
   return {
     tick: 0,
     round: 1,

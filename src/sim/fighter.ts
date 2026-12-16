@@ -1,3 +1,4 @@
+import { AIR_PER_KG, BASE_KG, SLOW_PER_KG } from './weightclass';
 import { LOW_STAMINA } from './constants';
 import { WINDED_SLOW } from './fatigue';
 import { maxStamina } from './zones';
@@ -56,7 +57,7 @@ export function regenStamina(f: Fighter, mult = 1): void {
   const cap = maxStamina(f);
   // nach einem Körpertreffer bleibt die Luft kurz weg
   if (f.stamina >= cap || f.winded > 0) return;
-  const k = mult * (1 - f.body / 200) * (1 - 0.2 * (f.style.drained ?? 0));
+  const k = mult * (1 - f.body / 200) * (1 - 0.2 * (f.style.drained ?? 0)) * (1 - AIR_PER_KG * ((f.style.weightKg ?? BASE_KG) - BASE_KG));
   f.stamina = Math.min(cap, f.stamina + (0.1 + (f.style.stats.cardio / 100) * 0.12) * k);
 }
 
@@ -70,7 +71,8 @@ export function frames(f: Fighter, n: number): number {
   const speed = 1.15 - (f.style.stats.speed / 100) * 0.3;
   const tired = f.stamina < LOW_STAMINA ? 1.25 : 1;
   const winded = f.winded > 0 ? WINDED_SLOW : 1;
-  return Math.max(1, Math.round(n * speed * tired * winded));
+  const mass = 1 + SLOW_PER_KG * ((f.style.weightKg ?? BASE_KG) - BASE_KG);
+  return Math.max(1, Math.round(n * speed * tired * winded * mass));
 }
 
 export function setAction(f: Fighter, action: Fighter['action']): void {

@@ -89,6 +89,10 @@ export interface Outfit {
   hair: string;
   /** Muskeln 0–100: macht Arme, Beine und Schultern breiter. */
   muscle?: number;
+  /** Kämpferin: andere Körperform, Pferdeschwanz. */
+  body?: 'f';
+  /** Körperbau aus der Gewichtsklasse: schmal (−0.7) bis breit (1). */
+  build?: number;
 }
 
 export interface Colors {
@@ -136,8 +140,10 @@ export interface StyleDef {
   muscle?: number;
   /** Ausgezehrt vom Gewichtmachen 0..1 (nur Karrierekampf): weniger Luft, schwächeres Kinn. */
   drained?: number;
-  /** Gewichtsvorteil auf die Schlagkraft (−0.06..0.06, nur Karrierekampf). */
+  /** Gewichtsvorteil auf die Schlagkraft (Karriere −0.06..0.06, Gewichtsklassen −0.15..0.15). */
   weightEdge?: number;
+  /** Gewichtsklasse in kg (Schnellkampf, Spielmodi): Tempo und Luft; ohne Angabe wie 75. */
+  weightKg?: number;
   /** Karriere: Rest einer Gehirnerschütterung 0..1 (Treffer betäuben mehr). */
   concussion?: number;
   /** Karriere: Rest einer Arm-Verletzung 0..1 (weniger Schlagkraft). */
