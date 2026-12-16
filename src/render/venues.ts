@@ -532,7 +532,7 @@ function cageFront(ctx: CanvasRenderingContext2D): void {
   ctx.strokeStyle = 'rgba(170, 175, 180, 0.08)';
   ctx.lineWidth = 1;
   mesh(ctx, l, r, FRONT_Y - CAGE_H * 1.15, FRONT_Y - CAGE_H * 1.15, FRONT_Y, FRONT_Y, 20);
-  ctx.strokeStyle = 'rgba(20, 20, 22, 0.7)';
+  ctx.strokeStyle = 'rgba(20, 20, 22, 0.45)';
   ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(l, FRONT_Y - CAGE_H * 1.15);
