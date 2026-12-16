@@ -1,4 +1,4 @@
-import { STYLES, STYLE_ORDER } from '../sim/styles';
+import { FIGHT_STYLES, STYLES, STYLE_ORDER } from '../sim/styles';
 import type { Colors, StyleDef } from '../sim/types';
 import { drawArena } from './arena';
 import { drawFigure } from './figure';
@@ -32,7 +32,7 @@ export function runGallery(canvas: HTMLCanvasElement): void {
     ctx.fillStyle = '#fff';
     ctx.fillText(t, x - 30, y + 22);
   };
-  const styles = STYLE_ORDER.map((id) => STYLES[id]!);
+  const styles = FIGHT_STYLES.map((id) => STYLES[id]!);
   // Reihe 1: Stances aller Stile
   let x = 90;
   for (const name of Object.keys(STANCES)) {
@@ -49,7 +49,7 @@ export function runGallery(canvas: HTMLCanvasElement): void {
     const pose = sh.hit(base);
     drawFigure(ctx, solvePose(pose, x, 560, 1), look(box));
     label(name, x, 560);
-    x += 115;
+    x += Math.min(115, 1860 / Object.keys(STRIKES).length);
   }
   // Reihe 3: Einzelposen
   x = 90;

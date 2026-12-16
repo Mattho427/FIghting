@@ -5,7 +5,7 @@ import { buildStyle } from '../progress/profile';
 import { VIEW_H, VIEW_W, drawArena } from '../render/arena';
 import { text } from '../render/hud';
 import { scaleStyle } from '../sim/scale';
-import { STYLES, STYLE_ORDER } from '../sim/styles';
+import { FIGHT_STYLES, STYLES } from '../sim/styles';
 import type { StyleDef, StyleId } from '../sim/types';
 import { activeProfile, type GameContext } from './context';
 import { FightScreen, statLines, styleLook, type Screen } from './screens';
@@ -25,7 +25,7 @@ export class UndergroundScreen implements Screen {
   constructor(private ctx: GameContext, private back: () => Screen) {}
 
   get opponent(): StyleId {
-    return STYLE_ORDER[this.styleIndex];
+    return FIGHT_STYLES[this.styleIndex];
   }
 
   get strength(): string {
@@ -53,7 +53,7 @@ export class UndergroundScreen implements Screen {
   }
 
   private change(row: number, d: number): void {
-    if (row === 0) this.styleIndex = wrap(this.styleIndex, d, STYLE_ORDER.length);
+    if (row === 0) this.styleIndex = wrap(this.styleIndex, d, FIGHT_STYLES.length);
     else this.strengthIndex = wrap(this.strengthIndex, d, STRENGTHS.length);
   }
 

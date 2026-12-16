@@ -115,13 +115,13 @@ test('underground mit neuling-gegner nutzt 55 % der werte', () => {
   let s: Screen = new UndergroundScreen(ctx, back);
   s = key(s, k, 'ArrowLeft');
   const u = s as UndergroundScreen;
-  expect(u.opponent).toBe('karate');
+  expect(u.opponent).toBe('kungfu');
   expect(u.strength).toBe('Neuling');
   s = key(s, k, 'Enter');
   expect(s.name).toBe('fight');
   const f = s as FightScreen;
   expect(f.setup.mode).toBe('underground');
-  for (const [stat, v] of Object.entries(STYLES.karate.stats) as [keyof StyleStats, number][]) {
+  for (const [stat, v] of Object.entries(STYLES.kungfu.stats) as [keyof StyleStats, number][]) {
     expect(f.match.fighters[1].style.stats[stat]).toBe(Math.max(1, Math.round(v * 0.55)));
   }
   expect(f.match.fighters[0].style.stats).toEqual(p.stats);

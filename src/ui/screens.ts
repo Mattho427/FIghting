@@ -27,7 +27,7 @@ import { FONT, controlHints, drawControlHints, drawHud, newHudState, text, type 
 import { STANCES } from '../render/poses';
 import { solvePose } from '../render/skeleton';
 import { createMatchFromDefs, stepMatch } from '../sim/match';
-import { STYLES, STYLE_ORDER } from '../sim/styles';
+import { FIGHT_STYLES, STYLES } from '../sim/styles';
 import type { Match, MatchConfig, MatchEvent, MatchResult, Side, StyleDef, StyleId } from '../sim/types';
 import { cornerAdvice } from '../sim/corner';
 import { JUDGES } from '../sim/judges';
@@ -126,7 +126,7 @@ export function quickSetup(p1: StyleId, p2: StyleId, seed: number, back?: () => 
   return {
     p1: STYLES[p1], p2: STYLES[p2], seed, names: ['DU', 'GEGNER'], mode: 'quick',
     ...(venue === 'ring' ? {} : { config: { venue } }),
-    onEnd: () => new SelectScreen(STYLE_ORDER, back, venue),
+    onEnd: () => new SelectScreen(FIGHT_STYLES, back, venue),
   };
 }
 
@@ -152,21 +152,39 @@ export function statLines(s: StyleDef): [string, number][] {
 }
 
 // ---------------------------------------------------------------- Auswahl
+/** So viele Stilkarten passen in der Auswahl nebeneinander. */
+export const SELECT_CARDS = 7;
+
 export class SelectScreen implements Screen {
   readonly name = 'select';
   private stage: 'player' | 'opponent' = 'player';
   private index = 0;
   private player: StyleId | null = null;
   private t = 0;
+  /** erste sichtbare Karte: es passen höchstens SELECT_CARDS nebeneinander */
+  private first = 0;
 
   /** back: wohin Esc in der ersten Stufe führt (Titelbild); venue: der zuletzt gewählte Ort. */
-  constructor(private styles: StyleId[] = STYLE_ORDER, readonly back?: () => Screen, private venue: VenueId = 'ring') {}
+  constructor(private styles: StyleId[] = FIGHT_STYLES, readonly back?: () => Screen, private venue: VenueId = 'ring') {}
 
-  private cardRect(i: number): { x: number; y: number; w: number; h: number } {
-    const n = this.styles.length;
+  private cardRect(slot: number): { x: number; y: number; w: number; h: number } {
+    const n = Math.min(SELECT_CARDS, this.styles.length);
     const w = Math.min(165, (VIEW_W - 80) / n - 10);
     const total = n * w + (n - 1) * 10;
-    return { x: (VIEW_W - total) / 2 + i * (w + 10), y: 150, w, h: 330 };
+    return { x: (VIEW_W - total) / 2 + slot * (w + 10), y: 150, w, h: 330 };
+  }
+
+  /** Die sichtbaren Karten mit ihrem Platz. */
+  cards(): { id: StyleId; index: number; rect: { x: number; y: number; w: number; h: number } }[] {
+    const n = Math.min(SELECT_CARDS, this.styles.length);
+    return Array.from({ length: n }, (_, slot) => ({ id: this.styles[this.first + slot], index: this.first + slot, rect: this.cardRect(slot) }));
+  }
+
+  /** Blättert nur so weit, dass die gewählte Karte zu sehen ist. */
+  private follow(): void {
+    const n = Math.min(SELECT_CARDS, this.styles.length);
+    if (this.index < this.first) this.first = this.index;
+    if (this.index >= this.first + n) this.first = this.index - n + 1;
   }
 
   private confirm(): Screen | null {
@@ -186,6 +204,7 @@ export class SelectScreen implements Screen {
     const n = this.styles.length;
     if (keys.has('ArrowLeft')) this.index = (this.index + n - 1) % n;
     if (keys.has('ArrowRight')) this.index = (this.index + 1) % n;
+    this.follow();
     // ↑/↓ (W/S): den Ort wechseln
     const v = VENUE_ORDER.indexOf(this.venue);
     if (keys.has('ArrowUp') || keys.has('KeyW')) this.venue = VENUE_ORDER[(v + VENUE_ORDER.length - 1) % VENUE_ORDER.length];
@@ -197,14 +216,18 @@ export class SelectScreen implements Screen {
   }
 
   click(x: number, y: number): Screen | null {
-    for (let i = 0; i < this.styles.length; i++) {
-      const r = this.cardRect(i);
+    for (const { index, rect: r } of this.cards()) {
       if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-        if (this.index === i) return this.confirm();
-        this.index = i;
+        if (this.index === index) return this.confirm();
+        this.index = index;
         return null;
       }
     }
+    // Pfeile links und rechts neben den Karten blättern
+    const row = y >= 150 && y <= 480;
+    if (row && x < this.cardRect(0).x) this.index = (this.index + this.styles.length - 1) % this.styles.length;
+    else if (row && x > this.cardRect(this.cards().length - 1).x + this.cardRect(0).w) this.index = (this.index + 1) % this.styles.length;
+    this.follow();
     return null;
   }
 
@@ -214,10 +237,12 @@ export class SelectScreen implements Screen {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     text(ctx, 'UNDERGROUND FIGHT', VIEW_W / 2, 54, 58, '#e53935');
     text(ctx, this.stage === 'player' ? 'WÄHLE DEINEN STIL' : 'WÄHLE DEINEN GEGNER', VIEW_W / 2, 108, 28, '#ffffff');
-    this.styles.forEach((id, i) => {
+    const shown = this.cards();
+    if (this.first > 0) text(ctx, '◀', shown[0].rect.x - 22, 316, 30, '#e53935');
+    if (this.first + shown.length < this.styles.length) text(ctx, '▶', shown[shown.length - 1].rect.x + shown[0].rect.w + 22, 316, 30, '#e53935');
+    shown.forEach(({ id, index, rect: r }) => {
       const s = STYLES[id]!;
-      const r = this.cardRect(i);
-      const sel = i === this.index;
+      const sel = index === this.index;
       ctx.fillStyle = sel ? 'rgba(229,57,53,0.25)' : 'rgba(20,18,22,0.85)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeStyle = sel ? '#e53935' : 'rgba(255,255,255,0.15)';

@@ -314,6 +314,10 @@ export class Animator {
         // danach blickt er andersherum: kein zweites Umdrehen, wenn die Simulation die Richtung wechselt
         cur.mirror = shownMirror;
         cur.turnT = 0;
+      } else if (fa.kind === 'strike' && fa.move.spin && fa.frame < fa.startup && m.phase === 'distance') {
+        // Drehtritt: beim Ausholen einmal ganz herum, beim Treffer wieder zum Gegner
+        tv = Math.cos((fa.frame / fa.startup) * 2 * Math.PI);
+        if (tv < 0) shownMirror = (-cur.mirror) as 1 | -1;
       } else if (cur.turnT > 0) {
         tv = Math.cos((cur.turnT / TURN_TICKS) * Math.PI);
         if (tv < 0) shownMirror = (-cur.mirror) as 1 | -1;

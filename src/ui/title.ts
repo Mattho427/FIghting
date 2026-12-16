@@ -1,7 +1,7 @@
 import type { KeyboardInput } from '../core/input';
 import { VIEW_W } from '../render/arena';
 import { text } from '../render/hud';
-import { STYLE_ORDER } from '../sim/styles';
+import { FIGHT_STYLES, STYLE_ORDER } from '../sim/styles';
 import type { Enter, GameContext } from './context';
 import { SelectScreen, type Screen } from './screens';
 import { LessonScreen } from './lesson';
@@ -27,7 +27,7 @@ export class TitleScreen implements Screen {
     if (i === 0 && this.ctx.loading) return null;
     if (i === 0) return new SlotScreen(this.ctx, this.enter, () => new TitleScreen(this.ctx, this.enter));
     if (i === 2) return LessonScreen.guest(() => new TitleScreen(this.ctx, this.enter));
-    return new SelectScreen(STYLE_ORDER, () => new TitleScreen(this.ctx, this.enter));
+    return new SelectScreen(FIGHT_STYLES, () => new TitleScreen(this.ctx, this.enter));
   }
 
   tick(input: KeyboardInput): Screen | null {
